@@ -25,6 +25,7 @@
     "desktop:dev": "npm --prefix desktop start",
     "desktop:test": "npm --prefix desktop test",
     "desktop:smoke": "node desktop/smoke.cjs",
+    "desktop:stage": "npm --prefix desktop run stage:offline",
     "desktop:dist": "npm --prefix desktop run dist",
     "pretypecheck": "npm run build -w @planetfall/shared",
     "typecheck": "npm run typecheck --workspaces --if-present"

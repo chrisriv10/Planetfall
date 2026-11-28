@@ -2,7 +2,7 @@ import {createAccountPanel,type AccountPanelView} from "./account-panel";
 import {AccountPreferenceSync,type AccountPreferenceRevision} from "./account-preference-sync";
 import {clearNetworkProfile,getGuestProfile,GUEST_TOKEN_KEY,type GameSocket} from "./network";
 import type {AccountControls} from "@planetfall/shared";
-import {isDesktopGuest} from "./desktop-environment";
+import {isDesktopGuest,isOfflineGame} from "./desktop-environment";
 
 type Choice = "link" | "existing" | "new";
 type Auth = {profile?:true;profileToken?:string;accountTicket?:string};
@@ -26,7 +26,7 @@ interface AccountHooks {
 }
 
 export class AccountClient {
-  private readonly desktopGuestOnly=isDesktopGuest();
+  private readonly desktopGuestOnly=isDesktopGuest()||isOfflineGame();
   readonly preferences:AccountPreferenceSync;
   readonly panel = createAccountPanel(action=>void this.act(action));
   private socket!:GameSocket;

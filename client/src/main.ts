@@ -38,6 +38,7 @@ import { brItemName, brItemDescription, BR_RARITIES } from "@planetfall/shared";
 import { mouseButtonIcon } from "./mouse-button-icon";
 import { cosmeticCompatible,cosmeticFamilies,sessionXpRequired,BALANCE, BR_BALANCE, BR_HEALS, BR_MAP, BR_POIS, BR_SECONDARY_LOCATIONS, BR_WEAPONS, CHAOS_COPY, PLANET_PASS_REWARDS, SESSION_PROGRESSION, SHOP_CATALOG, WEAPON_COPY, WEAPON_ORDER, brPickupDisposition, isBrWeapon, type BotDifficulty, type BrCrateState, type BrItemId, type BrJoinResult, type BrLootState, type BrMatchResult, type BrPlayerState, type BrRoomView, type BrTeamMode, type ChaosModifier, type CosmeticCategory, type EmoteType, type GameFamily, type GameMode, type JoinResult, type MatchCalloutType, type MatchEvent, type MatchResult, type RoomView, type WeaponType } from "@planetfall/shared";
 import { createGameSocket,getGuestProfile } from "./network";
+import { isOfflineGame, readOfflineServerUrl } from "./desktop-environment";
 import {AccountClient} from "./account-client";
 import {createGlobalLeaderboardController} from "./global-leaderboard-controller";
 import {createHomePresence} from "./home-presence";
@@ -58,6 +59,12 @@ import {installUiMotion,dismissUiNotice} from "./ui-motion";
 installUiMotion();
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const offlineGame = isOfflineGame();
+const offlineServerUrl = offlineGame ? await readOfflineServerUrl().catch((error: unknown) => {
+  byId("connection-pill").querySelector("span")!.textContent = "Couldn't start the local game. Try again from the desktop menu.";
+  throw error;
+}) : undefined;
+if (offlineGame) document.body.dataset.offlineGame = "true";
 const canvas = byId<HTMLCanvasElement>("game-canvas");
 const prUi = createPrUi();
 const pgUi=createPgUi();
@@ -244,15 +251,15 @@ const account = new AccountClient({
   },
   notify:toast,
 });
-const socket = createGameSocket(()=>account.credentials());
+const socket = createGameSocket(()=>account.credentials(), offlineServerUrl);
 account.attach(socket);
 const globalLeaderboard=createGlobalLeaderboardController(socket,open=>captureUi(open||Boolean(activeOverlay())));
-const homePresence=createHomePresence(socket,byId("home-online-count"));
-homePresence.setVisible(true);
+const homePresence=offlineGame ? null : createHomePresence(socket,byId("home-online-count"));
+homePresence?.setVisible(true);
 byId("ui").append(globalLeaderboard.root);
 const globalLeaderboardButton=byId("leaderboard-home");
 globalLeaderboardButton.addEventListener("click",()=>{
-  if(currentScreen==="home"&&!activeOverlay())globalLeaderboard.open(nameInput.value,globalLeaderboardButton);
+  if(!offlineGame&&currentScreen==="home"&&!activeOverlay())globalLeaderboard.open(nameInput.value,globalLeaderboardButton);
 });
 byId("ui").append(account.panel.root);
 let pgKitFocus:HTMLElement|null=null;
@@ -332,10 +339,10 @@ let experienceFocus:HTMLElement|null=null;
 let quickTimer:ReturnType<typeof setInterval>|undefined;
 const experienceView=createExperienceView(document,{
   cancel:()=>void leaveRoom(),
-  startBots:()=>void socket.timeout(5000).emitWithAck("quick:bots").then(result=>{if(!result.ok)toast(result.error);},()=>toast("Could not start the bot match. Try again.")),
+  startBots:()=>void socket.timeout(5000).emitWithAck("quick:bots").then(result=>{if(!result.ok)toast(result.error);},()=>toast("Couldn't start the match. Try again.")),
   closeGuide:()=>playerGuide.close(),dismissHint:()=>playerGuide.dismissHint(),skipGuide:()=>playerGuide.skipFamily(playerGuide.getState().family),
   enableGuide:()=>playerGuide.setEnabled(!playerGuide.getState().enabled),selectGuideFamily:family=>playerGuide.open(family),closeCareer:closeCareer,
-});
+}, offlineGame);
 byId("ui").append(experienceView.guideRoot,experienceView.careerRoot,experienceView.hintRoot);
 byId("mode-selector").before(experienceView.quickRoot);
 let guideWasOpen=false;
@@ -358,8 +365,8 @@ for(const [family,screen] of [["planetfall",screens.lobby],["battle-royale",scre
     const code=family==="planetfall"?room?.code:family==="battle-royale"?brRoom?.code:family==="planet-run"?prRoom?.code:pgRoom?.code;
     if(!code)return;
     const link=buildRoomInvite(location.origin,family,code);
-    void navigator.clipboard.writeText(link).then(()=>toast("Invite link copied. Your friend confirms joining."),()=>toast(`Invite link: ${link}`));
-  });
+    void navigator.clipboard.writeText(link).then(()=>toast("Invite link copied."),()=>toast(`Invite link: ${link}`));
+  }).hidden = offlineGame;
 }
 for(const screen of [screens.results,screens.brResults,screens.prResults,screens.pgResults]){
   const actions=screen.querySelector<HTMLElement>(".result-actions,.br-actions,.pr-actions,.pg-actions")??screen.querySelector<HTMLElement>(".results-card,.br-results-card,.pr-panel,.pg-panel")??screen;
@@ -371,29 +378,43 @@ function renderResultsConfirmation():void {
     const line=resultConfirmations.get(screen)!;
     if(profileRoom?.phase!=="results"){line.textContent="";continue;}
     const id=profileRoom.careerSettlementId;
-    line.textContent=id?settledResults.has(id)?`Rewards and Career saved.${earnedAchievementNames.length?" Achievements: "+earnedAchievementNames.join(", ")+".":""}`:"Saving rewards and Career… Your confirmed balances appear in Career.":"Short or abandoned matches do not add Career credit. Confirmed balances appear in Career.";
+    line.textContent=id?settledResults.has(id)?`Progress saved.${earnedAchievementNames.length?" Unlocked "+earnedAchievementNames.join(", ")+".":""}`:"Saving progress…":"This match didn't count toward Career.";
   }
 }
 socket.on("career:settled",({settlementId})=>{settledResults.add(settlementId);if(settledResults.size>64)settledResults.delete(settledResults.values().next().value!);renderResultsConfirmation();});
 experienceButton("find-another-match","FIND ANOTHER MATCH",screens.results.querySelector<HTMLElement>(".result-actions")??screens.results,()=>{
   void leaveRoom().then(left=>{if(left){applyFamilySelection("planetfall");void findQuickMatch();}});
-});
+}).hidden = offlineGame;
 experienceButton("help-pause","HOW TO PLAY",byId("pause-kits").parentElement!,()=>playerGuide.open(currentFamily));
-const quickButton=experienceButton("quick-match","Quick Match · Find players",soloButton.parentElement!,()=>void findQuickMatch());
+const quickButton=experienceButton("quick-match","Quick Match",soloButton.parentElement!,()=>void findQuickMatch());
 quickButton.className="button button-primary";soloButton.before(quickButton);
-soloButton.classList.replace("button-primary","button-secondary");soloButton.innerHTML='<span class="button-icon">▶</span> Play Solo · Bots';
+soloButton.classList.replace("button-primary","button-secondary");soloButton.innerHTML='<span class="button-icon" aria-hidden="true">▶</span> Play Solo';
+if (offlineGame) {
+  nameInput.value ||= "Pilot";
+  for (const id of ["account-home", "account-settings", "leaderboard-home", "home-presence", "create-room"]) byId(id).hidden = true;
+  codeInput.closest<HTMLElement>(".join-row")!.hidden = true;
+  for (const element of document.querySelectorAll<HTMLElement>(".mode-room-code")) element.hidden = true;
+  for (const id of ["pr-fill", "pg-fill"]) byId(id).closest<HTMLElement>("label")!.hidden = true;
+  byId("br-team-mode").parentElement!.hidden = true;
+  byId("br-fill-bots").closest<HTMLElement>("label")?.setAttribute("hidden", "");
+  experienceButton("pass-home", "PLANET PASS", homeActions, openPass);
+  const note = screens.home.querySelector<HTMLElement>(".service-note")!;
+  note.textContent = "Play with bots. Your progress stays on this PC.";
+  quickButton.hidden = true;
+  soloButton.classList.replace("button-secondary", "button-primary");
+}
 function openCareer():void {
-  const profile=getGuestProfile();if(!profile){toast("Connect your saved pilot before opening Career.");return;}
+  const profile=getGuestProfile();if(!profile){toast("Career is unavailable while your profile connects.");return;}
   experienceFocus=document.activeElement as HTMLElement;
   experienceView.renderCareer(profile,nameInput.value.trim()||"Your pilot");experienceView.careerRoot.hidden=false;
   document.exitPointerLock?.();captureUi(true);focusFirst(experienceView.careerRoot);
 }
 function closeCareer():void {experienceView.careerRoot.hidden=true;captureUi(Boolean(activeOverlay()));experienceFocus?.focus();}
 async function findQuickMatch():Promise<void> {
-  if(selectedFamily!=="planetfall"||currentScreen!=="home"||joining||leaving||activeOverlay())return;
+  if(offlineGame||selectedFamily!=="planetfall"||currentScreen!=="home"||joining||leaving||activeOverlay())return;
   const name=nameInput.value.trim();if(!name)return toast("Choose a pilot name first.");
-  if(!socket.connected||account.changing)return toast("Wait for your pilot to finish connecting.");
-  joining=true;quickButton.disabled=true;quickButton.textContent="Finding a Classic lobby…";
+  if(!socket.connected||account.changing)return toast("Still connecting. Try again in a moment.");
+  joining=true;quickButton.disabled=true;quickButton.textContent="Finding a match…";
   const generation=membershipGeneration;
   try{
     const result=await socket.timeout(8000).emitWithAck("quick:join",{name});
@@ -401,8 +422,8 @@ async function findQuickMatch():Promise<void> {
     if(!result.ok){toast(result.error);return;}
     currentName=name;localStorage.setItem("planetfall:name",name);currentFamily="planetfall";playerId=result.playerId;currentCode=result.room.code;
     sessionStorage.setItem(`planetfall:${currentCode}`,result.sessionToken);game.setLocalId(playerId);applyRoom(result.room);
-  }catch{toast("Could not confirm the search. Reconnect before trying again.");}
-  finally{joining=false;quickButton.disabled=false;quickButton.textContent="Quick Match · Find players";}
+  }catch{toast("Couldn't start matchmaking. Reconnect and try again.");}
+  finally{joining=false;quickButton.disabled=false;quickButton.textContent="Quick Match";}
 }
 function renderQuickMatch():void {
   const status=currentScreen==="lobby"?room?.matchmaking:undefined;
@@ -425,7 +446,7 @@ socket.on("profile:ready",({profile})=>{knownAchievements=new Set(Object.keys(pr
 socket.on("profile:state",profile=>{
   const unlocked:string[]=[];
   for(const id of Object.keys(profile.career?.achievements??{}))if(!knownAchievements.has(id)){knownAchievements.add(id);unlocked.push(CAREER_ACHIEVEMENTS.find(a=>a.id===id)?.name??"New milestone");}
-  if(unlocked.length){earnedAchievementNames.push(...unlocked);toast(`${unlocked.length===1?unlocked[0]:unlocked.length+" achievements"} earned! View Career.`);}
+  if(unlocked.length){earnedAchievementNames.push(...unlocked);toast(unlocked.length===1?`Achievement unlocked: ${unlocked[0]}`:`${unlocked.length} achievements unlocked!`);}
   if(!experienceView.careerRoot.hidden)experienceView.renderCareer(profile,nameInput.value.trim()||"Your pilot");
   renderResultsConfirmation();
 });
@@ -433,18 +454,18 @@ addEventListener("pointerdown", () => game.audio.unlock(), { once: true, capture
 addEventListener("keydown", () => game.audio.unlock(), { once: true, capture: true });
 if (import.meta.env.DEV) Object.defineProperty(window, "__PLANETFALL_DEBUG__", { value: () => game.debugState(), configurable: true });
 showScreen("home");
-if (socket.connected) setConnection("online", "Online");
+if (socket.connected) setConnection("online", offlineGame ? "Offline · ready" : "Online");
 
 socket.on("connect", () => {
-  setConnection("online", "Online");
+  setConnection("online", offlineGame ? "Offline · ready" : "Online");
   if(!joining){createButton.disabled=false;soloButton.disabled=false;joinButton.disabled=false;}
   if (currentCode && playerId) resumeRoom();
 });
 socket.on("disconnect", () => {
   createButton.disabled=true;soloButton.disabled=true;joinButton.disabled=true;
-  setConnection("offline", "Reconnecting...");
+  setConnection("offline", "Connection lost. Reconnecting…");
 });
-socket.io.on("reconnect_attempt", () => setConnection("", "Server waking up..."));
+socket.io.on("reconnect_attempt", () => setConnection("", offlineGame ? "Reconnecting to the local game…" : "Reconnecting…"));
 socket.on("server:error", ({ message }) => toast(message));
 socket.on("room:state", (nextRoom) => applyRoom(nextRoom));
 socket.on("match:snapshot", (snapshot) => {
@@ -634,7 +655,11 @@ brQuickStart.addEventListener("click", () => {
 brQuickCancel.addEventListener("click", () => closeBrQuickPlay());
 codeInput.addEventListener("input", () => { codeInput.value = codeInput.value.toUpperCase().replace(/[^A-Z2-9]/g, "").slice(0, 6); });
 codeInput.addEventListener("keydown", (event) => { if (event.key === "Enter") joinOrCreate("join"); });
-nameInput.addEventListener("keydown", (event) => { if (event.key === "Enter") joinOrCreate(codeInput.value ? "join" : "create"); });
+nameInput.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter") return;
+  if (offlineGame) soloButton.click();
+  else joinOrCreate(codeInput.value ? "join" : "create");
+});
 readyButton.addEventListener("click", () => {
   const me = room?.players.find((p) => p.id === playerId);
   if (me) { game.audio.click(); socket.emit("room:ready", { ready: !me.ready }); }
@@ -743,10 +768,10 @@ function requestFamilySelection(family:GameFamily):void {
   const status=MODE_DEVELOPMENT[family];
   if(!status.warning)return applyFamilySelection(family);
   pendingFamily=family;familyFocus=document.activeElement as HTMLElement;
-  modeWarning.title.textContent=`${status.name} · Work in progress`;
-  modeWarning.summary.textContent="This mode is still in active development. Features, balance, visuals and performance may change, and some things may not work as intended. "+status.summary;
+  modeWarning.title.textContent=`${status.name} is in development`;
+  modeWarning.summary.textContent=status.summary;
   modeWarning.stage.textContent=status.stage.toUpperCase();
-  modeWarning.meter.setAttribute("aria-label",`Development maturity: ${status.maturity} of 5, ${status.stage}. Manually maintained.`);
+  modeWarning.meter.setAttribute("aria-label",`Development stage: ${status.stage}, ${status.maturity} of 5.`);
   modeWarning.meter.replaceChildren(...Array.from({length:5},(_,i)=>{const pip=document.createElement("span");pip.className=i<status.maturity?"is-complete":"";pip.setAttribute("aria-hidden","true");return pip;}));
   modeWarning.root.hidden=false;document.exitPointerLock?.();captureUi(true);focusFirst(modeWarning.root);
 }
@@ -762,19 +787,18 @@ function applyFamilySelection(family: GameFamily): void {
   renderHomeBranding();
   if(currentScreen==="home"&&!room&&!brRoom&&!prRoom&&!pgRoom)currentFamily=family;
   game.setHomeFamily(family);
-  quickButton.hidden=family!=="planetfall";
-  soloButton.classList.toggle("button-primary",family!=="planetfall");soloButton.classList.toggle("button-secondary",family==="planetfall");
+  quickButton.hidden=offlineGame||family!=="planetfall";
+  soloButton.classList.toggle("button-primary",offlineGame||family!=="planetfall");soloButton.classList.toggle("button-secondary",!offlineGame&&family==="planetfall");
   familyPlanetfallButton.classList.toggle("selected", family === "planetfall"); familyBrButton.classList.toggle("selected", family === "battle-royale");
-  byId("home-intro").textContent = family === "planetfall" ? "Last planet standing wins." : "Drop onto Orbital Isle. Loot up. Be the last crew standing.";
-  soloButton.innerHTML = family === "planetfall" ? '<span class="button-icon">▶</span> Play Solo · Bots' : '<span class="button-icon">▼</span> PlanetRoyale Solo + Bots';
-  createButton.textContent = family === "planetfall" ? "Create Private Room" : "Create PlanetRoyale Room";
+  byId("home-intro").textContent = family === "planetfall" ? "Last planet standing wins." : "Drop onto Orbital Isle and outlast the competition.";
+  soloButton.innerHTML = '<span class="button-icon" aria-hidden="true">▶</span> Play Solo';
+  createButton.textContent = "Create Room";
   byId("family-pr").classList.toggle("selected",family==="planet-run");
   if(family==="planet-run"){
-    byId("home-intro").textContent="Race. Survive. Qualify. One pilot takes the crown.";
-    soloButton.textContent="PLANETRUN SOLO + BOTS";createButton.textContent="CREATE PLANETRUN ROOM";
+    byId("home-intro").textContent="Make it through the rounds and take the crown.";
   }
   byId("family-pg").classList.toggle("selected",family==="planet-gun");
-  if(family==="planet-gun"){byId("home-intro").textContent="Fast first-person combat. Ion movement. Nova Block.";soloButton.textContent="PLANETGUN + BOTS";createButton.textContent="CREATE PLANETGUN ROOM";}
+  if(family==="planet-gun")byId("home-intro").textContent="Fight in Nova Block or take on a survival run.";
   renderInputUi(game.getInputMethod());
 }
 
@@ -852,8 +876,8 @@ function clearMembership():void {
 
 
 function joinOrCreate(kind: "create" | "join" | "solo", family = selectedFamily): void {
-  if (joining || leaving || !socket.connected) return;
-  if(account.changing){toast("Wait for your pilot profile to finish connecting.");return;}
+  if (joining || leaving || !socket.connected || (offlineGame && kind !== "solo")) return;
+  if(account.changing){toast("Still connecting. Try again in a moment.");return;}
   const name = nameInput.value.trim();
   const code = codeInput.value.trim().toUpperCase();
   // Quick-play room creation is asynchronous. Capture the confirmed choices
@@ -878,7 +902,7 @@ function joinOrCreate(kind: "create" | "join" | "solo", family = selectedFamily)
       // A live rejoin preserves the server's current/queued equipment. Sending
       // the saved kit here would queue it again just because the page rejoined.
       if(result.room.phase==="lobby")socket.emit("pg:loadout",pgKits.selected());
-      if(kind==="solo")socket.emit("pg:match:quick-start");
+      if(kind==="solo"&&!offlineGame)socket.emit("pg:match:quick-start");
     };
     if(kind==="join")socket.emit("pg:room:join",{code,name,sessionToken:sessionStorage.getItem(`planetfall:pg:${code}`)??undefined},done);
     else socket.emit("pg:room:create",{name},done);
@@ -890,7 +914,7 @@ function joinOrCreate(kind: "create" | "join" | "solo", family = selectedFamily)
       if(!result.ok)return toast(result.error);
       currentFamily="planet-run";playerId=result.playerId;currentCode=result.room.code;
       sessionStorage.setItem(`planetfall:pr:${currentCode}`,result.sessionToken);applyPrRoom(result.room);
-      if(kind==="solo")socket.emit("pr:match:quick-start");
+      if(kind==="solo"&&!offlineGame)socket.emit("pr:match:quick-start");
     };
     if(kind==="join")socket.emit("pr:room:join",{code,name,sessionToken:sessionStorage.getItem(`planetfall:pr:${code}`)??undefined},done);
     else socket.emit("pr:room:create",{name},done);
@@ -916,8 +940,13 @@ function joinOrCreate(kind: "create" | "join" | "solo", family = selectedFamily)
     sessionStorage.setItem(`planetfall:${currentCode}`, result.sessionToken);
     game.setLocalId(playerId);
     applyRoom(result.room);
+    if (offlineGame) {
+      for (let bot = 0; bot < 3; bot++) socket.emit("room:bot:add");
+      socket.emit("room:ready", { ready: true });
+    }
   };
-  if (kind === "solo") socket.emit("room:solo", { name }, done);
+  if (offlineGame) socket.emit("room:create", { name }, done);
+  else if (kind === "solo") socket.emit("room:solo", { name }, done);
   else if (kind === "create") socket.emit("room:create", { name }, done);
   else socket.emit("room:join", { code, name, sessionToken: sessionStorage.getItem(`planetfall:${code}`) ?? undefined }, done);
 }
@@ -1175,12 +1204,12 @@ function renderBrHud(state: import("./modes/battle-royale/br-game").BrHudState):
 function showBrResults(result: BrMatchResult): void {
   showScreen("brResults"); brRoom && (brRoom.matchResult = result);
   const me = result.players.find((entry) => entry.playerId === playerId); const won = me?.placement === 1;
-  byId("br-results-title").textContent = won ? "LAST CREW STANDING" : "CREW ELIMINATED"; byId("br-placement").textContent = `${ordinal(me?.placement ?? result.players.length)} PLACE`;
-  const stats = [[me?.kills ?? 0, "ELIMINATIONS"], [Math.round(me?.damage ?? 0), "DAMAGE"], [me?.revives ?? 0, "REVIVES"], [`+${me?.xp ?? 0}`, "SESSION XP"], [`+${me?.fallbucks ?? 0}`, "FALLBUCKS"]] as const;
+  byId("br-results-title").textContent = won ? "VICTORY!" : "ELIMINATED"; byId("br-placement").textContent = `${ordinal(me?.placement ?? result.players.length)} PLACE`;
+  const stats = [[me?.kills ?? 0, "ELIMINATIONS"], [Math.round(me?.damage ?? 0), "DAMAGE"], [me?.revives ?? 0, "REVIVES"], [`+${me?.xp ?? 0}`, "XP"], [`+${me?.fallbucks ?? 0}`, "FALLBUCKS"]] as const;
   byId("br-results-stats").innerHTML = stats.map(([value, label]) => `<div class="br-result-stat"><b>${value}</b><span>${label}</span></div>`).join("");
   const humans = brRoom?.players.filter((player) => !player.isBot && player.connected).length ?? 1;
   const votes = brRoom?.returnVotes.length ?? 0;
-  byId<HTMLButtonElement>("br-return-lobby").textContent = brRoom?.returnVotes.includes(playerId) ? `${votes} / ${humans} READY` : `RETURN TO LOBBY · ${votes} / ${humans}`;
+  byId<HTMLButtonElement>("br-return-lobby").textContent = brRoom?.returnVotes.includes(playerId) ? `${votes} / ${humans} READY` : "RETURN TO LOBBY";
   byId<HTMLButtonElement>("br-return-lobby").disabled = Boolean(brRoom?.returnVotes.includes(playerId));
 }
 
@@ -1242,7 +1271,7 @@ function renderBrMap(player: BrRoomView["players"][number]): void {
 
 function renderLobby(): void {
   if (!room) return;
-  byId("invite-planetfall").hidden=Boolean(room.matchmaking);
+  byId("invite-planetfall").hidden=offlineGame||Boolean(room.matchmaking);
   renderQuickMatch();
   syncGuideContext();
   selectedClassicBrandMode = room.gameMode;
@@ -1250,7 +1279,7 @@ function renderLobby(): void {
   byId("lobby-code").textContent = room.code;
   playerList.replaceChildren(...room.players.map((player) => {
     const row=createLobbyRosterRow(document,{...player,localId:playerId,hostId:room!.hostId});row.classList.add("player-row");
-    const details=document.createElement("small");details.textContent=player.isBot?"CPU PILOT":`${player.connected?"":"RECONNECTING"}${player.lobbyBadge?" · "+player.lobbyBadge:""}`;if(details.textContent)row.append(details);
+    const details=document.createElement("small");details.textContent=player.isBot?"BOT":[player.connected?"":"RECONNECTING",player.lobbyBadge].filter(Boolean).join(" · ");if(details.textContent)row.append(details);
     if(player.crowns>0){const crowns=document.createElement("span");crowns.className="crown-count";crowns.title="Session Crowns";crowns.textContent=`♛ ${player.crowns}`;row.append(crowns);}
     if(!player.isBot){const level=document.createElement("span");level.className="crown-count";level.title="Session Level";level.textContent=`LV ${player.sessionLevel}`;row.append(level);}
     if(player.isBot&&room!.hostId===playerId){const remove=document.createElement("button");remove.className="remove-bot";remove.setAttribute("aria-label","Remove "+player.name);remove.textContent="×";row.append(remove);}
@@ -1447,7 +1476,7 @@ function renderShop(): void {
   releaseShopPreviews();
   const member = (currentFamily === "planet-gun" ? pgRoom?.players : currentFamily === "planet-run" ? prRoom?.players : currentFamily === "battle-royale" ? brRoom?.players : room?.players)?.find((player) => player.id === playerId);
   const me=member??getGuestProfile();
-  const previewing = !member;
+  const previewing = !member && (!offlineGame || !me);
   const identityName=document.createElement("strong");identityName.dataset.identityName="";identityName.textContent=`${member?.name??(nameInput.value.trim()||"PILOT")} · LEVEL ${me?.sessionLevel??1}`;shopProfile.replaceChildren(identityName);applyIdentityCosmeticPresentation(shopProfile,me?.equippedCosmetics);
   byId("shop-balance").textContent = String(me?.fallbucks ?? 0);
   shopNote.hidden = !previewing;
@@ -1488,7 +1517,9 @@ function renderShop(): void {
 }
 
 function openPass(): void {
-  const available = currentFamily === "planet-gun" ? pgRoom&&(pgRoom.phase==="lobby"||pgRoom.phase==="results") : currentFamily === "planet-run" ? prRoom&&(prRoom.phase==="lobby"||prRoom.phase==="results") : currentFamily === "battle-royale" ? brRoom && (brRoom.phase === "lobby" || brRoom.phase === "results") : room && (room.phase === "lobby" || room.phase === "results");
+  const available = (offlineGame && currentScreen === "home" && getGuestProfile()) || (
+    currentFamily === "planet-gun" ? pgRoom&&(pgRoom.phase==="lobby"||pgRoom.phase==="results") : currentFamily === "planet-run" ? prRoom&&(prRoom.phase==="lobby"||prRoom.phase==="results") : currentFamily === "battle-royale" ? brRoom && (brRoom.phase === "lobby" || brRoom.phase === "results") : room && (room.phase === "lobby" || room.phase === "results")
+  );
   if (!available) return;
   game.audio.unlock(); game.audio.click();
   passOverlay.hidden = false;
@@ -1801,7 +1832,7 @@ function setGameMode(mode: GameMode): void {
 
 function showScreen(name: keyof typeof screens): void {
   const previousScreen=currentScreen;
-  homePresence.setVisible(name==="home");
+  homePresence?.setVisible(name==="home");
   if(name!=="home")globalLeaderboard.close();
   if(name!==currentScreen){pgCharacterSelection.close(false);pgStrikeBuy.close(false);}
   if(name!==currentScreen)pgKits.close();
@@ -1990,8 +2021,8 @@ if(import.meta.env.DEV){const review=document.createElement("details");review.id
 
 bindingSettings.useStorage(account.preferences.storage);
 account.start();
-const invited=readRoomInvite(location.href);
+const invited=offlineGame ? null : readRoomInvite(location.href);
 if(invited){
-  if(invited.ok){applyFamilySelection(invited.invite.family);codeInput.value=invited.invite.code;toast("Room invite ready. Choose your name, then confirm Join Game.");}
+  if(invited.ok){applyFamilySelection(invited.invite.family);codeInput.value=invited.invite.code;toast("Invite ready. Enter your name, then select Join Room.");}
   else toast(invited.error);
 }

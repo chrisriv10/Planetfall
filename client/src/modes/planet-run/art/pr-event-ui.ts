@@ -18,7 +18,7 @@ export function createPrPilotChip(player:PrSnapshotPlayer,localId:string,owner:D
  const row=owner.createElement('li'),mark=owner.createElement('span'),name=owner.createElement('strong'),state=owner.createElement('small'),identity=prPilotIdentity(player);
  row.className=`pr-pilot-chip${player.id===localId?' pr-is-you':''}`;row.dataset.status=player.status;
  mark.className='pr-pilot-insignia';mark.setAttribute('aria-hidden','true');mark.style.setProperty('--pilot-color',identity.identity);mark.style.setProperty('--pilot-suit',identity.suit);
- name.textContent=player.name+(player.id===localId?' · YOU':'');state.textContent=player.status==='qualified'?'ADVANCING':player.status==='eliminated'?'OUT OF ORBIT':'IN THE RUN';
+ name.textContent=player.name+(player.id===localId?' · YOU':'');state.textContent=player.status==='qualified'?'QUALIFIED':player.status==='eliminated'?'ELIMINATED':'STILL IN IT';
  row.title=identity.suitName;row.append(mark,name,state);return row;
 }
 
@@ -32,9 +32,9 @@ export function createPrEventUi(elements:PrEventUiElements){
  const category=make('span','pr-category-medallion',hud.querySelector<HTMLElement>('.pr-hud-objective')??hud);
  const flash=make('div','pr-event-flash',hud);flash.hidden=true;flash.setAttribute('role','status');flash.setAttribute('aria-live','polite');
  const flashLabel=make('span','pr-event-kicker',flash),flashMain=make('strong','pr-event-word',flash),flashDetail=make('span','pr-event-detail',flash);
- const departed=make('ul','pr-departed-roster',hud.querySelector<HTMLElement>('#pr-round-roster')??hud);departed.setAttribute('aria-label','Eliminated pilots');departed.hidden=true;
+ const departed=make('ul','pr-departed-roster',hud.querySelector<HTMLElement>('#pr-round-roster')??hud);departed.setAttribute('aria-label','Eliminated players');departed.hidden=true;
  const stage=make('div','pr-winner-stage',results);
- make('span','pr-winner-laurel',stage,'✦  ORBITAL CHAMPION  ✦');
+ make('span','pr-winner-laurel',stage,'✦  CHAMPION  ✦');
  let visible:'lobby'|'hud'|'results'|null=null,disposed=false,lastPhase='',lastRound=-1,lastStatus='',noticeUntil=0,notice='',rosterKey='';
  const syncVisibility=()=>{for(const [key,root] of Object.entries(elements))root.dataset.prVisible=String(key===visible&&!owner.hidden);};
  owner.addEventListener('visibilitychange',syncVisibility);
@@ -46,7 +46,7 @@ export function createPrEventUi(elements:PrEventUiElements){
    if(snapshot.phase==='running'&&lastPhase==='countdown'){notice='GO';noticeUntil=snapshot.serverTime+950;}
    if(status!==lastStatus&&lastStatus==='active'&&(status==='qualified'||status==='eliminated')){notice=status==='qualified'?'QUALIFIED':'ELIMINATED';noticeUntil=snapshot.serverTime+1900;}
    const show=snapshot.phase==='running'&&snapshot.serverTime<noticeUntil;flash.hidden=!show;
-   if(show){flash.dataset.event=notice.toLowerCase();flashLabel.textContent=notice==='GO'?'FIND YOUR ROUTE':notice==='QUALIFIED'?'PLACE SECURED':'STAY WITH THE CREW';flashMain.textContent=notice;flashDetail.textContent=notice==='ELIMINATED'?'Watching the remaining pilots':notice==='QUALIFIED'?'Next stop: the next round.':'';}
+   if(show){flash.dataset.event=notice.toLowerCase();flashLabel.textContent=notice==='GO'?'GOOD LUCK!':notice==='QUALIFIED'?"YOU'RE THROUGH":'NICE TRY';flashMain.textContent=notice;flashDetail.textContent=notice==='ELIMINATED'?'Watching the remaining players':notice==='QUALIFIED'?'See you next round!':'';}
    const announce=hud.querySelector<HTMLElement>('#pr-round-announcement');if(announce){announce.dataset.event=snapshot.phase;announce.dataset.beat=String(Math.max(1,Math.ceil((snapshot.phaseEndsAt-snapshot.serverTime)/1000)));}
    departed.hidden=snapshot.phase!=='round-results';
    const key=JSON.stringify([snapshot.phase,snapshot.roundIndex,localId,snapshot.players.map(p=>[p.id,p.name,p.status,p.color,p.equippedCosmetics])]);

@@ -47,7 +47,7 @@ function capacitorCauseway():PrRoundDefinition{
  return round;
 }
 function shatterdeck():PrRoundDefinition {
-  return {id:"shatterdeck",name:"Shatterdeck",theme:"Experimental energy conservatory",category:"final",minimumPlayers:1,maximumPlayers:30,timeoutMs:120000,objective:"Keep a route beneath your boots",platforms:[],obstacles:[],checkpoints:[],finish:null,waypoints:[],...buildShatterdeckLayout()};
+  return {id:"shatterdeck",name:"Shatterdeck",theme:"Experimental energy conservatory",category:"final",minimumPlayers:1,maximumPlayers:30,timeoutMs:120000,objective:"Stay on the tiles. Be the last one standing!",platforms:[],obstacles:[],checkpoints:[],finish:null,waypoints:[],...buildShatterdeckLayout()};
 }
 export const PR_ROUNDS:readonly PrRoundDefinition[]=[
   race("cargo-cyclone","Cargo Cyclone","Coral freight accelerators"),

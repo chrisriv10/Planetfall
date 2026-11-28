@@ -23,7 +23,7 @@ export class RoomManager {
   private readonly presence:PlayerPresence;
   private readonly publicMatches:PublicMatchmaking;
 
-  constructor(private io: GameServer,private profiles=new PlayerProfiles(),private readonly allowPrReview=process.env.NODE_ENV!=="production"&&process.env.PLANETFALL_PR_REVIEW==="1") {
+  constructor(private io: GameServer,private profiles=new PlayerProfiles(),private readonly allowPrReview=process.env.NODE_ENV!=="production"&&process.env.PLANETFALL_PR_REVIEW==="1",private readonly offline=false) {
     this.leaderboard=new GlobalLeaderboard(profiles);
     this.presence=new PlayerPresence(io);
     this.publicMatches=new PublicMatchmaking(io,{
@@ -33,7 +33,7 @@ export class RoomManager {
       attach:(socket,room,result)=>this.attachProfile(socket,room,result),
     });
     this.profiles.onChange=(key,profile)=>{for(const socket of this.io.sockets.sockets.values())if(socket.data.profileKey===key)socket.emit("profile:state",profile);};
-    this.profiles.onSaveFailure=(key)=>{for(const socket of this.io.sockets.sockets.values())if(socket.data.profileKey===key)socket.emit("server:error",{message:"The server could not confirm your progression save. It will retry."});};
+    this.profiles.onSaveFailure=(key)=>{for(const socket of this.io.sockets.sockets.values())if(socket.data.profileKey===key)socket.emit("server:error",{message:"Couldn't confirm your save. Retrying…"});};
     this.profiles.onGuestClaimed=key=>this.endGuestAccess(key);
     this.profiles.onCareerSettled=(key,family,settlementId)=>{for(const socket of this.io.sockets.sockets.values())if(socket.data.profileKey===key)socket.emit("career:settled",{family,settlementId});};
   }
@@ -81,21 +81,23 @@ export class RoomManager {
       socket.emit("profile:ready",{token:socket.data.profileToken,profile:this.profiles.view(socket.data.profileKey)});
     }else if(socket.handshake.auth?.profile===true){
       try{const profile=this.profiles.open(socket.handshake.auth.profileToken);socket.data.profileKey=profile.key;socket.emit("profile:ready",{token:profile.token,profile:this.profiles.view(profile.key)});}
-      catch(error){console.error("Cannot open persistent player profile.",error);socket.emit("server:error",{message:"Your saved profile is temporarily unavailable. Please reconnect."});socket.disconnect(true);return;}
+      catch(error){console.error("Cannot open persistent player profile.",error);socket.emit("server:error",{message:"Couldn't load your profile. Reconnect and try again."});socket.disconnect(true);return;}
     }
     const profileKey=typeof socket.data.profileKey==="string"?socket.data.profileKey:undefined;
-    if(profileKey)this.presence.bind(socket,profileKey);
-    this.publicMatches.bind(socket);
-    socket.on("leaderboard:read",ack=>{
-      if(typeof ack!=="function")return;
-      void this.leaderboard.read(profileKey).then(
-        data=>ack({ok:true,data}),
-        ()=>ack({ok:false,error:"The leaderboard is temporarily unavailable. Try again."}),
-      );
-    });
-    socket.on("leaderboard:visibility",(name,ack)=>{
-      if(typeof ack==="function")void this.leaderboard.setVisibility(profileKey,name,!socket.data.accountPrincipal).then(ack);
-    });
+    if (!this.offline) {
+      if(profileKey)this.presence.bind(socket,profileKey);
+      this.publicMatches.bind(socket);
+      socket.on("leaderboard:read",ack=>{
+        if(typeof ack!=="function")return;
+        void this.leaderboard.read(profileKey).then(
+          data=>ack({ok:true,data}),
+          ()=>ack({ok:false,error:"The leaderboard is temporarily unavailable. Try again."}),
+        );
+      });
+      socket.on("leaderboard:visibility",(name,ack)=>{
+        if(typeof ack==="function")void this.leaderboard.setVisibility(profileKey,name,!socket.data.accountPrincipal).then(ack);
+      });
+    }
     socket.on("room:leave", (payload, ack) => {
       const code = String(payload?.code ?? "").trim().toUpperCase();
       const current = this.current(socket);
@@ -138,9 +140,9 @@ export class RoomManager {
       if (!room) return this.reply(ack, { ok: false, error: "Room not found. It may have expired." });
       if (room instanceof PlanetGunRoom) return this.reply(ack, {ok:false,error:"That code belongs to PlanetGun."});
       if (room instanceof PlanetRunRoom) return this.reply(ack, { ok: false, error: "That code belongs to a PlanetRun room." });
-      if (room instanceof BattleRoyaleRoom) return this.reply(ack, { ok: false, error: "That code belongs to a Battle Royale room." });
+      if (room instanceof BattleRoyaleRoom) return this.reply(ack, { ok: false, error: "That code belongs to PlanetRoyale." });
       if(room.matchmaking&&![...room.players.values()].some(player=>!player.connected&&typeof payload?.sessionToken==="string"&&player.sessionToken===payload.sessionToken))
-        return this.reply(ack,{ok:false,error:"Use Quick Match to enter a public lobby. Private invites use their own room code."});
+        return this.reply(ack,{ok:false,error:"Use Quick Match to join a public lobby."});
       this.reply(ack, this.attachProfile(socket,room,this.joinRoom(socket,room,payload?.name,payload?.sessionToken)));
     });
     socket.on("room:ready", (payload) => { const c = this.currentClassic(socket); if (c) c.room.setReady(c.playerId, payload?.ready); });
@@ -181,7 +183,10 @@ export class RoomManager {
       this.replyBr(ack, this.attachProfile(socket,room,this.joinRoom(socket,room,payload?.name,payload?.sessionToken)));
     });
     socket.on("br:room:ready", (payload) => { const c = this.currentBr(socket); if (c) c.room.setReady(c.playerId, payload?.ready); });
-    socket.on("br:room:configure", (payload) => { const c = this.currentBr(socket); if (c) c.room.configure(c.playerId, payload ?? {}); });
+    socket.on("br:room:configure", (payload) => {
+      const c = this.currentBr(socket);
+      if (c) c.room.configure(c.playerId, this.offline ? { ...payload, teamMode: "solo", fillBots: true } : payload ?? {});
+    });
     socket.on("br:match:start", () => { const c = this.currentBr(socket); if (c) c.room.start(c.playerId); });
     socket.on("br:match:quick-start", (payload) => {
       const c = this.currentBr(socket); if (!c || c.room.hostId !== c.playerId || c.room.phase !== "lobby") return;
@@ -203,7 +208,7 @@ export class RoomManager {
       const accepted = Boolean(c?.room.pickup(c.playerId, String(payload?.lootId ?? ""), payload?.replaceSlot));
       if (typeof ack === "function") ack(accepted
         ? { ok: true }
-        : { ok: false, error: c ? "That item is no longer available." : "Not in a Battle Royale room." });
+        : { ok: false, error: c ? "That item is no longer available." : "You're not in a PlanetRoyale room." });
     });
     socket.on("br:inventory:drop", (payload) => { const c = this.currentBr(socket); if (c) c.room.drop(c.playerId, payload?.slot); });
     socket.on("br:crate:open", (payload) => { const c = this.currentBr(socket); if (c) c.room.openCrate(c.playerId, String(payload?.crateId ?? "")); });
@@ -230,11 +235,14 @@ export class RoomManager {
       if(this.current(socket))return ack({ok:false,error:"Already in a room."});
       const room=this.rooms.get(String(payload?.code??"").trim().toUpperCase());
       if(!room)return ack({ok:false,error:"Room not found. It may have expired."});
-      if(!(room instanceof PlanetRunRoom))return ack({ok:false,error:room instanceof BattleRoyaleRoom?"That code belongs to Battle Royale.":"That code belongs to Planetfall Classic."});
+      if(!(room instanceof PlanetRunRoom))return ack({ok:false,error:room instanceof BattleRoyaleRoom?"That code belongs to PlanetRoyale.":"That code belongs to another mode."});
       ack(this.attachProfile(socket,room,this.joinRoom(socket,room,payload?.name,payload?.sessionToken)));
     });
     socket.on("pr:room:ready",p=>{const c=this.currentPr(socket);c?.room.setReady(c.playerId,p?.ready);});
-    socket.on("pr:room:configure",p=>{const c=this.currentPr(socket);c?.room.configure(c.playerId,p??{});});
+    socket.on("pr:room:configure", p => {
+      const c = this.currentPr(socket);
+      c?.room.configure(c.playerId, this.offline ? { ...p, fillBots: true } : p ?? {});
+    });
     socket.on("pr:match:start",()=>{const c=this.currentPr(socket);c?.room.start(c.playerId);});
     socket.on("pr:match:quick-start",()=>{const c=this.currentPr(socket);if(c&&c.room.hostId===c.playerId){c.room.configure(c.playerId,{fillBots:true});c.room.setReady(c.playerId,true);c.room.start(c.playerId);}});
     socket.on("pr:match:return",()=>{const c=this.currentPr(socket);c?.room.returnToLobby(c.playerId);});
@@ -265,7 +273,10 @@ export class RoomManager {
     });
     socket.on("pg:room:ready",p=>{const c=this.currentPg(socket);c?.room.setReady(c.playerId,p?.ready);});
     socket.on("pg:room:side",(p,ack)=>{const c=this.currentPg(socket),result=c?c.room.setSide(c.playerId,p):{ok:false,error:"Not in PlanetGun."};if(typeof ack==="function")ack(result);});
-    socket.on("pg:room:configure",p=>{const c=this.currentPg(socket);c?.room.configure(c.playerId,p??{});});
+    socket.on("pg:room:configure", p => {
+      const c = this.currentPg(socket);
+      c?.room.configure(c.playerId, this.offline ? { ...p, fillBots: true } : p ?? {});
+    });
     socket.on("pg:loadout",p=>{const c=this.currentPg(socket);c?.room.setLoadout(c.playerId,p);});
     socket.on("pg:mode:action",(p,ack)=>{const c=this.currentPg(socket),result=c?c.room.modeAction(c.playerId,p):{ok:false,error:"Not in PlanetGun."};if(typeof ack==="function")ack(result);});
     socket.on("pg:match:start",()=>{const c=this.currentPg(socket);c?.room.start(c.playerId);});
@@ -281,9 +292,21 @@ export class RoomManager {
   }
 
   private shop(socket:GameSocket,current:ReturnType<RoomManager["current"]>,family:GameFamily,action:"buy"|"equip",item:unknown,ack:(result:ShopResult)=>void):void {
+    const key = socket.data.profileKey;
+    if (this.offline && typeof key === "string") {
+      const phase = () => {
+        if (!socket.connected) return "";
+        if (!current) return socket.data.roomCode ? "" : "lobby";
+        return socket.data.roomCode === current.room.code && socket.data.playerId === current.playerId ? current.room.phase : "";
+      };
+      void this.profiles.shop(key, true, action, item, family, phase).then(result => {
+        if (result.ok && phase()) current?.room.emitRoom();
+        ack(result);
+      }, () => ack({ ok: false, error: "Couldn't save your Shop change. Try again." }));
+      return;
+    }
     if(!current){ack({ok:false,error:"Not in a room."});return;}
     const {room,playerId}=current;
-    const key=socket.data.profileKey;
     if(!this.profiles.usesDatabase||typeof key!=="string"){
       const result=action==="buy"?room.buyShopItem(playerId,String(item??"")):room.equipShopItem(playerId,String(item??""));
       ack(result.ok?{ok:true}:{ok:false,error:result.error??"Shop request failed."});
@@ -293,7 +316,7 @@ export class RoomManager {
     void this.profiles.shop(key,!socket.data.accountPrincipal,action,item,family,phase).then(result=>{
       if(phase())room.emitRoom();
       ack(result);
-    },()=>ack({ok:false,error:"Your saved Shop update could not be confirmed. Please try again."}));
+    },()=>ack({ok:false,error:"Couldn't confirm your Shop change. Try again."}));
   }
 
   endIdentity(socket:GameSocket,reason:Parameters<ServerToClientEvents["account:ended"]>[0]):void {
@@ -326,14 +349,15 @@ export class RoomManager {
     socket:GameSocket,room:R,name:unknown,token?:string
   ):ReturnType<R["join"]> {
     const returning=typeof token==="string"&&token ? [...room.players.values()].find(player=>player.sessionToken===token):undefined;
+    if (this.offline && !returning) return { ok: false, error: "Offline play is solo only." } as ReturnType<R["join"]>;
     if(returning&&this.profiles.boundKey(returning)!==socket.data.profileKey)
       return {ok:false,error:"Sign in as the original pilot to resume this room."} as ReturnType<R["join"]>;
     return room.join(socket,name,token) as ReturnType<R["join"]>;
   }
 
   private trackRoom<T extends GameRoom|BattleRoyaleRoom|PlanetRunRoom|PlanetGunRoom>(room:T):T {
-    room.onProgress=players=>this.profiles.capture(players);
-    room.onCareer=(family,id,entries)=>this.profiles.recordCareer(family,id,entries);
+    room.onProgress=(players, settlement)=>this.profiles.capture(players, this.offline ? settlement : undefined);
+    if (!this.offline) room.onCareer=(family,id,entries)=>this.profiles.recordCareer(family,id,entries);
     return room;
   }
   private attachProfile<T extends import("@planetfall/shared").JoinResult|BrJoinResult|import("@planetfall/shared").PrJoinResult|import("@planetfall/shared").PgJoinResult>(socket:GameSocket,room:GameRoom|BattleRoyaleRoom|PlanetRunRoom|PlanetGunRoom,result:T):T {

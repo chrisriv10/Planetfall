@@ -23,9 +23,9 @@ const copy: Record<GameFamily, Omit<GuideSection, "family" | "controls" | "hints
   planetfall: {
     title: "Planetfall",
     objective: "Defend your planet while damaging rival planets with cannons and raids.",
-    win: "Be the last planet standing. At the time limit, the surviving planet with the most integrity wins; a tie enters overtime.",
+    win: "Be the last planet standing. If time runs out, the planet with the most health wins. A tie goes to overtime.",
     first: "Explore your planet, collect nearby Scrap, then stand beside your cannon and aim at a rival planet.",
-    mechanics: ["Gravity follows the sphere: moving around the surface changes which way is up.", "Jump and grapple to travel. Collect Scrap to fund attacks and repairs.", "Fire beside your cannon or raid rival planets. Repair beside your home repair core; repairs are unavailable in overtime.", "Classic and Chaos share the planet-survival objective. Chaos adds changing modifiers: watch their HUD announcements."],
+    mechanics: ["Gravity keeps your feet on the planet as you run around it.", "Jump and grapple to get around. Collect Scrap to fire and repair.", "Fire from your cannon or raid rival planets. Use the repair core at home. Repairs are off during overtime.", "Chaos adds one random rule each match. Watch for it at the start."],
     mistakes: ["Spending all your Scrap without leaving a repair reserve.", "Ignoring your own planet's integrity while raiding."],
   },
   "battle-royale": {
@@ -33,21 +33,21 @@ const copy: Record<GameFamily, Omit<GuideSection, "family" | "controls" | "hints
     objective: "Drop from the Starliner, collect equipment and survive the closing Void.",
     win: "Be the last surviving player in Solo, or the last surviving team in Duo or Squad.",
     first: "Choose a landing area, leave the Starliner and gather a weapon and supplies after landing.",
-    mechanics: ["Watch health, shields, ammunition and your inventory; equipment must be collected.", "The safe zone shrinks. Follow the map and move before the Void catches you.", "In team modes, stay near teammates and help downed allies when it is safe."],
+    mechanics: ["Look for weapons, ammo, and shields after you land.", "The safe zone shrinks. Check the map and move before The Void catches you.", "Stick with your team and revive downed allies when it's safe."],
     mistakes: ["Chasing loot or a fight while the safe zone moves away.", "Reloading in the open or separating from your team."],
   },
   "planet-run": {
     title: "PlanetRun",
     objective: "Qualify through an obstacle tournament of races, survival rounds and a final.",
-    win: "Keep qualifying, then win the final. Qualification places are limited and shown on the HUD.",
+    win: "Keep qualifying until you reach the final. Check how many spots are left during each round.",
     first: "Read the round objective during the countdown, then follow the course and checkpoint markers.",
-    mechanics: ["Jump over gaps; dive gives a short forward burst and has a cooldown.", "Race rounds reward progress and finishes. Survival rounds require staying in play.", "Race checkpoints reduce lost progress after a fall. Survival hazards can eliminate you.", "If eliminated, spectate while the remaining pilots advance."],
+    mechanics: ["Jump over gaps. Dive for an extra burst, then wait for it to recharge.", "Reach checkpoints in races so a fall doesn't send you back to the start.", "Stay in play during survival rounds. If you're out, you can watch the rest of the tournament."],
     mistakes: ["Diving before every jump and having no dive ready for a difficult gap.", "Treating a survival round like a race; check the current objective."],
   },
   "planet-gun": {
     title: "PlanetGun",
-    objective: "Fight with your team and play the objective of the selected ruleset.",
-    win: "Victory depends on the ruleset: eliminations, tactical rounds or relay control. Zombies is a cooperative survival run.",
+    objective: "Fight with your team. Check the objective when the match starts.",
+    win: "Win by scoring eliminations, taking rounds, or holding the relay. In PlanetZombies, survive together.",
     first: "Check your ruleset and team, choose equipment or a character where offered, then follow the objective HUD.",
     mechanics: ["Aim, fire and reload; use cover while your weapon is unavailable.", "Movement and equipment differ by ruleset. Check abilities and their cooldowns or remaining charges.", "Deathmatch respawns pilots; Strike and Siege have one life per round. Watch uses team respawn waves. Zombies supports revives."],
     mistakes: ["Playing only for eliminations while an objective is undefended.", "Assuming every ruleset allows immediate respawning or uses the same abilities."],
@@ -58,8 +58,8 @@ const modeDetails: Record<PgModeId, string> = {
   deathmatch: "Solar versus Void. Reach the configured elimination score first, or lead when time expires. Pilots respawn; a tied timer enters sudden death.",
   planetstrike: "Buy during preparation. Attackers carry and plant the shared charge; defenders stop the plant or defuse it. Win seven regulation rounds; a tied series enters paired overtime. One life each round: eliminated pilots spectate.",
   planetwatch: "Choose a hero, capture the Control Relay and hold it to build team progress. Win two relay rounds to win the match. Contest the relay to stop enemy progress; use abilities and team respawn waves.",
-  planetsiege: "Choose an operator. Scout and prepare before attackers breach and seize the uplink room; defenders hold it. Win four regulation rounds; a tied series enters paired overtime. Gadgets are limited and each round gives one life.",
-  planetzombies: "Cooperate with up to four survivors. Clear each finite wave, spend run points on weapons, ammo and upgrades, and revive downed teammates. The run ends when the crew cannot continue.",
+  planetsiege: "Choose an operator. Attackers take the uplink room while defenders hold it. You get one life per round. Win four rounds, or break a tie in overtime.",
+  planetzombies: "Survive wave after wave with up to three teammates. Spend points on weapons, ammo, and upgrades. Revive downed teammates before they bleed out.",
 };
 
 /** Labels follow the same binding profile and fixed controller adapters as the HUD. */

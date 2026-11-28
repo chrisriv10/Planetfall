@@ -27,8 +27,8 @@ export class PlanetRunRoom {
   view():PrRoomView{return {...(this.careerEligible?{careerSettlementId:this.careerSettlementId}:{}),code:this.code,gameFamily:this.family,hostId:this.hostId,phase:this.phase,configuration:{...this.configuration},players:[...this.players.values()].map(publicPlayer)};}
   join(socket:GameSocket,name:unknown,sessionToken?:string):PrJoinResult {
     const returning=sessionToken?[...this.players.values()].find(p=>p.sessionToken===sessionToken&&!p.connected&&p.disconnectedAt!==null&&Date.now()-p.disconnectedAt<B.disconnectGraceMs):undefined;
-    if(!returning&&this.phase!=="lobby")return {ok:false,error:"PlanetRun is already running. Reconnect with your original pilot session."};
-    if(!returning&&this.players.size>=B.maxPlayers)return {ok:false,error:"This PlanetRun room is full."};
+    if(!returning&&this.phase!=="lobby")return {ok:false,error:"Match already started. Rejoin with your original profile."};
+    if(!returning&&this.players.size>=B.maxPlayers)return {ok:false,error:"This room is full."};
     const p=returning??this.makePlayer(typeof name==="string"?name.trim().replace(/[^a-zA-Z0-9 _-]/g,"").slice(0,18)||"Pilot":"Pilot",false);
     p.connected=true;p.disconnectedAt=null;p.socketId=socket.id;p.input=idle();this.players.set(p.id,p);
     if(!this.hostId)this.hostId=p.id;
@@ -165,7 +165,13 @@ export class PlanetRunRoom {
         reconcilePassRewards(p);
       }
       this.careerEligible=eligible;
-      if(eligible){this.onProgress?.(this.players.values());this.onCareer?.("planet-run",this.careerSettlementId,[...this.players.values()].filter(p=>!p.isBot).map(player=>({player,won:player.id===winner,qualifications:player.qualifiedRounds})));}
+      if (eligible) {
+        const career = [...this.players.values()].filter(player => !player.isBot).map(player => ({
+          player, won: player.id === winner, qualifications: player.qualifiedRounds,
+        }));
+        this.onProgress?.(this.players.values(), { family: "planet-run", id: this.careerSettlementId, career });
+        this.onCareer?.("planet-run", this.careerSettlementId, career);
+      }
     }
     this.emitRoom();
   }

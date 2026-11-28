@@ -9,11 +9,11 @@ import {PG_ZOMBIE_FORGE_PRICES,type PgZombieForgeSnapshot} from "./zombie-forge.
 export const PG_MODE_IDS=["deathmatch","planetstrike","planetwatch","planetsiege","planetzombies"] as const;
 export type PgModeId=typeof PG_MODE_IDS[number];
 export const PG_MODES={
- deathmatch:{name:"Team Deathmatch",summary:"Solar versus Void. Earn eliminations, respawn and race to the score limit.",equipment:"Saved Combat Kits",maxPlayers:12},
- planetstrike:{name:"PlanetStrike",summary:"Buy equipment. Plant or defuse the shared charge. One life each round.",equipment:"Match credits · tactical equipment",maxPlayers:12},
- planetwatch:{name:"PlanetWatch",summary:"Choose a unique hero. Capture, contest and hold the Control Relay.",equipment:"Six heroes · abilities and ultimates",maxPlayers:12},
- planetsiege:{name:"PlanetSiege",summary:"Scout and prepare, breach the compound, then seize its uplink room.",equipment:"Twelve operators · limited gadgets",maxPlayers:12},
- planetzombies:{name:"PlanetZombies",summary:"One to four survivors face finite waves. Unlock, upgrade and revive together.",equipment:"Run points · weapon racks and perks",maxPlayers:4},
+ deathmatch:{name:"Team Deathmatch",summary:"Earn eliminations for your team. First to the score limit wins.",equipment:"Combat Kits",maxPlayers:12},
+ planetstrike:{name:"PlanetStrike",summary:"Plant or defuse the charge. You have one life each round.",equipment:"Credits, weapons and utility",maxPlayers:12},
+ planetwatch:{name:"PlanetWatch",summary:"Choose your hero and hold the Control Relay.",equipment:"Heroes, abilities and ultimates",maxPlayers:12},
+ planetsiege:{name:"PlanetSiege",summary:"Attack or defend the uplink. Win by capture or elimination.",equipment:"Operators and gadgets",maxPlayers:12},
+ planetzombies:{name:"PlanetZombies",summary:"Survive each wave. Restore power, gear up and keep your team alive.",equipment:"Points, weapons and perks",maxPlayers:4},
 } as const;
 export function pgModeId(raw:unknown):PgModeId|null{return typeof raw==="string"&&(PG_MODE_IDS as readonly string[]).includes(raw)?raw as PgModeId:null;}
 export type PgLifeState="alive"|"downed"|"eliminated";

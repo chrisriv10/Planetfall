@@ -31,7 +31,7 @@ const weaponArt: Record<string, BrItemArtId> = {
 const equipment: Record<string, [name: string, spec: string]> = {
   armor: ["Body Armor", "Refills armor to 50."],
   smoke: ["Smoke Grenade", "Obscures sight lines. Carry one."],
-  flash: ["Flash Grenade", "Flashes opponents in its radius. Carry one."],
+  flash: ["Flash Grenade", "Blinds nearby opponents. Carry one."],
   damage: ["Damage Grenade", "Damages nearby opponents. Carry one."],
 };
 // Strike-exclusive equipment and the compact Orbit slide use the same side-profile grid as the shared armory art.
@@ -61,7 +61,7 @@ export function createPgStrikeBuyScreen(doc: Document) {
   root.setAttribute("aria-modal", "true");
   root.setAttribute("aria-label", "PlanetStrike armory");
   const head = el("header", "head"), heading = el("div"), credits = el("strong"), clock = el("strong");
-  heading.append(el("small", "eyebrow", "PLANETSTRIKE  /  SUPPLY"), el("h2", "", "Field Armory"));
+  heading.append(el("small", "eyebrow", "PLANETSTRIKE"), el("h2", "", "Buy Equipment"));
   const meter = (label: string, value: HTMLElement) => {
     const meter = el("div", "meter");
     meter.append(el("small", "eyebrow", label), value);
@@ -115,14 +115,14 @@ export function createPgStrikeBuyScreen(doc: Document) {
       card.hidden = !item;
       if (!item) continue;
       price.textContent = `${item.price.toLocaleString("en-US")} CR`;
-      status.textContent = item.equipped ? "Equipped" : item.owned ? "Owned" : next.credits < item.price ? "Low credits" : item.available ? "Available" : "Unavailable";
+      status.textContent = item.equipped ? "Equipped" : item.owned ? "Owned" : next.credits < item.price ? "Not enough credits" : item.available ? "Available" : "Unavailable";
       card.title = item.reason;
       card.setAttribute("aria-pressed", String(id === selected));
     }
     const item = offered.get(selected);
     if (selected !== shown || !item) {
       shown = selected;
-      category.textContent = cards.get(selected)?.group.toUpperCase() ?? "INSPECTION";
+      category.textContent = cards.get(selected)?.group.toUpperCase() ?? "EQUIPMENT";
       preview.innerHTML = item ? artwork(selected) : "";
       specs.replaceChildren();
       if (pgWeaponValid(selected)) {
@@ -138,8 +138,8 @@ export function createPgStrikeBuyScreen(doc: Document) {
     }
     buy.disabled = !item || !item.available || next.credits < item.price || next.pendingItem !== null || seconds === 0;
     buy.textContent = item ? `Buy · ${item.price.toLocaleString("en-US")} CR` : "Buy";
-    const feedback = next.pendingItem ? "Purchase pending…" : next.reason || item?.reason ||
-      (seconds === 0 ? "Buy phase ended." : item && next.credits < item.price ? "Insufficient credits." : item && !item.available ? "Item unavailable." : "");
+    const feedback = next.pendingItem ? "Buying…" : next.reason || item?.reason ||
+      (seconds === 0 ? "Buy phase ended." : item && next.credits < item.price ? "Not enough credits." : item && !item.available ? "Item unavailable." : "");
     if (reason.textContent !== feedback) reason.textContent = feedback;
   }
   const api = {

@@ -18,15 +18,11 @@ export function createModeWarningArt(): {
 
   const card = document.createElement('div');
   card.className = 'mode-warning-card';
-  const kicker = document.createElement('div');
-  kicker.className = 'mode-warning-kicker';
-  kicker.textContent = 'WORK IN PROGRESS';
   const title = document.createElement('h2');
   title.id = 'mode-warning-title';
-  title.textContent = 'Into the unknown';
+  title.textContent = 'In development';
   const summary = document.createElement('p');
   summary.id = 'mode-warning-summary';
-  summary.textContent = 'This mode is still taking shape. Expect unfinished features and rough edges as we build.';
 
   const maturity = document.createElement('div');
   maturity.className = 'mode-warning-maturity';
@@ -56,7 +52,7 @@ export function createModeWarningArt(): {
   cancelButton.className = 'button button-secondary';
   cancelButton.textContent = 'Cancel';
   actions.append(continueButton, cancelButton);
-  card.append(kicker, title, summary, maturity, actions);
+  card.append(title, summary, maturity, actions);
   root.append(card);
   return { root, title, summary, stage, meter, continueButton, cancelButton };
 }

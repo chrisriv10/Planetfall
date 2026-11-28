@@ -199,8 +199,8 @@ export class GameRoom {
       return { ok: true, room: this.view(), playerId: returning.id, sessionToken: returning.sessionToken };
     }
 
-    if (this.phase !== "lobby") return { ok: false, error: "That match is already in progress." };
-    if (this.players.size >= BALANCE.maxPlayers) return { ok: false, error: "That room is full." };
+    if (this.phase !== "lobby") return { ok: false, error: "The match has already started." };
+    if (this.players.size >= BALANCE.maxPlayers) return { ok: false, error: "This room is full." };
     if ([...this.players.values()].some((p) => p.name.toLowerCase() === name.toLowerCase())) {
       return { ok: false, error: "That name is already in use." };
     }
@@ -394,7 +394,7 @@ export class GameRoom {
     const connected = [...this.players.values()].filter((p) => p.connected);
     if (connected.length < BALANCE.minPlayers) return this.error(playerId, "Add another player or bot.");
     if ([...this.players.values()].some((p) => !p.connected)) return this.error(playerId, "Waiting for players to reconnect.");
-    if (!connected.every((p) => p.ready)) return this.error(playerId, "Waiting for players.");
+    if (!connected.every((p) => p.ready)) return this.error(playerId, "Wait until everyone is ready.");
     this.activeModifier = this.gameMode === "chaos" ? selectChaosModifier(this.lastChaosModifier) : null;
     if (this.activeModifier) this.lastChaosModifier = this.activeModifier;
     this.rules = createMatchRules(this.activeModifier);
@@ -510,7 +510,7 @@ export class GameRoom {
     if (distance(player.position, target.position) > validationRange) { this.error(playerId, "Move closer to shove."); return false; }
     const planet = this.nearestAlivePlanet(player.position);
     const targetPlanet = this.nearestAlivePlanet(target.position);
-    if (!planet || targetPlanet?.id !== planet.id) { this.error(playerId, "Shove targets must share a planet."); return false; }
+    if (!planet || targetPlanet?.id !== planet.id) { this.error(playerId, "Land on the same planet to shove."); return false; }
     if (distance(player.position, planet.position) - BALANCE.planetRadius > 2 || distance(target.position, planet.position) - BALANCE.planetRadius > 2) {
       this.error(playerId, "Land before shoving."); return false;
     }
@@ -599,7 +599,7 @@ export class GameRoom {
     const station = repairPosition(planet);
     if (distance(player.position, station) > BALANCE.repair.range) return this.error(playerId, "Stand beside the repair core.");
     if (player.scrap < BALANCE.repair.cost) return this.error(playerId, "Not enough scrap.");
-    if (planet.integrity >= this.rules.maxIntegrity) return this.error(playerId, "Your planet is already at full integrity.");
+    if (planet.integrity >= this.rules.maxIntegrity) return this.error(playerId, "Your planet is already at full health.");
     player.scrap -= BALANCE.repair.cost;
     player.lastRepairAt = now;
     const before = planet.integrity;
@@ -1434,7 +1434,12 @@ export class GameRoom {
         rewards: rewards.map((reward) => ({ ...reward })), fallbucksGranted: rewards.reduce((sum,reward)=>sum+(reward.fallbucks??0),0)
       }];
     });
-    const canonical=this.onProgress?.(this.players.values());
+    const career = now - this.matchStartedAt >= 30_000
+      ? [...this.players.values()].filter(player => !player.isBot).map(player => ({
+        player, won: player.id === winnerId, repairs: this.stat(player.id).repairsPerformed, scrap: this.stat(player.id).scrapCollected,
+      }))
+      : [];
+    const canonical = this.onProgress?.(this.players.values(), { family: "planetfall", id: this.careerSettlementId, career });
     for(const entry of progression){
       const player=this.players.get(entry.playerId)!;
       if(canonical instanceof Map&&canonical.has(player)){entry.rewards=(canonical.get(player)??[]).map(reward=>({...reward}));entry.fallbucksGranted=entry.rewards.reduce((sum,reward)=>sum+(reward.fallbucks??0),0);}
@@ -1451,7 +1456,7 @@ export class GameRoom {
       fallbucks, progression
     };
     this.careerEligible=now-this.matchStartedAt>=30_000;
-    if(this.careerEligible)this.onCareer?.("planetfall",this.careerSettlementId,[...this.players.values()].filter(p=>!p.isBot).map(player=>({player,won:player.id===winnerId,repairs:this.stat(player.id).repairsPerformed,scrap:this.stat(player.id).scrapCollected})));
+    if(this.careerEligible)this.onCareer?.("planetfall",this.careerSettlementId,career);
     this.io.to(this.code).emit("match:ended", { winnerId, reason, result: this.matchResult });
     this.emitRoom();
   }

@@ -77,6 +77,27 @@ describe("PlanetGun orbital neighborhood",()=>{
     }
     environment.dispose();
   });
+  it("bakes canonical ship materials and mirrored wings into valid Low geometry",()=>{
+    const environment=createPgOrbitalEnvironment();environment.setQuality("low");
+    const mesh=environment.root.getObjectByName("orbital-structural-silhouettes") as THREE.Mesh;
+    const geometry=mesh.geometry,positions=geometry.getAttribute("position"),colors=geometry.getAttribute("color"),normals=geometry.getAttribute("normal");
+    expect(colors.count).toBe(positions.count);
+    for(let i=0;i<colors.count;i++){
+      const components=[colors.getX(i),colors.getY(i),colors.getZ(i)];
+      expect(components.every(value=>Number.isFinite(value)&&value>=0&&value<=1)).toBe(true);
+      expect(components.some(value=>value>0)).toBe(true);
+    }
+    const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),face=new THREE.Vector3(),normal=new THREE.Vector3();
+    const index=geometry.getIndex()!;
+    for(let i=0;i<index.count;i+=3){
+      a.fromBufferAttribute(positions,index.getX(i));b.fromBufferAttribute(positions,index.getX(i+1));c.fromBufferAttribute(positions,index.getX(i+2));
+      face.crossVectors(b.sub(a),c.sub(a));
+      if(face.lengthSq()<1e-10)continue;
+      normal.fromBufferAttribute(normals,index.getX(i));
+      expect(face.normalize().dot(normal)).toBeGreaterThan(-.001);
+    }
+    environment.dispose();
+  });
   it("uses fixed transforms and disposes shared resources exactly once",()=>{
     const environment=createPgOrbitalEnvironment(),resources=new Set<THREE.BufferGeometry|THREE.Material>();
     const transforms:number[][]=[];

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Planetfall — Choose how to play</title>
+  <link rel="stylesheet" href="launcher.css">
+</head>
+<body>
+  <main class="launcher" data-desktop-state="menu">
+    <header class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">DESKTOP EDITION</p>
+        <div class="brand-lockup"><span class="brand-orbit" aria-hidden="true"></span><h1>PLANETFALL</h1><b aria-hidden="true"></b></div>
+        <p class="intro">Tiny planets. Big chaos.</p>
+      </div>
+      <div class="space-scene" aria-hidden="true">
+        <span class="orbit orbit-one"></span><span class="orbit orbit-two"></span>
+        <span class="moon"></span><span class="spark spark-one"></span><span class="spark spark-two"></span>
+        <img class="astronaut" src="assets/launcher-astronaut.png" width="700" height="900" alt="" draggable="false">
+      </div>
+    </header>
+
+    <section class="mode-section" aria-labelledby="mode-heading">
+      <div class="section-heading"><h2 id="mode-heading">Choose how to play</h2></div>
+      <div class="mode-grid">
+        <article class="mode-card online-card">
+          <h3>Online</h3>
+          <p id="online-description">Play with friends or find a match. Use your online progress.</p>
+          <button type="button" class="button button-online" data-desktop-action="online" aria-describedby="online-description online-requirement">Play Online <span aria-hidden="true">↗</span></button>
+          <p class="mode-note" id="online-requirement">Internet required for public matchmaking.</p>
+        </article>
+        <article class="mode-card offline-card">
+          <h3>Offline</h3>
+          <p id="offline-description">Play solo with bots. No internet needed.</p>
+          <button type="button" class="button button-offline" data-desktop-action="offline" aria-describedby="offline-description offline-requirement">Play Offline <span aria-hidden="true">→</span></button>
+          <p class="mode-note" id="offline-requirement">Progress is saved on this PC.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="launch-status" aria-label="Launch status">
+      <span class="status-indicator" aria-hidden="true"></span>
+      <div class="status-copy" role="status" aria-live="polite" aria-atomic="true">
+        <h2 data-desktop-status>Ready to play</h2>
+        <p data-desktop-message></p>
+      </div>
+      <div class="status-actions">
+        <button type="button" class="button button-retry" data-desktop-action="retry" hidden>Retry</button>
+        <button type="button" class="button button-menu" data-desktop-action="menu" hidden>Return to desktop menu</button>
+      </div>
+    </section>
+
+    <footer class="progress-note"><p>Offline progress and rewards stay on this PC and can’t transfer online.</p></footer>
+  </main>
+</body>
+</html>

@@ -26,7 +26,7 @@ export function createGlobalLeaderboardView(callbacks: GlobalLeaderboardViewCall
   };
   const closeButton = button("Close", "close"); closeButton.setAttribute("aria-label", "Close global leaderboard");
   closeButton.onclick = () => callbacks.onClose(); header.append(heading, closeButton);
-  const intro = el("p", "global-leaderboard-intro", "Top 10 public pilots · ranked by lifetime earned XP");
+  const intro = el("p", "global-leaderboard-intro", "Top 10 by lifetime XP");
   const status = el("p", "global-leaderboard-status"); status.setAttribute("role", "status"); status.setAttribute("aria-live", "polite");
   const retry = button("Try again", "retry"); retry.hidden = true; retry.onclick = () => callbacks.onRetry();
   const table = el("table", "global-leaderboard-table");
@@ -36,8 +36,8 @@ export function createGlobalLeaderboardView(callbacks: GlobalLeaderboardViewCall
   thead.append(labels); const body = el("tbody", ""); table.append(caption, thead, body);
   const personal = el("div", "global-leaderboard-personal"); personal.hidden = true;
   const form = el("form", "global-leaderboard-sharing");
-  const shareHeading = el("h3", "", "Your public pilot name");
-  const disclosure = el("p", "global-leaderboard-disclosure", "Choose to publish your pilot name and lifetime earned XP on the global leaderboard. Use a game name, not personal information. You can remove your listing anytime.");
+  const shareHeading = el("h3", "", "Join the leaderboard");
+  const disclosure = el("p", "global-leaderboard-disclosure", "Publishing shares your game name and lifetime XP. Keep personal information private. You can remove your listing anytime.");
   disclosure.id = "global-leaderboard-disclosure";
   const label = el("label", "global-leaderboard-name-label", "Public pilot name"); label.htmlFor = "global-leaderboard-name";
   const input = el("input", "global-leaderboard-name"); input.id = "global-leaderboard-name";
@@ -79,7 +79,7 @@ export function createGlobalLeaderboardView(callbacks: GlobalLeaderboardViewCall
     tr.append(rank, name, el("td", "global-leaderboard-xp", number.format(entry.xp))); return tr;
   };
   function loading() {
-    root.dataset.state = "loading"; status.textContent = "Loading global rankings…"; status.hidden = false;
+    root.dataset.state = "loading"; status.textContent = "Loading rankings…"; status.hidden = false;
     if(document.activeElement===retry)closeButton.focus();
     table.hidden = true; personal.hidden = true; retry.hidden = true; panel.setAttribute("aria-busy", "true");
     loaded = false; refreshControls();
@@ -87,14 +87,14 @@ export function createGlobalLeaderboardView(callbacks: GlobalLeaderboardViewCall
   function render(data: LeaderboardData) {
     root.dataset.state = "ready"; panel.setAttribute("aria-busy", "false"); loaded = true;
     body.replaceChildren(...data.entries.slice(0, 10).map(row)); table.hidden = !data.entries.length;
-    status.textContent = data.entries.length ? "" : "No public pilots yet. Be the first to join the leaderboard.";
+    status.textContent = data.entries.length ? "" : "No public rankings yet.";
     status.hidden = Boolean(data.entries.length);
     if(document.activeElement===retry)closeButton.focus();
     retry.hidden = true;
     const current = data.currentPlayer;
     personal.replaceChildren(); personal.hidden = !current;
     if (current) {
-      personal.append(el("span", "", "YOUR GLOBAL POSITION"), el("strong", "", `#${number.format(current.rank)}`),
+      personal.append(el("span", "", "YOUR RANK"), el("strong", "", `#${number.format(current.rank)}`),
         el("span", "", `${number.format(current.xp)} lifetime XP`));
     }
     // Background refreshes must not replace an unfinished edit.
@@ -106,7 +106,7 @@ export function createGlobalLeaderboardView(callbacks: GlobalLeaderboardViewCall
   }
   function error(message: string) {
     root.dataset.state = "error"; panel.setAttribute("aria-busy", "false"); status.hidden = false;
-    status.textContent = message || "Global rankings are unavailable. Please try again."; retry.hidden = false;
+    status.textContent = message || "Couldn't load rankings. Try again."; retry.hidden = false;
     table.hidden = true; personal.hidden = true; loaded=false; refreshControls();
   }
   function saveError(message:string){saveStatus.textContent=message;}

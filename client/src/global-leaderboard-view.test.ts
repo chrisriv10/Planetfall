@@ -33,7 +33,7 @@ describe("global leaderboard presentation", () => {
     expect(find("global-leaderboard-pilot-name").textContent).toBe("<script>unsafe()</script>");
     expect(find("global-leaderboard-personal").children[1].textContent).toBe("#43");
     expect(find("global-leaderboard-personal").hidden).toBe(false);
-    expect(find("global-leaderboard-disclosure").textContent).toContain("publish your pilot name and lifetime earned XP");
+    expect(find("global-leaderboard-disclosure").textContent).toContain("Publishing shares your game name and lifetime XP");
   });
   it("keeps publishing explicit, blocks unavailable or saving actions, and preserves unfinished edits", () => {
     const {view, find, action, callbacks} = setup();

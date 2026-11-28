@@ -5,11 +5,13 @@ import {DEFAULT_COSMETICS,PLANET_PASS_REWARDS,sanitizeName,applyCareerResult,cop
 import type {LeaderboardScore,ProfileDatabase,ProfileDocument,RankedLeaderboardScore} from "./profile-database.js";
 import {passFallbucksAlreadyGranted,reconcilePassRewards} from "./pass-reconciliation.js";
 import {buyCosmetic,equipCosmetic,type ShopResult} from "./cosmetic-shop.js";
+import {OfflineProfileFile,settlementUuid} from "./offline-profile-file.js";
 
 export type PlayerProgress=GuestProfile&{lobbyBadge?:string};
 export type ProgressCapture=Map<GuestProfile,PlanetPassReward[]>;
-export type ProgressHandler=(players:Iterable<GuestProfile>)=>void|ProgressCapture;
+export type ProgressHandler=(players:Iterable<GuestProfile>,settlement?:OfflineSettlement)=>void|ProgressCapture;
 export type CareerEntry=CareerResult&{player:PlayerProgress};
+export type OfflineSettlement={id:string;family:GameFamily;career:Iterable<CareerEntry>};
 type Binding={key:string;baseline:PlayerProgress;fingerprint:string};
 type ProgressDelta={
   xp:number;bucks:number;crowns:number;
@@ -37,9 +39,17 @@ export class PlayerProfiles {
   private readonly pending=new Map<string,ProgressDelta[]>();
   private readonly careerReceipts=new Set<string>();
   private readonly localCareerPending:Array<()=>void>=[];
+  private readonly offlineChanges=new Set<string>();
+  private readonly offlineSettled=new Map<string,{key:string;family:GameFamily;id:string}>();
   private dirty=false;
   private lastRetry=0;
-  constructor(private readonly file?:string,initial?:ProfileDocument,private readonly database?:ProfileDatabase){
+  static offline(absoluteFile:string):PlayerProfiles {
+    const storage=new OfflineProfileFile(absoluteFile);
+    return new PlayerProfiles(undefined,storage.initial,undefined,storage);
+  }
+  get isOffline():boolean {return Boolean(this.offlineFile);}
+  get recoveredOfflineSave():boolean {return this.offlineFile?.recovered??false;}
+  constructor(private readonly file?:string,initial?:ProfileDocument,private readonly database?:ProfileDatabase,private readonly offlineFile?:OfflineProfileFile){
     if(initial||file&&existsSync(file)){
       const data=initial??JSON.parse(readFileSync(file!,"utf8"));
       if(data.version!==1||!data.profiles||typeof data.profiles!=="object")throw new Error("Invalid player profile store; refusing to overwrite it.");
@@ -56,15 +66,18 @@ export class PlayerProfiles {
     }
   }
   open(rawToken:unknown):{token:string;key:string}{
-    const valid=typeof rawToken==="string"&&/^[a-f0-9]{64}$/.test(rawToken);
+    const valid=this.validToken(rawToken);
     if(valid&&this.pendingClaims.has(keyFor(rawToken)))throw new Error("Guest identity transfer pending");
     const existing=this.guestKey(rawToken);
     if(valid&&existing)return {token:rawToken,key:existing};
-    const token=randomBytes(32).toString("hex"),key=keyFor(token);
+    const token=(this.isOffline?"offline-":"")+randomBytes(32).toString("hex"),key=keyFor(token);
     const progress=empty();
     this.records.set(key,progress);
     if(this.database)this.database.enqueue(key,()=>this.database!.createProfile(key,progress));
-    else {this.dirty=true;this.flush();}
+    else {
+      this.dirty=true;
+      try{this.flush();}catch(error){this.records.delete(key);throw error;}
+    }
     return {token,key};
   }
   get usesDatabase():boolean {return Boolean(this.database);}
@@ -89,12 +102,15 @@ export class PlayerProfiles {
     return true;
   }
   guestKey(token:unknown):string|undefined {
-    if(typeof token!=="string"||!/^[a-f0-9]{64}$/.test(token))return;
+    if(!this.validToken(token))return;
     const key=keyFor(token);
     return this.records.has(key)&&!this.claimed.has(key)&&!this.pendingClaims.has(key)?key:undefined;
   }
   ownsBearer(key:string,token:unknown):boolean {
-    return typeof token==="string"&&/^[a-f0-9]{64}$/.test(token)&&keyFor(token)===key;
+    return this.validToken(token)&&keyFor(token)===key;
+  }
+  private validToken(token:unknown):token is string {
+    return typeof token==="string"&&(this.isOffline?/^offline-[a-f0-9]{64}$/:/^[a-f0-9]{64}$/).test(token);
   }
   reserveGuest(key:string):void {this.pendingClaims.add(key);}
   holdGuest(key:string):void {
@@ -157,10 +173,28 @@ export class PlayerProfiles {
   private updateLeaderboardName(key:string,name:string|null):void{
     if(name===null)this.leaderboardNames.delete(key);else this.leaderboardNames.set(key,name);
   }
-  capture(players:Iterable<PlayerProgress>):ProgressCapture {
+  capture(players:Iterable<PlayerProgress>,settlement?:OfflineSettlement):ProgressCapture {
+    if(settlement&&!this.isOffline){
+      const receipts=this.capture(players);
+      this.recordCareer(settlement.family,settlement.id,settlement.career);
+      return receipts;
+    }
     // Capture all deltas before syncing other room representations. The same
     // guest can have two tabs; one room must not erase the other's earned reward.
     const requested=[...players],candidates=new Set(requested),receipts:ProgressCapture=new Map();
+    const settling=new Map<string,{receipt:string;player:PlayerProgress;career?:CareerResult}>();
+    if(settlement){
+      if(!settlementUuid.test(settlement.id))throw new RangeError("Invalid offline settlement UUID");
+      for(const entry of settlement.career){
+        const key=this.boundKey(entry.player);
+        if(key&&!settling.has(key))settling.set(key,{receipt:careerReceipt(settlement.id,key),player:entry.player,career:entry});
+        if(!candidates.has(entry.player)){requested.push(entry.player);candidates.add(entry.player);}
+      }
+      for(const player of requested){
+        const key=this.boundKey(player);
+        if(key&&!settling.has(key))settling.set(key,{receipt:careerReceipt(settlement.id,key),player});
+      }
+    }
     for(const player of requested)if(this.bindings.has(player))receipts.set(player,[]);
     // A callback from one room must not sync away another tab's pending earnings.
     for(const ref of this.players){const player=ref.deref();if(player)candidates.add(player);else this.players.delete(ref);}
@@ -171,9 +205,11 @@ export class PlayerProfiles {
       const current=playerProgress(player);
       if(JSON.stringify(current)!==binding.fingerprint)changes.push({player,binding,current:copy(current)});
     }
-    if(!changes.length)return receipts;
+    if(!changes.length&&!settling.size)return receipts;
     const staged=new Map<string,{delta:ProgressDelta;recipient:PlayerProgress}>();
     for(const {player,binding,current}of changes){
+      const claim=settling.get(binding.key);
+      if(claim&&requested.includes(player)&&(this.careerReceipts.has(claim.receipt)||claim.player!==player))continue;
       if(![current.fallbucks,current.crowns,current.sessionTotalXp].every(validAmount))throw new RangeError("Invalid room profile economy");
       let pending=staged.get(binding.key);
       if(!pending){pending={delta:newDelta(),recipient:requested.find(p=>this.bindings.get(p)?.key===binding.key)??player};staged.set(binding.key,pending);}
@@ -191,9 +227,36 @@ export class PlayerProfiles {
       receipts.set(recipient,applyDelta(progress,delta));
       updates.set(key,progress);
     }
+    const changedKeys=new Set(staged.keys());
+    const newReceipts:string[]=[];
+    if(settlement){
+      const at=new Date().toISOString();
+      for(const [key,claim]of settling){
+        const progress=updates.get(key)??copy(this.records.get(key)!);
+        if(!this.careerReceipts.has(claim.receipt)){
+          if(claim.career)progress.career=applyCareerResult(progress.career,settlement.family,claim.career,at);
+          newReceipts.push(claim.receipt);
+          changedKeys.add(key);
+        }
+        // A replay may have incremented the live room object again. Restore it
+        // from the canonical record even when no economic delta was accepted.
+        updates.set(key,progress);
+      }
+    }
     for(const [key,progress]of updates)this.records.set(key,progress);
     this.syncBindings(updates);
-    if(this.database){
+    if(this.offlineFile){
+      for(const receipt of newReceipts)this.careerReceipts.add(receipt);
+      for(const key of changedKeys)this.offlineChanges.add(key);
+      if(settlement)for(const [key,claim]of settling)if(claim.career)
+        this.offlineSettled.set(claim.receipt,{key,family:settlement.family,id:settlement.id});
+      if(changedKeys.size)this.dirty=true;
+      try{this.flush();}catch(error){
+        for(const key of this.offlineChanges)this.onSaveFailure?.(key);
+        console.error("Offline progression save failed; retaining the transaction for retry.",error);
+        for(const player of receipts.keys())receipts.set(player,[]);
+      }
+    }else if(this.database){
       for(const [key,{delta}]of staged)this.queueProgress(key,delta);
     }else{
       this.dirty=true;
@@ -252,7 +315,8 @@ export class PlayerProfiles {
   /** Called only by authoritative match endings with their stable server UUID.
    * Bound objects establish identity; no client-provided key or statistics enter here. */
   recordCareer(family:GameFamily,settlementId:string,entries:Iterable<CareerEntry>):void {
-    if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(settlementId))throw new RangeError("Invalid Career settlement UUID");
+    if(this.isOffline){this.capture([],{family,id:settlementId,career:entries});return;}
+    if(!settlementUuid.test(settlementId))throw new RangeError("Invalid Career settlement UUID");
     const at=new Date().toISOString(),staged=new Map<string,{id:string;result:CareerResult}>();
     for(const entry of entries){
       const key=this.bindings.get(entry.player)?.key;
@@ -297,6 +361,23 @@ export class PlayerProfiles {
     }
   }
   async shop(key:string,guest:boolean,action:"buy"|"equip",itemId:unknown,family:GameFamily,phase:()=>string):Promise<ShopResult>{
+    if(this.offlineFile){
+      this.capture([]);
+      this.flush();
+      const previous=this.view(key),next=copy(previous);
+      const result=action==="buy"?buyCosmetic(next,phase(),itemId):equipCosmetic(next,phase(),itemId,family);
+      if(!result.ok)return result;
+      this.records.set(key,next);
+      this.dirty=true;
+      try{this.flush();}catch(error){
+        this.records.set(key,previous);
+        this.onSaveFailure?.(key);
+        throw error;
+      }
+      this.syncBindings(new Map([[key,next]]));
+      this.onChange?.(key,copy(next));
+      return {ok:true};
+    }
     const database=this.database;
     if(!database)throw new Error("Shop requires database");
     this.capture([]);
@@ -317,10 +398,18 @@ export class PlayerProfiles {
   retry(now:number):void {if(now-this.lastRetry>=1000){this.lastRetry=now;this.database?.retry();this.flushLocalCareer();if(this.dirty)try{this.flush();}catch(error){console.error("Player profile save retry failed.",error);}}}
   async close():Promise<void>{this.flushLocalCareer();this.flush();await this.database?.close();}
   flush():void {
-    if(!this.dirty)return;
-    const document:ProfileDocument={version:1,profiles:Object.fromEntries([...this.records].map(([key,p])=>[key,copy(p)])),...(this.careerReceipts.size?{careerReceipts:[...this.careerReceipts]}:{})};
-    if(this.file){document.leaderboardNames=Object.fromEntries(this.leaderboardNames);mkdirSync(dirname(this.file),{recursive:true});const temporary=`${this.file}.tmp`;writeFileSync(temporary,JSON.stringify(document),{mode:0o600});renameSync(temporary,this.file);}
-    this.dirty=false;
+    if(this.dirty){
+      const document:ProfileDocument={version:1,profiles:Object.fromEntries([...this.records].map(([key,p])=>[key,copy(p)])),...(this.careerReceipts.size?{careerReceipts:[...this.careerReceipts]}:{})};
+      if(this.offlineFile)this.offlineFile.write(document);
+      else if(this.file){document.leaderboardNames=Object.fromEntries(this.leaderboardNames);mkdirSync(dirname(this.file),{recursive:true});const temporary=`${this.file}.tmp`;writeFileSync(temporary,JSON.stringify(document),{mode:0o600});renameSync(temporary,this.file);}
+      this.dirty=false;
+    }
+    if(this.offlineFile){
+      const changed=[...this.offlineChanges],settled=[...this.offlineSettled.values()];
+      this.offlineChanges.clear();this.offlineSettled.clear();
+      for(const key of changed)this.onChange?.(key,this.view(key));
+      for(const event of settled)this.onCareerSettled?.(event.key,event.family,event.id);
+    }
   }
 }
 function careerReceipt(settlementId:string,key:string):string {

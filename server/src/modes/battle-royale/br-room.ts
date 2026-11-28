@@ -185,9 +185,9 @@ export class BattleRoyaleRoom {
     const humans = [...this.players.values()].filter((player) => !player.isBot && player.connected);
     if (humans.length < 1 || !humans.every((player) => player.ready)) { this.error(playerId, "Everyone must be ready."); return false; }
     if (this.fillBots) while (this.players.size < this.targetPlayers) this.addBot(false);
-    if (this.players.size < BR_BALANCE.minPlayers) { this.error(playerId, "Add another player or enable bot fill."); return false; }
+    if (this.players.size < BR_BALANCE.minPlayers) { this.error(playerId, "Add another player or fill empty slots with bots."); return false; }
     this.assignTeams();
-    if (this.teams.size < 2) { this.error(playerId, "Battle Royale needs at least two crews."); return false; }
+    if (this.teams.size < 2) { this.error(playerId, "At least two teams are needed to start."); return false; }
     this.resetMatch(now);
     this.phase = "countdown"; this.countdownEndsAt = now + BR_BALANCE.countdownMs;
     this.io.to(this.code).emit("br:match:countdown", { startsAt: this.countdownEndsAt, seed: this.seed });
@@ -1033,10 +1033,15 @@ export class BattleRoyaleRoom {
       }
       return { playerId: player.id, teamId: player.teamId, placement, kills: player.kills, damage: Math.round(player.damageDealt), revives: player.revives, survivalMs: (player.eliminatedAt ?? now) - player.matchStartedAt, xp, fallbucks: bucks };
     }) };
-    this.onProgress?.(this.players.values());
+    const career = now - this.matchStartedAt >= 60_000
+      ? [...this.players.values()].filter(player => !player.isBot).map(player => ({
+        player, won: player.teamId === winningTeamId, eliminations: player.kills,
+      }))
+      : [];
+    this.onProgress?.(this.players.values(), { family: "battle-royale", id: this.careerSettlementId, career });
     this.phase = "results"; this.io.to(this.code).emit("br:match:ended", this.matchResult);
     this.careerEligible=now-this.matchStartedAt>=60_000;
-    if(this.careerEligible)this.onCareer?.("battle-royale",this.careerSettlementId,[...this.players.values()].filter(p=>!p.isBot).map(player=>({player,won:player.teamId===winningTeamId,eliminations:player.kills})));
+    if(this.careerEligible)this.onCareer?.("battle-royale",this.careerSettlementId,career);
     this.emitRoom();
   }
 

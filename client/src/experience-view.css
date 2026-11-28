@@ -10,6 +10,8 @@
 #home-screen .home-card .home-pilot-actions { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 #home-screen .home-pilot-actions > button { grid-column: span 2; min-width: 0; }
 #home-screen .home-pilot-actions > :is(#help-home, #career-home) { grid-column: span 3; }
+[data-offline-game] #home-screen .home-card .home-pilot-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+[data-offline-game] #home-screen .home-card .home-pilot-actions > button { grid-column: auto; }
 /* Keep the complete card reachable at every desktop height, including heights
    just above the compact-layout breakpoint. */
 #home-screen.screen { align-items: safe center; padding-block: 16px; }

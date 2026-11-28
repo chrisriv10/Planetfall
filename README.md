@@ -7,7 +7,7 @@
 [![Three.js](https://img.shields.io/badge/Three.js-3D-000000?logo=threedotjs&logoColor=white)](https://threejs.org/)
 [![Socket.IO](https://img.shields.io/badge/Socket.IO-multiplayer-010101?logo=socketdotio&logoColor=white)](https://socket.io/)
 
-Tiny planets. Big chaos. Planetfall is an online 3D space party game with four playable game families, bots, shared cosmetic progression, and an authoritative multiplayer server.
+Tiny planets. Big chaos. Planetfall is a 3D space party game with four playable families, online multiplayer, and solo bot matches that can run offline in the Windows app.
 
 **[Play in your browser](https://planetfall.pages.dev)** · **[Windows releases](https://github.com/chrisriv10/Planetfall/releases)** · **[Hosting guide](docs/DEPLOYMENT.md)**
 
@@ -57,11 +57,11 @@ Career is private. The global XP leaderboard is a separate, opt-in feature. See 
 
 ### Windows desktop
 
-The Electron desktop app opens the online game and uses the same live multiplayer server. Install from a **published Windows release** when available, or build the installer locally using the commands below. The installer targets Windows x64.
+The Windows x64 desktop launcher offers **Play Online** for public matchmaking and private multiplayer rooms, and **Play Offline** for solo bot matches using the bundled client and game server. You can launch offline on a fresh install with the internet disconnected. Use **Planetfall → Return to desktop menu** or `Ctrl+Shift+M` to switch modes.
 
-The initial desktop app supports **persistent guest play**. Google sign-in and guest-to-account linking are **browser-only**; desktop account sign-in is not supported yet. Desktop and browser guest profiles are separate. Internet access is required.
+Offline supports Planetfall Classic and Chaos, PlanetRoyale Solo, PlanetRun tournaments, and the solo bot configurations of PlanetGun Team Deathmatch, PlanetStrike, PlanetWatch, PlanetSiege, and PlanetZombies. Offline Career, currencies, cosmetics, achievements, and Planet Pass rewards stay on that Windows profile and cannot be transferred to online accounts. **Play Online** uses the desktop's persistent guest profile and requires internet access. Google sign-in and account linking are available in the browser.
 
-Windows builds are currently unsigned, so Windows SmartScreen may show an unrecognized-app warning. Automatic updates are not implemented; install a newer release manually.
+Install from a published Windows release or build locally. Windows builds are currently unsigned, so SmartScreen may show an unrecognized-app warning. Run a newer setup file to update manually or replace the portable executable. Both builds save offline progression in `%APPDATA%\Planetfall\offline\player-profiles.json`. [Windows releases](https://github.com/chrisriv10/Planetfall/releases) · [Desktop guide](desktop/README.md)
 
 ## Controls
 
@@ -107,16 +107,17 @@ npm start
 
 Serve `client/dist` separately as a static site, with `VITE_SERVER_URL` set to the server's public origin at client build time. `npm start` runs the multiplayer server; the hosting guide covers the complete client/server setup.
 
-For the Windows desktop shell and installer:
+For the Windows desktop app and installer, run these commands after the root `npm ci`:
 
 ```bash
 npm run desktop:install
+npm run desktop:stage
 npm run desktop:dev
 npm run desktop:test
 npm run desktop:dist
 ```
 
-The desktop shell loads the canonical HTTPS game; it is not an offline copy of the server. Build the Windows NSIS installer on Windows. Packaging and manual release checks are documented in [desktop/README.md](desktop/README.md).
+`desktop:stage` builds the offline assets for local desktop development. `desktop:dist` stages them again and writes the Windows NSIS installer, portable executable and SHA-256 checksums to the versioned folder under `dist-desktop/`. [Desktop packaging and validation](desktop/README.md)
 
 ## Architecture and hosting
 
@@ -127,7 +128,7 @@ Planetfall is a TypeScript npm workspace:
 | `client/` | Vite browser app, Three.js rendering, Rapier integration, input, prediction, and UI |
 | `server/` | Express and Socket.IO service; authoritative rooms, physics, match results, progression, and purchases |
 | `shared/` | Shared contracts, types, balance rules, maps, and progression definitions |
-| `desktop/` | Electron online shell and Windows packaging |
+| `desktop/` | Electron launcher, local game worker, online guest shell, and Windows packaging |
 
 The browser client is hosted on **Cloudflare Pages** and connects to the authoritative **Render** server. Active rooms and presence live in one server process. Durable profile progression uses **PostgreSQL**, with server-validated transactions and operation receipts for saved rewards and purchases. Optional browser Google accounts use Neon Managed Auth and the account proxy.
 
@@ -160,7 +161,7 @@ CI runs install, typecheck, build, and unit/integration tests on pushes and pull
 - Rooms disappear when the server restarts. The current deployment uses a single authoritative instance; room state and presence are not shared across multiple instances.
 - A sleeping Free Render service can take roughly a minute to wake. Match availability depends on the online server and the players currently connected.
 - Saved progress requires working durable storage. Uncommitted rewards queued during a database outage can be lost if the server is forcibly stopped; see the persistence runbook.
-- Desktop currently has guest play only, no automatic updates, and no code signing. Mobile/touch play and offline play are not supported release targets.
+- Desktop online play uses a guest account. Windows packages are unsigned and update manually. Mobile and touch play are outside the supported release targets.
 
 ## Credits
 

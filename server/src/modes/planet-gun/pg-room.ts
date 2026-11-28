@@ -38,9 +38,9 @@ export class PlanetGunRoom {
   snapshot(now:number,viewerId?:string):PgSnapshot{const mode=this.modeStarted?this.mode?.snapshot(viewerId):undefined;if(mode&&this.mode)mode.controls=Object.fromEntries([...this.players.values()].filter(p=>!viewerId||p.id===viewerId).map(p=>[p.id,{lastActionSequence:this.actionSequences.get(p.id)??-1,movement:this.mode!.movement(p),canMove:this.mode!.canMove(p),canFire:this.mode!.canFire(p),combat:this.mode!.weaponModifiers?.(p,now)??{},...(this.mode!.viewOrigin?{viewOrigin:this.mode!.viewOrigin(p)}:{})}]));return {phase:this.phase,serverTime:now,phaseEndsAt:mode?.deadline??this.match.phaseEndsAt,scores:mode&&"roundScores"in mode?{...mode.roundScores}:{...this.match.scores},winner:this.match.winner,feed:this.feed.map(k=>({...k})),players:[...this.players.values()].map(p=>{const {fallbucks,crowns,sessionTotalXp,sessionLevel,sessionXp,ownedCosmetics,unlockedPassRewards,...state}=publicPlayer(p);if(mode?.id==="planetsiege"&&!mode.pilots[p.id]?.characterId)this.hideEquipment(state);return state;}),...(mode?{mode}:{})};}
   join(socket:GameSocket,name:unknown,token?:string):PgJoinResult {
     const now=Date.now(),returning=token?[...this.players.values()].find(p=>p.sessionToken===token&&!p.connected&&p.disconnectedAt!==null&&now-p.disconnectedAt<B.disconnectGraceMs):undefined;
-    if(!returning&&this.phase!=="lobby")return {ok:false,error:"This match has started. Reconnect using the original session."};
-    if(!returning&&this.players.size>=(this.configuration.mode==="planetzombies"?4:B.maxPlayers))return {ok:false,error:"PlanetGun is full."};
-    if(!returning&&this.configuration.mode==="planetstrike"&&this.players.size>=this.configuration.targetPlayers)return {ok:false,error:"PlanetStrike has reached its player target."};
+    if(!returning&&this.phase!=="lobby")return {ok:false,error:"Match already started. Reconnect from the browser you joined with."};
+    if(!returning&&this.players.size>=(this.configuration.mode==="planetzombies"?4:B.maxPlayers))return {ok:false,error:"This room is full."};
+    if(!returning&&this.configuration.mode==="planetstrike"&&this.players.size>=this.configuration.targetPlayers)return {ok:false,error:"This room has reached its player limit."};
     const p=returning??this.makePlayer(typeof name==="string"?name.trim().replace(/[^a-zA-Z0-9 _-]/g,"").slice(0,18)||"Pilot":"Pilot",false);
     if(returning)this.combat.forget(p.id);
     p.connected=true;p.disconnectedAt=null;p.socketId=socket.id;p.input={...idle(),yaw:p.yaw,pitch:p.pitch};p.lastInputAt=now;this.players.set(p.id,p);if(!this.hostId)this.hostId=p.id;
@@ -50,8 +50,8 @@ export class PlanetGunRoom {
   configure(id:string,p:Partial<PgConfiguration>):void{
     if(id!==this.hostId||this.phase!=="lobby"||!p||typeof p!=="object")return;
     const mode=p.mode===undefined?this.configuration.mode??"deathmatch":pgModeId(p.mode);if(!mode){this.error(id,"Unknown PlanetGun mode.");return;}
-    const humans=[...this.players.values()].filter(v=>!v.isBot).length,maximum=PG_MODES[mode].maxPlayers;if(humans>maximum){this.error(id,"PlanetZombies supports at most four survivors. Leave this room intact and create a smaller crew.");return;}
-    const sizes=mode==="planetzombies"?[1,2,3,4]:[4,8,12];if(p.targetPlayers!==undefined&&(!sizes.includes(p.targetPlayers)||p.targetPlayers<humans)){this.error(id,"Player target must fit everyone in the room.");return;}
+    const humans=[...this.players.values()].filter(v=>!v.isBot).length,maximum=PG_MODES[mode].maxPlayers;if(humans>maximum){this.error(id,"PlanetZombies supports up to four players. Create a room with a smaller team.");return;}
+    const sizes=mode==="planetzombies"?[1,2,3,4]:[4,8,12];if(p.targetPlayers!==undefined&&(!sizes.includes(p.targetPlayers)||p.targetPlayers<humans)){this.error(id,"Choose a player limit that fits everyone in the room.");return;}
     const changedMode=mode!==(this.configuration.mode??"deathmatch");
     const target=p.targetPlayers??(changedMode?(mode==="planetzombies"?4:12):this.configuration.targetPlayers),fill=typeof p.fillBots==="boolean"?p.fillBots:this.configuration.fillBots;
     if(mode==="planetstrike"){
@@ -78,8 +78,8 @@ export class PlanetGunRoom {
   }
   private strikeBalanceError(teams:Iterable<PgTeam>,target:number,fill:boolean):string|undefined{
     let solar=0,voidCount=0;for(const team of teams)if(team==="solar")solar++;else voidCount++;
-    if(Math.max(solar,voidCount)>Math.floor(target/2))return "That starting side is full. Increase the player target or choose the other side.";
-    if(!fill&&Math.abs(solar-voidCount)>1)return "Starting sides must be balanced without bot fill. Enable bot fill or choose the other side.";
+    if(Math.max(solar,voidCount)>Math.floor(target/2))return "That side is full. Raise the player limit or choose the other side.";
+    if(!fill&&Math.abs(solar-voidCount)>1)return "Teams must be balanced. Turn on bot fill or choose the other side.";
   }
   private strikeLobbyTeams():Map<string,PgTeam>{
     const humans=[...this.players.values()].filter(p=>!p.isBot),teams=new Map<string,PgTeam>();let solar=0,voidCount=0;
@@ -97,7 +97,7 @@ export class PlanetGunRoom {
     this.emitRoom();
   }
   start(id:string,now=Date.now()):boolean {
-    if(id!==this.hostId||this.phase!=="lobby")return false;const humans=[...this.players.values()].filter(p=>!p.isBot&&p.connected);if(!humans.length||humans.some(p=>!p.ready))return false;if(humans.length>this.configuration.targetPlayers){this.error(id,"Increase the player target to fit this crew before starting.");return false;}
+    if(id!==this.hostId||this.phase!=="lobby")return false;const humans=[...this.players.values()].filter(p=>!p.isBot&&p.connected);if(!humans.length||humans.some(p=>!p.ready))return false;if(humans.length>this.configuration.targetPlayers){this.error(id,"Raise the player limit to fit everyone before starting.");return false;}
     if(this.configuration.mode==="planetstrike"){const error=this.strikeBalanceError([...this.players.values()].filter(p=>!p.isBot).map(p=>p.team),this.configuration.targetPlayers,this.configuration.fillBots);if(error){this.error(id,error);return false;}}
     for(const [key,p]of this.players)if(p.isBot)this.players.delete(key);
     if(this.configuration.fillBots)while(this.players.size<this.configuration.targetPlayers){const p=this.makePlayer(`Nova ${this.players.size+1}`,true);this.players.set(p.id,p);}
@@ -204,9 +204,12 @@ export class PlanetGunRoom {
   private reward(now:number):void {
     this.rewarded=true;if(now-this.startedAt<60000||!this.mode&&this.players.size<6)return;
     for(const p of this.players.values())if(!p.isBot){const contribution=this.mode?.snapshot(p.id).pilots[p.id]?.contribution??0;if(this.mode&&p.kills===0&&contribution<=0)continue;const win=p.team===this.match.winner;p.fallbucks+=5+Math.min(15,p.kills+Math.floor(contribution/100))+(win?10:0);p.sessionTotalXp+=25+Math.min(100,p.kills*5+Math.floor(contribution/10))+(win?35:0);reconcilePassRewards(p);}
-    this.onProgress?.(this.players.values());
+    const career = [...this.players.values()].filter(player => !player.isBot).map(player => ({
+      player, won: player.team === this.match.winner, eliminations: player.kills,
+    }));
+    this.onProgress?.(this.players.values(), { family: "planet-gun", id: this.careerSettlementId, career });
     this.careerEligible=true;
-    this.onCareer?.("planet-gun",this.careerSettlementId,[...this.players.values()].filter(p=>!p.isBot).map(player=>({player,won:player.team===this.match.winner,eliminations:player.kills})));
+    this.onCareer?.("planet-gun",this.careerSettlementId,career);
   }
   leave(id:string):void {this.onProgress?.(this.players.values());this.mode?.leave(id,Date.now());this.selections.delete(id);this.selectedLoadouts.delete(id);this.savedKits.delete(id);this.actionSequences.delete(id);this.players.delete(id);this.combat.forget(id);if(this.hostId===id)this.migrateHost();this.emitRoom();}
   disconnect(id:string):void{const p=this.players.get(id);if(p){p.connected=false;p.socketId=null;p.disconnectedAt=Date.now();this.discardQueuedInput(p);if(this.hostId===id)this.migrateHost();this.emitRoom();}}
@@ -223,13 +226,13 @@ export class PlanetGunRoom {
   private modeDamage(target:PgPlayer,attacker:PgPlayer|null,amount:number,now:number){if(!this.mode)return 0;const wasAlive=target.hp>0,result=this.mode.damage(target,attacker,amount,now);if(wasAlive&&target.hp<=0)this.kill(this.players.get(target.id)!,attacker?this.players.get(attacker.id)??null:null,attacker?.guns[attacker.slot].id??"comet",false,now);return result;}
   modeAction(id:string,raw:unknown,now=Date.now()):PgModeActionResult{
     const p=this.players.get(id),a=pgValidateModeAction(raw);if(!p||!a)return {ok:false,error:"Invalid action."};
-    if(!Number.isSafeInteger(a.sequence)||a.sequence<0||a.sequence<=(this.actionSequences.get(id)??-1)||a.lifeId!==p.lifeId||!["select","buy","interact","ability","deploy","drone","camera","pickup"].includes(a.kind))return {ok:false,error:"Stale or malformed action."};
+    if(!Number.isSafeInteger(a.sequence)||a.sequence<0||a.sequence<=(this.actionSequences.get(id)??-1)||a.lifeId!==p.lifeId||!["select","buy","interact","ability","deploy","drone","camera","pickup"].includes(a.kind))return {ok:false,error:"That action couldn't be used. Try again."};
     this.actionSequences.set(id,a.sequence);
     if(a.kind==="ability"&&(![0,1,2].includes(a.slot)||a.position&&![a.position.x,a.position.y,a.position.z].every(Number.isFinite)))return {ok:false,error:"Invalid ability target."};
     if(this.phase==="lobby"&&a.kind==="select"){
       const mode=this.configuration.mode,side=p.team==="solar"?"attack":"defend",ids=mode==="planetwatch"?PG_HERO_IDS:mode==="planetsiege"?PG_OPERATOR_IDS.filter(i=>PG_OPERATORS[i].side===side):[];
-      if(!(ids as readonly string[]).includes(a.characterId))return {ok:false,error:"Invalid character for this team."};
-      if([...this.selections].some(([key,value])=>key!==id&&value===a.characterId&&this.players.get(key)?.team===p.team))return {ok:false,error:"A teammate reserved that character."};if(a.loadout){const loadout=mode==="planetwatch"?pgValidateHeroLoadout(a.characterId,a.loadout):pgValidateOperatorLoadout(a.characterId,a.loadout);if(!loadout)return {ok:false,error:"Illegal character equipment."};this.selectedLoadouts.set(id,loadout);}else if(this.selections.get(id)!==a.characterId)this.selectedLoadouts.delete(id);this.selections.set(id,a.characterId);this.emitRoom();return {ok:true};
+      if(!(ids as readonly string[]).includes(a.characterId))return {ok:false,error:"Choose a character available to your team."};
+      if([...this.selections].some(([key,value])=>key!==id&&value===a.characterId&&this.players.get(key)?.team===p.team))return {ok:false,error:"A teammate reserved that character."};if(a.loadout){const loadout=mode==="planetwatch"?pgValidateHeroLoadout(a.characterId,a.loadout):pgValidateOperatorLoadout(a.characterId,a.loadout);if(!loadout)return {ok:false,error:"That equipment isn't available for this character."};this.selectedLoadouts.set(id,loadout);}else if(this.selections.get(id)!==a.characterId)this.selectedLoadouts.delete(id);this.selections.set(id,a.characterId);this.emitRoom();return {ok:true};
     }
     if(!this.mode||!this.modeStarted||!["playing","overtime"].includes(this.phase))return {ok:false,error:"This action is unavailable."};return this.mode.action(p,a,now);
   }

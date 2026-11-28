@@ -1,14 +1,18 @@
 {
   "name": "planetfall-desktop",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
-  "description": "Planetfall Windows guest client",
+  "description": "Planetfall for Windows with offline solo and online multiplayer",
   "author": "Planetfall",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
-    "test": "node --test desktop.test.cjs",
+    "test": "node --test desktop.test.cjs offline-session.test.cjs offline-runtime.test.cjs",
+    "stage:offline": "node stage-offline.cjs",
+    "predist": "npm run stage:offline",
     "dist": "electron-builder --config electron-builder.cjs --win --x64 --publish never",
+    "postdist": "node checksums.cjs",
+    "prepack": "npm run stage:offline",
     "pack": "electron-builder --config electron-builder.cjs --win --x64 --dir --publish never"
   },
   "devDependencies": {

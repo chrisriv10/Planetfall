@@ -21,10 +21,10 @@ test("first-time help, real public Classic match, Career and reload",async({brow
     await a.screenshot({path:info.outputPath("how-to-play.png")});
     await a.keyboard.press("Escape");await expect(help).toBeHidden();
     await a.locator("#quick-match").click();await expect(a.locator("#lobby-screen")).toBeVisible();
-    await expect(a.getByLabel("Quick Match",{exact:true})).toContainText("1 human found");
+    await expect(a.getByLabel("Quick Match",{exact:true})).toContainText("1 player found");
     await b.locator("#quick-match").click();await expect(b.locator("#lobby-screen")).toBeVisible();
     expect(await a.locator("#lobby-code").innerText()).toBe(await b.locator("#lobby-code").innerText());
-    await expect(a.getByLabel("Quick Match",{exact:true})).toContainText("2 humans found");
+    await expect(a.getByLabel("Quick Match",{exact:true})).toContainText("2 players found");
     await a.screenshot({path:info.outputPath("quick-lobby.png")});
     await a.locator("#ready-button").click();await b.locator("#ready-button").click();await a.locator("#start-button").click();stage("started");
     await expect(a.locator("#hud")).toBeVisible();await expect(b.locator("#hud")).toBeVisible();
@@ -37,12 +37,12 @@ test("first-time help, real public Classic match, Career and reload",async({brow
     stage("results");
     await expect(a.locator("#winner-copy")).toHaveText("Time expired with tied planet integrity.");
     await a.screenshot({path:info.outputPath("classic-results.png")});
-    await expect(a.locator("#results-screen")).toContainText("Rewards and Career saved.");
+    await expect(a.locator("#results-screen")).toContainText("Progress saved.");
     await a.locator("#career-results-screen").click();const career=a.getByRole("dialog",{name:"Career",exact:true});await expect(career).toBeVisible();
     await expect(career.getByText(/^1 completed · \d+ won$/)).toBeVisible();await expect(career.getByText("First Landing",{exact:true})).toBeVisible();
     await a.screenshot({path:info.outputPath("career-earned.png")});await a.keyboard.press("Escape");
     const previousCode=await a.locator("#lobby-code").innerText();await a.locator("#find-another-match").click();
-    await expect(a.locator("#lobby-screen")).toBeVisible();await expect(a.getByLabel("Quick Match",{exact:true})).toContainText("1 human found");
+    await expect(a.locator("#lobby-screen")).toBeVisible();await expect(a.getByLabel("Quick Match",{exact:true})).toContainText("1 player found");
     expect(await a.locator("#lobby-code").innerText()).not.toBe(previousCode);
     await a.getByLabel("Quick Match",{exact:true}).getByRole("button",{name:"Cancel",exact:true}).click();await expect(a.locator("#home-screen")).toBeVisible();
     await a.reload();await expect(a.locator("#create-room")).toBeEnabled();await a.locator("#career-home").click();await expect(career.getByText(/^1 completed · \d+ won$/)).toBeVisible();
@@ -75,10 +75,10 @@ test("private invite prefill requires confirmation and keeps room identity",asyn
   }finally{await ca.close();await cb.close();}
 });
 test("one-human search exposes optional honest bots after bounded wait",async({page},info)=>{
-  await enter(page,"Solo search");await page.locator("#quick-match").click();const quick=page.getByLabel("Quick Match",{exact:true});await expect(quick).toContainText("1 human found");
+  await enter(page,"Solo search");await page.locator("#quick-match").click();const quick=page.getByLabel("Quick Match",{exact:true});await expect(quick).toContainText("1 player found");
   const bots=quick.getByRole("button",{name:/Start with bots/});await expect(bots).toBeDisabled();await expect(bots).toBeEnabled({timeout:20_000});
   await page.screenshot({path:info.outputPath("optional-bots.png")});await bots.click();await expect(page.locator("#hud")).toBeVisible();
-  await expect(page.locator("#results-screen")).toBeVisible({timeout:75_000});await expect(page.locator("#results-screen")).toContainText("Rewards and Career saved.");
+  await expect(page.locator("#results-screen")).toBeVisible({timeout:75_000});await expect(page.locator("#results-screen")).toContainText("Progress saved.");
 });
 test("help and Career fit narrow view and restore focus",async({page},info)=>{
   await page.setViewportSize({width:390,height:844});await enter(page,"Narrow pilot");await page.locator("#help-home").click();let modal=page.getByRole("dialog",{name:"How to play"});await expect(modal).toBeVisible();

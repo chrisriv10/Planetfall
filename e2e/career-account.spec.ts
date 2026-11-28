@@ -12,7 +12,7 @@ test("genuine guest Career follows account linking and a second browser",async({
     expect(await page.locator("#lobby-code").innerText()).toBe(await wing.locator("#lobby-code").innerText());
     await page.locator("#ready-button").click();await wing.locator("#ready-button").click();await page.locator("#start-button").click();
     await expect(page.locator("#results-screen")).toBeVisible({timeout:45_000});
-    await expect(page.locator("#results-screen")).toContainText("Rewards and Career saved.");
+    await expect(page.locator("#results-screen")).toContainText("Progress saved.");
     await page.locator("#leave-button").click();await expect(page.locator("#create-room")).toBeEnabled();
     await page.locator("#career-home").click();await expect(career(page).getByText(/^1 completed · \d+ won$/)).toBeVisible();
     const earned=await career(page).locator(".experience-family-stats").innerText();

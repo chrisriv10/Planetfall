@@ -21,14 +21,14 @@ export class PublicMatchmaking {
     socket.on("quick:join",(payload,ack)=>{
       if(typeof ack!=="function")return;
       const key=socket.data.profileKey;
-      if(typeof key!=="string")return ack({ok:false,error:"Connect your saved pilot before finding a match."});
+      if(typeof key!=="string")return ack({ok:false,error:"Wait for your profile to connect before finding a match."});
       const existing=this.entries.get(key);
       if(existing?.socketId===socket.id&&existing.room.players.has(existing.playerId)&&existing.room.phase==="lobby") {
         const player=existing.room.players.get(existing.playerId)!;
         return ack({ok:true,room:existing.room.view(),playerId:player.id,sessionToken:player.sessionToken});
       }
       if(this.hooks.current(socket)||existing||[...this.io.sockets.sockets.values()].some(other=>other!==socket&&other.data.profileKey===key&&other.data.roomCode))
-        return ack({ok:false,error:"This pilot is already in a room or searching in another tab."});
+        return ack({ok:false,error:"You're already in a room or searching in another tab."});
       const name=typeof payload?.name==="string"?sanitizeName(payload.name):"";
       if(!name)return ack({ok:false,error:"Choose a pilot name first."});
       const now=Date.now(),last=this.attempts.get(socket.id)??0;
@@ -44,7 +44,7 @@ export class PublicMatchmaking {
     socket.on("quick:cancel",ack=>{
       if(typeof ack!=="function")return;
       const entry=this.entry(socket);
-      if(!entry||entry.room.phase!=="lobby")return ack({ok:false,error:"No active public search to cancel."});
+      if(!entry||entry.room.phase!=="lobby")return ack({ok:false,error:"There's no search to cancel."});
       this.hooks.leave(socket);ack({ok:true});
     });
     socket.on("quick:bots",ack=>{

@@ -193,14 +193,14 @@ export class PgWatch implements PgModeRuntime {
   if(this.finished)return pgModeError("Match complete");
   if(action.kind==="select")return this.select(p,action.characterId,action.loadout,now);
   if(action.kind!=="ability")return pgModeError("Unavailable hero action");
-  if(!this.canFire(p))return pgModeError("Abilities require a living, unprotected hero");
+  if(!this.canFire(p))return pgModeError("Abilities are unavailable while eliminated or spawn-protected");
   return this.activate(p,action.slot,action.targetId,action.position,now);
  }
  private select(p:PgPlayer,id:unknown,rawLoadout:unknown,now:number):PgModeActionResult {
   const hero=pgResolveHero(id),s=this.state(p);
   if(!hero)return pgModeError("Unknown hero");
   if(this.living(p)&&(!this.inSpawn(p,SWAP_RADIUS)||now-p.lastDamageAt<5000||now-Math.max(...p.guns.map(g=>g.nextFireAt))<5000))return pgModeError("Change hero in spawn after leaving combat, or while eliminated");
-  if(rawLoadout!==undefined&&!pgValidateHeroLoadout(hero.id,rawLoadout))return pgModeError("Illegal hero loadout");
+  if(rawLoadout!==undefined&&!pgValidateHeroLoadout(hero.id,rawLoadout))return pgModeError("That equipment isn't available for this hero");
   const occupant=[...this.ctx.players.values()].find(other=>other.id!==p.id&&other.team===p.team&&this.state(other).public.characterId===hero.id);
   if(occupant&&!occupant.isBot)return pgModeError("Hero reserved by teammate");
   if(occupant){
@@ -254,12 +254,12 @@ export class PgWatch implements PgModeRuntime {
   }
   if(a.primitive==="dash"||a.primitive==="blink"){
    const point=this.destination(p,requested,a.range),landing=point?this.sweptMove(p,point,a.primitive==="dash"):null;
-   if(!landing)return pgModeError("Displacement path blocked");p.position=landing;p.velocity.x=0;p.velocity.z=0;position={...landing};
+   if(!landing)return pgModeError("The path is blocked");p.position=landing;p.velocity.x=0;p.velocity.z=0;position={...landing};
   }
   if(a.primitive==="barrier"){
    const facing=pgAim(p.yaw,0),alongX=Math.abs(facing.z)>=Math.abs(facing.x);
    const solid:PgSolid={id:`watch-panel-${++this.serial}`,kind:"structure",center:{...position,y:position.y+(a.effect.height??2)/2},half:{x:alongX?(a.effect.width??3)/2:(a.effect.depth??.3)/2,y:(a.effect.height??2)/2,z:alongX?(a.effect.depth??.3)/2:(a.effect.width??3)/2},mantle:false};
-   if(this.ctx.world.map.solids.some(other=>Math.abs(solid.center.x-other.center.x)<solid.half.x+other.half.x-.02&&Math.abs(solid.center.y-other.center.y)<solid.half.y+other.half.y-.02&&Math.abs(solid.center.z-other.center.z)<solid.half.z+other.half.z-.02)||[...this.ctx.players.values()].some(other=>this.living(other)&&Math.abs(other.position.x-position.x)<solid.half.x+PG_BALANCE.radius&&Math.abs(other.position.z-position.z)<solid.half.z+PG_BALANCE.radius&&Math.abs(other.position.y-position.y)<2))return pgModeError("Barrier placement overlaps an obstacle or player");
+   if(this.ctx.world.map.solids.some(other=>Math.abs(solid.center.x-other.center.x)<solid.half.x+other.half.x-.02&&Math.abs(solid.center.y-other.center.y)<solid.half.y+other.half.y-.02&&Math.abs(solid.center.z-other.center.z)<solid.half.z+other.half.z-.02)||[...this.ctx.players.values()].some(other=>this.living(other)&&Math.abs(other.position.x-position.x)<solid.half.x+PG_BALANCE.radius&&Math.abs(other.position.z-position.z)<solid.half.z+PG_BALANCE.radius&&Math.abs(other.position.y-position.y)<2))return pgModeError("Move the barrier away from players and obstacles");
    this.replaceOwned(a.id,p.id,now);
    if(!this.ctx.world.add({id:solid.id,solid,hp:a.deployableHp,maxHp:a.deployableHp,reinforced:false,active:true,revision:0},now))return pgModeError("Barrier placement failed");
    this.addEffect(p,a,position,now,undefined,solid.id);

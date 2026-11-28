@@ -200,8 +200,8 @@ export const BALANCE = {
 export const WEAPON_ORDER: readonly WeaponType[] = ["rocket", "asteroid", "cluster", "gravity-bomb"];
 export const WEAPON_COPY: Record<WeaponType, { name: string; role: string }> = {
   rocket: { name: "BASIC ROCKET", role: "Fast and precise" },
-  asteroid: { name: "HEAVY ASTEROID", role: "Heavy damage" },
-  cluster: { name: "CLUSTER BOMB", role: "Area pressure" },
+  asteroid: { name: "HEAVY ASTEROID", role: "A slow shot that hits hard" },
+  cluster: { name: "CLUSTER BOMB", role: "Splits into smaller bombs" },
   "gravity-bomb": { name: "GRAVITY BOMB", role: "Pulls nearby pilots" }
 };
 
@@ -211,8 +211,8 @@ export const CHAOS_MODIFIERS: readonly ChaosModifier[] = [
 
 export const CHAOS_COPY: Record<ChaosModifier, { title: string; description: string }> = {
   "low-gravity": { title: "LOW GRAVITY", description: "Jump farther." },
-  "scrap-rush": { title: "SCRAP RUSH", description: "Scrap is everywhere." },
-  "fragile-worlds": { title: "FRAGILE WORLDS", description: "Planets break fast." },
+  "scrap-rush": { title: "SCRAP RUSH", description: "More Scrap spawns, and it spawns faster." },
+  "fragile-worlds": { title: "FRAGILE WORLDS", description: "Planets start with less health." },
   "launch-party": { title: "LAUNCH PARTY", description: "Launch pads recharge fast." },
   "super-shove": { title: "SUPER SHOVE", description: "Shoves hit harder." }
 };

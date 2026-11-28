@@ -12,7 +12,7 @@ export function createPgModeUi(document:Document){
  const root=document.createElement("section");root.className="pg-mode-picker";
  const hudRoot=document.createElement("section");hudRoot.className="pg-mode-hud";hudRoot.hidden=true;
  const element=<K extends keyof HTMLElementTagNameMap>(tag:K,parent:HTMLElement,className="")=>{const e=document.createElement(tag);e.className=className;parent.append(e);return e;};
- const row=element("div",root,"pg-mode-heading"),label=element("label",row);label.textContent="NOVA BLOCK · RULESET";
+ const row=element("div",root,"pg-mode-heading"),label=element("label",row);label.textContent="GAME MODE";
  const select=element("select",label);select.setAttribute("aria-label","PlanetGun submode");
  for(const id of PG_MODE_IDS){const option=element("option",select);option.value=id;option.textContent=PG_MODES[id].name;}
  const summary=element("p",root,"pg-mode-summary"),characterChoice=element("button",root,"pg-character-open button button-secondary"),characterCopy=element("p",root,"pg-character-description");characterChoice.type="button";characterChoice.hidden=true;
@@ -37,7 +37,7 @@ export function createPgModeUi(document:Document){
    const character=mode==="planetwatch"?pgResolveHero(selected):mode==="planetsiege"?pgResolveOperator(selected):null;
    const supported=mode==="planetwatch"||mode==="planetsiege";characterChoice.hidden=menuCharacter.hidden=characterCopy.hidden=!supported;
    characterChoice.textContent=menuCharacter.textContent=mode==="planetwatch"?"CHOOSE HERO":"CHOOSE OPERATOR";
-   characterCopy.textContent=character?`${character.name} · ${PG_WEAPONS[me?.loadout.primary??character.primaryChoices[0]].name} + ${PG_WEAPONS[character.secondary].name}`:"Inspect your team, abilities and approved equipment.";
+   characterCopy.textContent=character?`${character.name} · ${PG_WEAPONS[me?.loadout.primary??character.primaryChoices[0]].name} + ${PG_WEAPONS[character.secondary].name}`:"Choose a character and equipment.";
   },
   setSnapshot(next:PgModeSnapshot|null,id:string,serverTime=0,players:readonly Pick<PgSnapshotPlayer,"id"|"team"|"hp">[]=[]){const previousMode=snapshot?.id;snapshot=next;localId=id;hudRoot.hidden=!next;if(!next){lastShop="";lastAbilities="";lastScouting="";shopItems.replaceChildren();abilities.replaceChildren();scouting.replaceChildren();flash.hidden=true;signal.hidden=true;collisionMap=null;menu.hidden=true;return;}if(previousMode!==next.id)collisionMap=null;const me=next.pilots[id];if(!me)return;signal.hidden=!(next.id==="planetsiege"&&(next.pilots[id]?.cameraId||next.pilots[id]?.controllingDrone)&&next.controls?.[id]?.viewOrigin===null);
    summaryHud.render(next,id,serverTime,players);
@@ -52,8 +52,8 @@ export function createPgModeUi(document:Document){
    const abilityTexts=moves.map((ability,i)=>`${ability.name} · ${i===2?`${Math.floor(me.ultimate)}%`:me.cooldowns[i as 0|1]>serverTime?`${Math.ceil((me.cooldowns[i as 0|1]-serverTime)/1000)}s`:ability.recharge==="round"?`${me.charges[i as 0|1]} LEFT`:"READY"}`);
    if(next.id==="planetsiege")abilityTexts.push(`${key("ability2","RB")} | ${me.side==="attack"?"Common Breach":"Barricade"} | ${me.charges[1]} LEFT`);
    const scoutingSignature=JSON.stringify([next.id,me.side,next.id==="planetsiege"?next.pilots[id].cameraId:null]);if(scoutingSignature!==lastScouting){lastScouting=scoutingSignature;scouting.replaceChildren();if(next.id==="planetsiege"){
-    if(me.side==="defend"){for(const camera of PG_SIEGE_CAMERAS){const button=element("button",scouting);button.textContent=title(camera.id);button.addEventListener("click",()=>api.onAction?.({kind:"camera",cameraId:camera.id}));}const exit=element("button",scouting);exit.textContent="RETURN FROM CAMERA";exit.addEventListener("click",()=>api.onAction?.({kind:"camera",cameraId:null}));}
-    else for(const control of [true,false]){const button=element("button",scouting);button.textContent=control?"CONTROL DRONE":"RETURN FROM DRONE";button.addEventListener("click",()=>api.onAction?.({kind:"drone",control,moveX:0,moveZ:0,yaw:0,pitch:0}));}
+    if(me.side==="defend"){for(const camera of PG_SIEGE_CAMERAS){const button=element("button",scouting);button.textContent=title(camera.id);button.addEventListener("click",()=>api.onAction?.({kind:"camera",cameraId:camera.id}));}const exit=element("button",scouting);exit.textContent="EXIT CAMERA";exit.addEventListener("click",()=>api.onAction?.({kind:"camera",cameraId:null}));}
+    else for(const control of [true,false]){const button=element("button",scouting);button.textContent=control?"CONTROL DRONE":"EXIT DRONE";button.addEventListener("click",()=>api.onAction?.({kind:"drone",control,moveX:0,moveZ:0,yaw:0,pitch:0}));}
    }}
    const abilitySignature=JSON.stringify([abilityTexts,me.life]);if(lastAbilities!==abilitySignature){lastAbilities=abilitySignature;abilities.replaceChildren();abilityTexts.forEach((text,i)=>{const button=element("button",abilities);button.type="button";button.textContent=text;button.disabled=me.life!=="alive"||(i<2&&me.cooldowns[i as 0|1]>serverTime)||(i===2&&me.ultimate<100)||(i<2&&moves[i]?.recharge==="round"&&me.charges[i as 0|1]===0)||(next.id==="planetsiege"&&i===1&&(me.charges[1]===0||me.side==="attack"&&next.subphase!=="action"));button.addEventListener("click",()=>api.onAction?.({kind:"ability",slot:i as 0|1|2}));});}
    const purchases:[string,number][]=[];let money=0;

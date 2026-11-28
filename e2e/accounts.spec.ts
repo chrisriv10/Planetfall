@@ -150,7 +150,7 @@ test("the conflict screen keeps the earned guest wallet separate from an existin
   await panel(page).getByRole("button",{name:"Sign in with Google"}).click();
   await expect(panel(page)).toHaveAttribute("data-state","conflict");
   await panel(page).screenshot({path:testInfo.outputPath("account-conflict.png")});
-  await panel(page).getByRole("button",{name:"Keep playing as guest"}).click();
+  await panel(page).getByRole("button",{name:"Keep guest progress"}).click();
   await expect(panel(page)).toBeHidden();
   await ready(page);
   await openAccount(page);
@@ -159,7 +159,7 @@ test("the conflict screen keeps the earned guest wallet separate from an existin
   await expect(panel(page)).toHaveAttribute("data-state","conflict");
   const decision=page.waitForResponse(response=>new URL(response.url()).pathname==="/api/account/session"&&
     response.request().postDataJSON()?.choice==="existing");
-  await panel(page).getByRole("button",{name:"Continue with account progress"}).click();
+  await panel(page).getByRole("button",{name:"Use account progress"}).click();
   expect((await decision).status()).toBe(200);
   await signedIn(page);
   await expect(balance(page)).toHaveText("0");

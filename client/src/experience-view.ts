@@ -17,7 +17,7 @@ export interface ExperienceViewCallbacks {
 }
 
 /** DOM presentation only. The caller owns mounting, visibility, focus and clocks. */
-export function createExperienceView(document: Document, callbacks: ExperienceViewCallbacks) {
+export function createExperienceView(document: Document, callbacks: ExperienceViewCallbacks, offline = false) {
   const instance = ++nextExperienceView;
   const cleanups: Array<() => void> = [];
   function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = '') {
@@ -50,12 +50,12 @@ export function createExperienceView(document: Document, callbacks: ExperienceVi
     quickRoot.hidden = !state;
     if (!state) return;
     quickHeading.textContent = state.state === 'ready' ? 'Match ready' : 'Searching for players';
-    quickCount.textContent = `${state.humans} ${state.humans === 1 ? 'human' : 'humans'} found`;
+    quickCount.textContent = `${state.humans} ${state.humans === 1 ? 'player' : 'players'} found`;
     const remaining = Math.max(0, Math.ceil((state.botsAvailableAt - now) / 1000));
     const expired = now >= state.expiresAt;
     botsButton.disabled = remaining > 0 || expired || state.canStartBots === false;
     botsButton.textContent = state.canStartBots === false ? 'Host starts with bots' : remaining > 0 ? `Start with bots in ${remaining}s` : 'Start with bots';
-    quickCopy.textContent = expired ? 'Search ended. Waiting for the server…' : state.state === 'ready' ? 'Ready up below. The host starts when everyone is ready.' : state.canStartBots === false ? 'Keep waiting for more players. The host can start with bots when available.' : 'Keep waiting for more players, or choose a bot-filled match when available.';
+    quickCopy.textContent = expired ? 'Search ended. Checking for a match…' : state.state === 'ready' ? "Ready up. The host can start when everyone's ready." : state.canStartBots === false ? 'Waiting for players. The host can add bots to start sooner.' : 'Wait for players or start with bots.';
   }
   const guide = modal('How to play', 'guide', () => callbacks.closeGuide?.());
   const guideRoot = guide.root;
@@ -69,14 +69,14 @@ export function createExperienceView(document: Document, callbacks: ExperienceVi
   const guideFirst = element('p', 'experience-first');
   const guideColumns = element('div', 'experience-guide-columns');
   const mechanics = element('section', ''); const mechanicList = element('ul', 'experience-copy-list');
-  mechanics.append(element('h4', '', 'Know the essentials'), mechanicList);
+  mechanics.append(element('h4', '', 'Basics'), mechanicList);
   const controls = element('section', ''); const controlList = element('dl', 'experience-controls');
-  controls.append(element('h4', '', 'Your controls'), controlList); guideColumns.append(mechanics, controls);
+  controls.append(element('h4', '', 'Controls'), controlList); guideColumns.append(mechanics, controls);
   const mistakes = element('section', ''); const mistakeList = element('ul', 'experience-copy-list');
-  mistakes.append(element('h4', '', 'Common mistakes'), mistakeList);
+  mistakes.append(element('h4', '', 'Watch out for'), mistakeList);
   const submodes = element('section', 'experience-submodes');
   const guideActions = element('div', 'experience-actions');
-  const skipButton = button('Skip this family’s hints', () => callbacks.skipGuide?.(), 'button button-quiet');
+  const skipButton = button('Skip these hints', () => callbacks.skipGuide?.(), 'button button-quiet');
   const enableButton = button('Enable hints', () => callbacks.enableGuide?.(), 'button button-secondary');
   guideActions.append(skipButton, enableButton);
   guide.panel.append(guideTabs, guideTitle, guideObjective, guideWin, guideFirst, guideColumns, mistakes, submodes, guideActions);
@@ -111,7 +111,7 @@ export function createExperienceView(document: Document, callbacks: ExperienceVi
     skipButton.hidden = !state.enabled || state.completed[state.family];
     enableButton.textContent = state.enabled ? 'Disable hints' : 'Enable hints';
   }
-  const career = modal('Career', 'career', () => callbacks.closeCareer?.());
+  const career = modal(offline ? 'Offline Career' : 'Career', 'career', () => callbacks.closeCareer?.());
   const careerRoot = career.root;
   const careerName = element('p', 'experience-kicker');
   const careerSummary = element('dl', 'experience-summary');
@@ -145,7 +145,7 @@ export function createExperienceView(document: Document, callbacks: ExperienceVi
     summaryValues[5].textContent = `${PLANET_PASS_REWARDS.filter(reward => profile.unlockedPassRewards.includes(reward.id)).length} / ${PLANET_PASS_REWARDS.length}`;
     // Display-only baseline: never mutate or save an older profile's progression.
     const data = profile.career ?? emptyCareer(new Date().toISOString());
-    careerNote.textContent = profile.career ? `Career results tracked since ${new Date(data.trackedSince).toLocaleDateString()}. Earlier matches are not reconstructed.` : 'Career tracking begins with your first completed match. The zero counters and locked goals below are a new Career baseline, not your historical totals. Existing progression is shown above.';
+    careerNote.textContent = profile.career ? `Career tracked since ${new Date(data.trackedSince).toLocaleDateString()}. Earlier matches aren't included.` : 'Career starts with your next completed match. Earlier matches and achievements are not included. Your existing XP, currency and rewards are shown above.';
     for (const { family, value } of familyValues) value.textContent = `${data.families[family].completions} completed · ${data.families[family].wins} won`;
     for (const { achievement, row, status, progress } of achievementViews) {
       const current = Math.min(achievement.target, careerAchievementProgress(data, achievement));

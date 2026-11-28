@@ -482,7 +482,7 @@ test("two players can create, join, ready, and start", async ({ browser }) => {
 
   await guest.getByLabel("Name",{exact:true}).fill("Orbit");
   await guest.getByLabel("Room code").fill(code);
-  await guest.getByRole("button", { name: "Join Game" }).click();
+  await guest.getByRole("button", { name: "Join Room" }).click();
   await expect(guest.locator("#player-list").getByText("Nova",{exact:true})).toBeVisible();
   await expect(guest.locator("#bot-hard")).toBeDisabled();
 
@@ -516,7 +516,7 @@ test("a human can raid, steal, shove, sabotage, and resume cannon play", async (
   const code = (await host.locator("#lobby-code").textContent())!;
   await guest.getByLabel("Name",{exact:true}).fill("Nova");
   await guest.getByLabel("Room code").fill(code);
-  await guest.getByRole("button", { name: "Join Game" }).click();
+  await guest.getByRole("button", { name: "Join Room" }).click();
   await expect(guest.getByText("Chris")).toBeVisible();
   await guest.getByRole("button", { name: "Ready" }).click();
   await host.getByRole("button", { name: "Ready" }).click();
@@ -813,7 +813,7 @@ test("the host can start one clearly revealed Chaos modifier", async ({ browser 
   const code = (await host.locator("#lobby-code").textContent())!;
   await guest.getByLabel("Name",{exact:true}).fill("Luna");
   await guest.getByLabel("Room code").fill(code);
-  await guest.getByRole("button", { name: "Join Game" }).click();
+  await guest.getByRole("button", { name: "Join Room" }).click();
   await expect(guest.getByRole("heading", { name: "Crew" })).toBeVisible();
   await expect(guest.getByText("Vega")).toBeVisible();
   await host.locator("#mode-chaos").click();

@@ -22,7 +22,7 @@ const passiveCopy:Record<PgHeroDefinition["passive"],string>={
  "assist-resource":"Assists build additional ability resources.",
 };
 function abilityCopy(a:PgAbilityDefinition){
- const action:Record<PgAbilityDefinition["primitive"],string>={barrier:"Deploy protective cover.",pulse:"Release a frontal concussive pulse.",shield:"Grant temporary shields.",field:"Create an area effect.",guard:"Absorb damage with a personal guard.",dash:"Dash along a clear path.","weapon-buff":"Temporarily enhance your weapon.",recon:"Scan visible enemies ahead.",blink:"Fold to a reachable position.","heal-beam":"Maintain a healing link to an ally.",beacon:"Deploy a healing station.",relay:"Deploy or amplify a team relay.",breach:"Attach a delayed breaching charge.",emp:"Disable nearby electronics.","trip-line":"Place a warning line across a route.",heal:"Restore a living ally's health.",shutter:"Deploy a reinforced shutter.",jammer:"Suppress nearby drones and detection.",sensor:"Deploy a detection device.","floor-strip":"Place a damaging, slowing strip.",smoke:"Deploy a vision-blocking cloud."};
+ const action:Record<PgAbilityDefinition["primitive"],string>={barrier:"Deploy protective cover.",pulse:"Push enemies back with a pulse.",shield:"Grant temporary shields.",field:"Place an effect on the ground.",guard:"Absorb damage with a personal guard.",dash:"Dash along a clear path.","weapon-buff":"Temporarily enhance your weapon.",recon:"Scan visible enemies ahead.",blink:"Teleport to a clear spot.","heal-beam":"Hold a healing beam on a teammate.",beacon:"Deploy a healing station.",relay:"Deploy or amplify a team relay.",breach:"Attach a delayed breaching charge.",emp:"Disable nearby electronics.","trip-line":"Place a warning line across a route.",heal:"Heal a teammate.",shutter:"Deploy a reinforced shutter.",jammer:"Suppress nearby drones and detection.",sensor:"Deploy a detection device.","floor-strip":"Place a damaging, slowing strip.",smoke:"Deploy a vision-blocking cloud."};
  const facts=[a.effect.damage?`${a.effect.damage} damage`:"",a.effect.healing?`${a.effect.healing} healing`:"",a.effect.healingPerSecond?`${a.effect.healingPerSecond} healing/s`:"",a.range?`${a.range}m range`:"",a.radius?`${a.radius}m radius`:"",a.durationMs?`${a.durationMs/1000}s duration`:"",a.recharge==="round"?`${a.charges} per round`:a.recharge==="ultimate"?"Ultimate charge required":`${a.cooldownMs/1000}s cooldown`];
  return `${action[a.primitive]} ${facts.filter(Boolean).join(" · ")}`;
 }
@@ -40,7 +40,7 @@ export function createPgCharacterSelectionScreen(document:Document){
  const secondary=el("p",info,"pg-selection-secondary"),details=el("div",info,"pg-selection-details");
  const bottom=el("section",root,"pg-selection-bottom"),teamHeading=el("h2",bottom,"pg-selection-section-title","YOUR TEAM"),teamRow=el("div",bottom,"pg-selection-team");teamRow.setAttribute("aria-label","Your team's selections");
  const picksHeading=el("h2",bottom,"pg-selection-section-title","CHOOSE A CHARACTER"),tiles=el("div",bottom,"pg-selection-portraits");tiles.setAttribute("aria-label","Available characters");
- const footer=el("footer",root,"pg-selection-footer"),reason=el("p",footer,"pg-selection-reason"),confirm=el("button",footer,"pg-selection-confirm","CONFIRM SELECTION");confirm.type="button";reason.setAttribute("role","status");reason.setAttribute("aria-live","polite");
+ const footer=el("footer",root,"pg-selection-footer"),reason=el("p",footer,"pg-selection-reason"),confirm=el("button",footer,"pg-selection-confirm","CONFIRM");confirm.type="button";reason.setAttribute("role","status");reason.setAttribute("aria-live","polite");
  let view:PgCharacterSelectionView|null=null,disposed=false,catalogKey="",teamKey="",detailCharacter:PgHeroDefinition|PgOperatorDefinition|undefined;
  const tileNodes=new Map<string,{button:HTMLButtonElement;state:HTMLElement}>();
  const handlers:[HTMLElement,string,EventListener][]=[];
@@ -52,7 +52,7 @@ export function createPgCharacterSelectionScreen(document:Document){
    text(eyebrow,watch?"PLANETWATCH · HERO SELECTION":`PLANETSIEGE · ${next.side.toUpperCase()}`);text(h1,watch?"Choose your hero":"Choose your operator");text(phase,next.phaseLabel);
    // Explicit display only: this helper never starts a countdown or guesses phase timing.
    const seconds=next.secondsLeft;countdown.hidden=seconds===null;
-   text(countdown,seconds===null?"":Number.isFinite(seconds)?`${Math.max(0,Math.ceil(seconds))}s`:"—");countdown.setAttribute("aria-label",seconds===null?"No deployment countdown":`Deployment countdown ${countdown.textContent}`);
+   text(countdown,seconds===null?"":Number.isFinite(seconds)?`${Math.max(0,Math.ceil(seconds))}s`:"—");countdown.setAttribute("aria-label",seconds===null?"No match countdown":`Match countdown ${countdown.textContent}`);
    const key=JSON.stringify(next.catalog.map(c=>[c.id,c.name]));
    if(key!==catalogKey){catalogKey=key;tiles.replaceChildren();tileNodes.clear();
     for(const c of next.catalog){const button=el("button",tiles,"pg-selection-tile");button.type="button";button.dataset.characterId=c.id;const img=el("img",button);img.alt="";img.src=portrait(c.id);img.width=96;img.height=96;el("strong",button,"",c.name);const state=el("small",button);tileNodes.set(c.id,{button,state});}
@@ -66,13 +66,13 @@ export function createPgCharacterSelectionScreen(document:Document){
     }
    }
    text(name,character?.name??"Choose a character");text(role,character?("role" in character?`${character.role.toUpperCase()} HERO`:`${character.side.toUpperCase()} OPERATOR`):"PREVIEW");
-   text(status,!character?"Select a portrait to inspect equipment":character.id===next.selectedId?"CONFIRMED SELECTION":"PREVIEW · NOT CONFIRMED");status.dataset.confirmed=String(!!character&&character.id===next.selectedId);
+   text(status,!character?"Choose a character to see their equipment.":character.id===next.selectedId?"SELECTION CONFIRMED":"PREVIEW · NOT CONFIRMED");status.dataset.confirmed=String(!!character&&character.id===next.selectedId);
    text(health,character?`${character.maxHp} HP`:"");text(secondary,character?`SIDEARM · ${PG_WEAPONS[character.secondary].name}`:"");weaponLabel.hidden=!character;
    primary.value=character?.primaryChoices.find(id=>id===next.primary)??character?.primaryChoices[0]??"";primary.disabled=next.pending||!character||character.primaryChoices.length<2;
    const teamSignature=JSON.stringify([next.team,next.catalog.map(c=>[c.id,c.name])]);
    if(teamSignature!==teamKey){teamKey=teamSignature;teamRow.replaceChildren();for(const member of next.team){const chip=el("div",teamRow,"pg-selection-teammate");chip.dataset.local=String(member.local);if(member.characterId){const img=el("img",chip);img.alt="";img.src=portrait(member.characterId);img.width=40;img.height=40;}const copy=el("div",chip);el("strong",copy,"",`${member.name}${member.local?" · YOU":""}`);const pick=next.catalog.find(c=>c.id===member.characterId);el("span",copy,"",`${pick?.name??(member.characterId?title(member.characterId):"Choosing")} · ${member.ready?"READY":"NOT READY"}`);}}
    teamHeading.hidden=next.team.length===0;teamRow.hidden=next.team.length===0;text(picksHeading,watch?"HERO ROSTER":"OPERATOR ROSTER");
-   confirm.disabled=!next.canConfirm||next.pending||!character;text(confirm,next.pending?"CONFIRMING…":"CONFIRM SELECTION");text(reason,next.reason||(next.pending?"Waiting for selection confirmation…":next.canConfirm?"Your choice is applied when you confirm.":"Selection is unavailable during this phase."));
+   confirm.disabled=!next.canConfirm||next.pending||!character;text(confirm,next.pending?"CONFIRMING…":"CONFIRM");text(reason,next.reason||(next.pending?"Confirming your choice…":next.canConfirm?"Confirm to use this character.":"You can't change characters right now."));
   },
   focus(){if(!disposed)close.focus();},
   dispose(){if(disposed)return;disposed=true;for(const [node,event,fn] of handlers)node.removeEventListener(event,fn);handlers.length=0;api.onDraft=api.onPrimary=api.onConfirm=api.onClose=null;view=null;tileNodes.clear();root.remove();root.replaceChildren();},

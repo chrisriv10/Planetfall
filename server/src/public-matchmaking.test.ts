@@ -263,7 +263,7 @@ describe("public Classic matchmaking over real Socket.IO and native Rapier", () 
 
   it("requires a prepared profile and rejects invalid names without creating phantom rooms", async () => {
     const { app, url } = await service(), unverified = await connect(url, undefined, false);
-    expect(await search(unverified.socket, "No Profile")).toMatchObject({ ok: false, error: expect.stringContaining("saved pilot") });
+    expect(await search(unverified.socket, "No Profile")).toMatchObject({ ok: false, error: expect.stringContaining("profile to connect") });
     const a = await connect(url);
     expect(a.token).toEqual(expect.any(String));
     for (const payload of [null, {}, { name: 12 }, { name: "   " }, { name: "<>☄" }]) {

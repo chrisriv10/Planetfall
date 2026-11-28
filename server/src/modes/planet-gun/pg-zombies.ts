@@ -222,18 +222,18 @@ export class PgZombies implements PgModeRuntime {
  action(player:PgPlayer,action:PgModeAction,now:number):PgModeActionResult {
   this.now=Math.max(this.now,now);
   const state=this.pilots.get(player.id);
-  if(!state||!action||!Number.isSafeInteger(action.sequence)||action.sequence<0||action.sequence<=(this.sequences.get(player.id)??-1)||action.lifeId!==player.lifeId)return {ok:false,error:"Stale run action"};
+  if(!state||!action||!Number.isSafeInteger(action.sequence)||action.sequence<0||action.sequence<=(this.sequences.get(player.id)??-1)||action.lifeId!==player.lifeId)return {ok:false,error:"That action couldn't be used. Try again."};
   this.sequences.set(player.id,action.sequence);
-  if(this.subphase==="defeated"||state.life!=="alive")return {ok:false,error:"A living survivor is required"};
+  if(this.subphase==="defeated"||state.life!=="alive")return {ok:false,error:"You can't do that while downed or eliminated"};
   if(action.kind==="pickup"&&action.entityId==="arsenal-result"){
    if(this.inserted(player.id))return {ok:false,error:"Your primary is still inside the Overcharge Forge"};
    if(!this.near(player,PG_ZOMBIE_ARSENAL_SITE.interaction,2.7))return {ok:false,error:"Reach the Anomaly Arsenal chamber"};
    const weapon=this.arsenal.claim(player.id,now);if(!weapon)return {ok:false,error:"Your reserved weapon is not ready or has expired"};
    player.loadout={...player.loadout,primary:weapon,primaryModules:[]};player.guns[0]=pgCreateGun(weapon);player.slot=0;state.primaryUnlocked=true;state.upgrade=0;return {ok:true};
   }
-  if(action.kind==="buy")return typeof action.itemId==="string"?this.buy(player,action.itemId,now):{ok:false,error:"Malformed run purchase"};
+  if(action.kind==="buy")return typeof action.itemId==="string"?this.buy(player,action.itemId,now):{ok:false,error:"That purchase couldn't be made. Try again."};
   if(action.kind==="interact"){
-   if(typeof action.targetId!=="string"||typeof action.held!=="boolean")return {ok:false,error:"Malformed interaction"};
+   if(typeof action.targetId!=="string"||typeof action.held!=="boolean")return {ok:false,error:"That interaction couldn't be used. Try again."};
    if(!action.held){this.cancelInteraction(player.id);return {ok:true};}
    if(action.targetId==="power"){
     if(this.power||!this.near(player,PG_OBJECTIVES.power))return {ok:false,error:"Reach the station power console"};
@@ -241,7 +241,7 @@ export class PgZombies implements PgModeRuntime {
    }
    if(action.targetId.startsWith("barricade:")){
     const site=PG_ZOMBIE_BARRICADE_SITES.find(site=>site.id===action.targetId.slice(10)),board=site?this.repairBoard(site.id):null;
-    if(!site||!board||!this.near(player,site.interaction,2.4)||!this.barricades.canRepair(site.id,this.barricadeOccupants()))return {ok:false,error:"Reach a damaged, unoccupied barricade repair post"};
+    if(!site||!board||!this.near(player,site.interaction,2.4)||!this.barricades.canRepair(site.id,this.barricadeOccupants()))return {ok:false,error:"Move to a damaged barricade and keep the opening clear"};
     this.hold(player,action.targetId,now,PG_ZOMBIE_BARRICADE_REPAIR_MS,board);return {ok:true};
    }
    const target=this.ctx.players.get(action.targetId.replace(/^revive:/,""));
@@ -254,8 +254,8 @@ export class PgZombies implements PgModeRuntime {
   const state=this.pilots.get(player.id)!;
   let price=0,apply:(()=>void)|null=null;
   if(itemId==="upgrade"){
-   if(!this.power||!this.near(player,PG_ZOMBIE_FORGE_SITE.interaction)||state.upgrade>=3||!state.primaryUnlocked||player.slot!==0)return {ok:false,error:"Power and a purchased primary at the Overcharge Forge are required"};
-   if(this.forge.snapshot().phase!=="idle")return {ok:false,error:"The Overcharge Forge is servicing a weapon"};
+   if(!this.power||!this.near(player,PG_ZOMBIE_FORGE_SITE.interaction)||state.upgrade>=3||!state.primaryUnlocked||player.slot!==0)return {ok:false,error:"Restore power and equip a purchased primary at the Overcharge Forge"};
+   if(this.forge.snapshot().phase!=="idle")return {ok:false,error:"The Overcharge Forge is busy"};
    const buyer={id:player.id,points:state.points},weapon=player.loadout.primary;
    if(!this.forge.begin(buyer,weapon,state.upgrade,now))return {ok:false,error:`Requires ${PG_ZOMBIE_PRICES.upgrade[state.upgrade as 0|1|2]} run points`};
    state.points=buyer.points;state.purchases++;return {ok:true};
@@ -264,7 +264,7 @@ export class PgZombies implements PgModeRuntime {
   if(itemId===PG_ZOMBIE_ARSENAL_SITE.id){
    if(!this.power)return {ok:false,error:"Restore station power for the Anomaly Arsenal"};
    if(!this.near(player,PG_ZOMBIE_ARSENAL_SITE.interaction,2.7))return {ok:false,error:"Reach the Anomaly Arsenal console"};
-   if(this.arsenal.snapshot(now).phase!=="idle")return {ok:false,error:"The Anomaly Arsenal has a reserved transaction"};
+   if(this.arsenal.snapshot(now).phase!=="idle")return {ok:false,error:"The Anomaly Arsenal is busy"};
    if(state.points<PG_ZOMBIE_ARSENAL_COST)return {ok:false,error:`Requires ${PG_ZOMBIE_ARSENAL_COST} run points`};
    const buyer={id:player.id,points:state.points};if(!this.arsenal.purchase(buyer,now))return {ok:false,error:"The Anomaly Arsenal could not reserve a weapon"};
    state.points=buyer.points;state.purchases++;return {ok:true};
@@ -289,10 +289,10 @@ export class PgZombies implements PgModeRuntime {
    price=PG_ZOMBIE_PRICES.ammo;apply=()=>{for(const gun of guns){const w=pgGunProfile(gun);gun.magazine=w.magazine;gun.reserve=w.reserve;gun.reloadUntil=0;}};
   }else if(itemId==="perk-vitality"||itemId==="perk-reload"||itemId==="perk-stamina"){
    const tonic=PG_ZOMBIE_TONIC_SOCKETS.find(site=>site.id===itemId);
-   if(!tonic||!this.near(player,tonic.interaction)||state.perks.includes(itemId))return {ok:false,error:"Reach the matching Ion Tonics dispenser; each tonic may be bought once"};
+   if(!tonic||!this.near(player,tonic.interaction)||state.perks.includes(itemId))return {ok:false,error:"Move to the right Ion Tonics dispenser. You can buy each tonic once."};
    price=PG_ZOMBIE_PRICES[itemId];apply=()=>{this.recoverHits(player,state,now);state.perks.push(itemId);this.syncHitHealth(player,state);};
   }
-  if(!apply)return {ok:false,error:"Unknown run purchase"};
+  if(!apply)return {ok:false,error:"That item isn't available"};
   if(state.points<price)return {ok:false,error:`Requires ${price} run points`};
   state.points-=price;state.purchases++;apply();return {ok:true};
  }
@@ -320,7 +320,7 @@ export class PgZombies implements PgModeRuntime {
   if(this.subphase==="defeated")return;
   const living=[...this.pilots.values()].filter(p=>p.life==="alive");if(living.length)return;
   if(this.pilots.size===1){const s=[...this.pilots.values()][0];if(s.life==="downed"&&s.selfRecovery){s.selfRecovery=false;this.soloRecoverAt=now+PG_ZOMBIE_RULES.soloRecoveryMs;return;}if(this.soloRecoverAt)return;}
-  this.forge.reset();this.arsenal.reset();this.subphase="defeated";this.reason="No survivor can continue or revive";this.deadline=now;this.interactions.clear();for(const s of this.pilots.values())s.interaction=null;this.ctx.finish(null);
+  this.forge.reset();this.arsenal.reset();this.subphase="defeated";this.reason="No survivors remain";this.deadline=now;this.interactions.clear();for(const s of this.pilots.values())s.interaction=null;this.ctx.finish(null);
  }
  botWaypoint(player:PgPlayer,goal:Vec3|null):Vec3|null {
   this.navigation.update(this.ctx.world.map,this.ctx.world.revision);

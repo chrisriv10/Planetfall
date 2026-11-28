@@ -31,7 +31,7 @@ describe("account panel presentation", () => {
     expect(find("account-avatar").getAttribute("src")).toBeNull();
     expect(find("account-avatar").hidden).toBe(true);
     expect(find("account-feedback").textContent).toBe("");
-    expect(find("account-description").textContent).toContain("Browser accounts remain separate");
+    expect(find("account-description").textContent).toContain("Browser accounts stay separate");
     expect(find("account-note").textContent).toContain("Planetfall → Open browser version");
     expect(find("account-note").textContent).toContain("does not link");
     for (const name of ["google", "account", "switch", "signout", "retry"]) { expect(button(name).hidden).toBe(true); button(name).onclick!(); }
@@ -42,15 +42,15 @@ describe("account panel presentation", () => {
     expect(action.mock.calls).toEqual([["guest"], ["close"]]);
     panel.render({state: "guest"});
     expect(button("google").hidden).toBe(false);
-    expect(find("account-note").textContent).toContain("this browser");
+    expect(find("account-note").textContent).toContain("This browser");
   });
   it("starts hidden and emits distinct conflict choices without owning visibility", () => {
     const {panel, root, button, action} = setup();
     expect(root.hidden).toBe(true); expect(root.attrs["aria-labelledby"]).toBe("account-heading");
     panel.render({state: "conflict", account: {name: "Pilot"}});
     expect(button("google").hidden).toBe(true);
-    expect(button("account").textContent).toBe("Continue with account progress");
-    expect(button("guest").textContent).toBe("Keep playing as guest");
+    expect(button("account").textContent).toBe("Use account progress");
+    expect(button("guest").textContent).toBe("Keep guest progress");
     button("account").onclick!(); button("guest").onclick!();
     expect(action.mock.calls).toEqual([["account"], ["guest"]]); expect(root.hidden).toBe(true);
   });
