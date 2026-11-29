@@ -35,7 +35,7 @@ describe("dedicated character selection presentation",()=>{
  it("patches countdown and selection without rebuilding portraits or team",()=>{
   const {screen,root,owner}=setup(),view=base();screen.render(view);const count=owner.created,tiles=root.find("pg-selection-portraits"),tile=tiles.children[0],team=root.find("pg-selection-team").children[0];
   screen.render({...view,secondsLeft:19.2});expect(owner.created).toBe(count);expect(tiles.children[0]).toBe(tile);expect(root.find("pg-selection-team").children[0]).toBe(team);expect(root.find("pg-selection-clock").children[1].textContent).toBe("20s");
-  screen.render({...view,selectedId:"cairn",reserved:new Map([["kepler","<b>Teammate</b>"]])});expect(tile.dataset.selected).toBe("true");expect(root.find("pg-selection-status").textContent).toBe("CONFIRMED SELECTION");expect(tiles.children[1].disabled).toBe(true);expect(tiles.children[1].children[2].textContent).toBe("Reserved · <b>Teammate</b>");
+  screen.render({...view,selectedId:"cairn",reserved:new Map([["kepler","<b>Teammate</b>"]])});expect(tile.dataset.selected).toBe("true");expect(root.find("pg-selection-status").textContent).toBe("SELECTION CONFIRMED");expect(tiles.children[1].disabled).toBe(true);expect(tiles.children[1].children[2].textContent).toBe("Reserved · <b>Teammate</b>");
   screen.render({...view,secondsLeft:null});expect(root.find("pg-selection-clock").children[1].hidden).toBe(true);screen.dispose();
  });
  it("offers only definition-approved operator weapons and literal team names",()=>{

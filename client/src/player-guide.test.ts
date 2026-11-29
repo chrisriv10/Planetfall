@@ -155,7 +155,7 @@ describe("How to Play rules", () => {
       expect(section.mechanics.length).toBeGreaterThan(1);
       expect(section.mistakes.length).toBeGreaterThan(0);
     }
-    expect(sections[0].win).toContain("integrity");
+    expect(sections[0].win).toContain("the planet with the most health wins");
     expect(sections[1].win).toContain("team");
     expect(sections[2].win).toContain("qualifying");
     const modes = sections[3].submodes;
@@ -163,6 +163,6 @@ describe("How to Play rules", () => {
     expect(modes[1].text).toContain("defuse");
     expect(modes[2].text).toContain("Relay");
     expect(modes[3].text).toContain("uplink");
-    expect(modes[4].text).toContain("finite wave");
+    expect(modes[4].text).toContain("Survive wave after wave");
   });
 });

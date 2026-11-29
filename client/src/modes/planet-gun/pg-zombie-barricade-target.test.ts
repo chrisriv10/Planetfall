@@ -11,7 +11,7 @@ function fixture(){
 describe("physical zombie barricade input and prompt",()=>{
  it.each(PG_ZOMBIE_BARRICADE_SITES)("offers only damaged boards and reports authoritative repair progress at $id",site=>{
   const {snapshot:s,read}=fixture();if(s.mode?.id!=="planetzombies")throw Error();const player=s.players[0];player.position={...site.interaction};
-  expect(pgNearbyModeInteraction(s,player)).toBeNull();expect(read(s,"me","E")).toMatchObject({available:false,detail:"ENTRY SCREEN INTACT"});
+  expect(pgNearbyModeInteraction(s,player)).toBeNull();expect(read(s,"me","E")).toMatchObject({available:false,detail:"BARRICADE INTACT"});
   const board=s.mode.collision.panels.find(p=>p.id===site.boards[0].id)!;board.active=false;board.hp=0;s.mode.collision.revision++;s.mode.collision.topologyRevision=(s.mode.collision.topologyRevision??0)+1;
   expect(pgNearbyModeInteraction(s,player)).toEqual({kind:"interact",targetId:`barricade:${site.id}`,held:true});expect(read(s,"me","MOUSE 4")).toMatchObject({key:"MOUSE 4",available:true,title:`${site.name.toUpperCase()} · 2/3 BOARDS`});
   s.mode.pilots.me.interaction={targetId:`barricade:${site.id}`,startedAt:500,durationMs:1500};expect(read(s,"me","E")?.detail).toBe("REPAIRING · 1s");

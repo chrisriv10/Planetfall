@@ -6,7 +6,7 @@ import { parse } from "postcss";
 // Stylesheet contracts only: these catch stacking/accessibility regressions,
 // not browser geometry. Actual 720p/desktop screenshots remain integration QA.
 const stylesheet = parse(readFileSync(new URL("./style.css", import.meta.url), "utf8"));
-const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const html = readFileSync(new URL("../play/index.html", import.meta.url), "utf8");
 function declarations(selector: string, media?: string): Record<string, string> {
   const values: Record<string, string> = {};
   stylesheet.walkRules(rule => {
@@ -69,6 +69,6 @@ describe("notification presentation contracts", () => {
       expect(openingTag(id)).toContain('aria-live="polite"');
       expect(openingTag(id)).toContain('aria-relevant="additions"');
     }
-    expect(openingTag("br-map-button")).toContain('aria-label="Open tactical map"');
+    expect(openingTag("br-map-button")).toContain('aria-label="Open map"');
   });
 });

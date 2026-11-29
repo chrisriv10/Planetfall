@@ -32,7 +32,10 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: desktop/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - run: npm ci
       - run: npm run desktop:install
       - run: npm run desktop:test
       - run: npm run desktop:dist
