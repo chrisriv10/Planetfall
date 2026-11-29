@@ -1,6 +1,6 @@
 <div align="center">
 
-# PLANETFALL
+<h1><img src="docs/media/planetfall-logo.png" width="900" alt="Planetfall"></h1>
 
 <img src="client/site/media/hero-social.jpg" width="1000" alt="Planetfall astronauts and colorful worlds rendered from the game">
 
@@ -8,10 +8,13 @@
 
 Grapple between tiny worlds, race through orbital obstacle courses, and battle your friends across four ways to play.
 
+Made by [Christopher Rivera](https://github.com/chrisriv10).
+
 **[Play Now](https://planetfall.pages.dev/play/)** &nbsp; · &nbsp; **[Download for Windows](https://github.com/chrisriv10/Planetfall/releases/latest)**
 
 [![GitHub stars](https://img.shields.io/github/stars/chrisriv10/Planetfall?style=flat&logo=github)](https://github.com/chrisriv10/Planetfall/stargazers)
 [![Latest release](https://img.shields.io/github/v/release/chrisriv10/Planetfall?style=flat)](https://github.com/chrisriv10/Planetfall/releases/latest)
+[![Total release downloads](https://img.shields.io/github/downloads/chrisriv10/Planetfall/total?style=flat)](https://github.com/chrisriv10/Planetfall/releases)
 [![Build status](https://img.shields.io/github/actions/workflow/status/chrisriv10/Planetfall/ci.yml?branch=main&style=flat)](https://github.com/chrisriv10/Planetfall/actions/workflows/ci.yml)
 
 </div>
@@ -41,8 +44,6 @@ Jump, dive, and qualify through six orbital courses. Make it to the finale and t
 <img src="client/site/media/gun.webp" width="780" alt="PlanetGun's Nova Block arena and surrounding orbital structures">
 
 Play Team Deathmatch, plant or defuse in PlanetStrike, contest the relay in PlanetWatch, breach or defend in PlanetSiege, or survive together in PlanetZombies.
-
-*These scenes were rendered with Planetfall game assets. PlanetRoyale, PlanetRun, and PlanetGun are playable and still in development.*
 
 ## Make it your own
 
@@ -81,4 +82,4 @@ npm run test:e2e
 
 ## Credits
 
-Created by [chrisriv10](https://github.com/chrisriv10). Menu music **“Low Battery”** and match music **“Bot City”** are by **David KBD** from *My Little Bots*, used under CC BY 4.0. [Music pack](https://davidkbd.itch.io/my-little-bots-crazy-music-for-robots-asset-pack) · [License for the music](https://creativecommons.org/licenses/by/4.0/) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+Menu music **“Low Battery”** and match music **“Bot City”** are by **David KBD** from *My Little Bots*, used under CC BY 4.0. [Music pack](https://davidkbd.itch.io/my-little-bots-crazy-music-for-robots-asset-pack) · [License for the music](https://creativecommons.org/licenses/by/4.0/) · [Third-party notices](THIRD_PARTY_NOTICES.md)

@@ -133,6 +133,21 @@ summary:focus-visible {
   color: var(--pink);
   padding-left: 3px;
 }
+.site-header .wordmark::after {
+  animation: logo-orbit 9s ease-in-out infinite;
+}
+.site-header .wordmark span {
+  display: inline-block;
+  animation: logo-satellite 6s ease-in-out infinite;
+}
+@keyframes logo-orbit {
+  0%, 100% { transform: rotate(-9deg) scaleY(1); }
+  50% { transform: rotate(-5deg) scaleY(1.2); }
+}
+@keyframes logo-satellite {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
 .nav-links {
   display: flex;
   align-items: center;
@@ -209,6 +224,11 @@ summary:focus-visible {
   display: flex;
   align-items: center;
 }
+.hero-art {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
 .hero-image {
   position: absolute;
   inset: 0;
@@ -216,6 +236,43 @@ summary:focus-visible {
   height: 100%;
   object-fit: cover;
   object-position: 65% 50%;
+}
+.hero-pilot {
+  animation: pilot-float 15s ease-in-out infinite;
+}
+.pilot-cyan {
+  transform-origin: 67% 60%;
+  --drift-x: 8px;
+  --drift-y: -13px;
+  --drift-turn: 1.5deg;
+}
+.pilot-gold {
+  transform-origin: 56% 29%;
+  --drift-x: -10px;
+  --drift-y: 14px;
+  --drift-turn: -3deg;
+  animation-duration: 19s;
+  animation-delay: -6s;
+}
+.pilot-violet {
+  transform-origin: 78% 29%;
+  --drift-x: 11px;
+  --drift-y: -9px;
+  --drift-turn: 4deg;
+  animation-duration: 22s;
+  animation-delay: -11s;
+}
+.pilot-pink {
+  transform-origin: 81% 65%;
+  --drift-x: -7px;
+  --drift-y: -16px;
+  --drift-turn: -2deg;
+  animation-duration: 17s;
+  animation-delay: -4s;
+}
+@keyframes pilot-float {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  50% { transform: translate(var(--drift-x), var(--drift-y)) rotate(var(--drift-turn)); }
 }
 .hero::after {
   content: "";
