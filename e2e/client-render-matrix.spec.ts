@@ -10,7 +10,7 @@ const modes=["deathmatch","planetstrike","planetwatch","planetsiege","planetzomb
 for(const quality of ["low","medium","high","auto"] as const)for(const mode of modes){
  test(`client render matrix ${mode} ${quality}`,async({page},info)=>{
   const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));page.on("console",m=>{if(m.type()==="error"&&/WebGLProgram|GL_INVALID|shader error/i.test(m.text()))errors.push(m.text());});
-  await page.goto("/");await page.getByLabel("Name",{exact:true}).fill("Render Matrix Pilot");await selectExperimentalFamily(page,"planet-gun");
+  await page.goto("/play/");await page.getByLabel("Name",{exact:true}).fill("Render Matrix Pilot");await selectExperimentalFamily(page,"planet-gun");
   await page.locator("#settings-open").click();await page.locator("#graphics-quality").selectOption(quality);await page.locator("#settings-close").click();
   await page.locator("#create-room").click();await expect(page.locator("#pg-lobby-screen")).toBeVisible();await page.getByLabel("PlanetGun submode").selectOption(mode);
   await openLobbyConfiguration(page);await page.locator("#pg-target").selectOption(mode==="planetzombies"?"4":"12");await page.locator("#pg-ready").click();await page.locator("#pg-start").click();

@@ -10,7 +10,7 @@ test("Siege physically captures a full uplink while a living defender remains el
  const contexts=await Promise.all([browser.newContext({viewport:{width:960,height:540}}),browser.newContext({viewport:{width:960,height:540}})]);
  const host=await contexts[0].newPage(),guest=await contexts[1].newPage(),errors:string[]=[];
  try{
-  for(const [page,name]of [[host,"Capture Attacker"],[guest,"Living Defender"]]as const){page.on("pageerror",e=>errors.push(e.message));await page.goto("/");await page.getByLabel("Name",{exact:true}).fill(name);await selectExperimentalFamily(page,"planet-gun");await page.locator("#settings-open").click();await page.locator("#graphics-quality").selectOption("low");await page.locator("#settings-close").click();}
+  for(const [page,name]of [[host,"Capture Attacker"],[guest,"Living Defender"]]as const){page.on("pageerror",e=>errors.push(e.message));await page.goto("/play/");await page.getByLabel("Name",{exact:true}).fill(name);await selectExperimentalFamily(page,"planet-gun");await page.locator("#settings-open").click();await page.locator("#graphics-quality").selectOption("low");await page.locator("#settings-close").click();}
   await host.locator("#create-room").click();await host.getByLabel("PlanetGun submode").selectOption("planetsiege");
   await guest.locator("#room-code").fill(await host.locator("#pg-code").innerText());await guest.locator("#join-room").click();
   await openLobbyConfiguration(host);await host.locator("#pg-fill").uncheck();await guest.locator("#pg-ready").click();await host.locator("#pg-ready").click();await host.locator("#pg-start").click();

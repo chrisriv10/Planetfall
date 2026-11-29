@@ -9,7 +9,7 @@ const online=(page:Page)=>page.locator("#home-online-count");
 const panel=(page:Page)=>page.getByRole("dialog",{name:"Global Leaderboard"});
 const rows=(page:Page)=>panel(page).locator("tbody tr");
 async function enter(page:Page){
-  await page.goto("/");
+  await page.goto("/play/");
   await expect(page.locator("#create-room")).toBeEnabled();
 }
 async function openBoard(page:Page){

@@ -13,7 +13,7 @@ async function mode<M extends PgModeSnapshot["id"]>(page:Page,id:M){
  return value as Extract<PgModeSnapshot,{id:M}>;
 }
 async function prepare(page:Page,name:string){
- await page.setViewportSize({width:960,height:540});await page.goto("/");
+ await page.setViewportSize({width:960,height:540});await page.goto("/play/");
  await page.getByLabel("Name",{exact:true}).fill(name);await selectExperimentalFamily(page,"planet-gun");
  await page.locator("#settings-open").click();await page.locator("#graphics-quality").selectOption("low");await page.locator("#settings-close").click();
 }

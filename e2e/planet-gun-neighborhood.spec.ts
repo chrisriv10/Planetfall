@@ -6,7 +6,7 @@ test.use({channel:"chromium"});
 const state=(p:Page)=>p.evaluate(()=>(window as unknown as {__PLANETFALL_PG_DEBUG__:()=>any}).__PLANETFALL_PG_DEBUG__?.());
 
 test("Nova neighborhood adds distinct occupied districts and layered orbital context",async({page},info)=>{
- await page.setViewportSize({width:1280,height:720});await page.goto("/");await page.getByLabel("Name",{exact:true}).fill("Neighborhood Review");await selectExperimentalFamily(page,"planet-gun");
+ await page.setViewportSize({width:1280,height:720});await page.goto("/play/");await page.getByLabel("Name",{exact:true}).fill("Neighborhood Review");await selectExperimentalFamily(page,"planet-gun");
  await page.locator("#settings-open").click();await page.locator("#graphics-quality").selectOption("high");await page.locator("#settings-close").click();
  await page.locator("#play-solo").click();await expect.poll(async()=>(await state(page))?.phase).toBe("playing");await page.locator("#pg-dev-review summary").click();
  for(const view of["serviceInterior","habitatSuite","oblique","orbit"]){await page.locator(`[data-pg-view="${view}"]`).click();await expect.poll(async()=>(await state(page))?.review).toBe(view);await page.waitForTimeout(500);await page.screenshot({path:info.outputPath(`high-${view}.png`)});}
@@ -20,7 +20,7 @@ test("real clients walk both districts, terrace, upper rooms and authored wall-r
  try{
   // Full-size visual capture is a separate scenario. Keep this long input
   // route responsive in software WebGL without changing movement assertions.
-  for(const [p,name]of[[a,"Neighborhood Walker"],[b,"Passive Observer"]]as const){await p.setViewportSize({width:640,height:360});await p.goto("/");await p.getByLabel("Name",{exact:true}).fill(name);await selectExperimentalFamily(p,"planet-gun");await p.locator("#settings-open").click();await p.locator("#graphics-quality").selectOption("low");await p.locator("#settings-close").click();}
+  for(const [p,name]of[[a,"Neighborhood Walker"],[b,"Passive Observer"]]as const){await p.setViewportSize({width:640,height:360});await p.goto("/play/");await p.getByLabel("Name",{exact:true}).fill(name);await selectExperimentalFamily(p,"planet-gun");await p.locator("#settings-open").click();await p.locator("#graphics-quality").selectOption("low");await p.locator("#settings-close").click();}
   await a.locator("#create-room").click();await expect(a.locator("#pg-lobby-screen")).toBeVisible();await openLobbyConfiguration(a);await a.locator("#pg-fill").uncheck();const code=await a.locator("#pg-code").innerText();
   await b.locator("#room-code").fill(code);await b.locator("#join-room").click();await expect(b.locator("#pg-lobby-screen")).toBeVisible();await b.locator("#pg-ready").click();await a.locator("#pg-ready").click();await a.locator("#pg-start").click();
   for(const p of[a,b])await expect.poll(async()=>(await state(p))?.phase).toBe("playing");

@@ -15,7 +15,7 @@ async function correctZ(page:Page,key:string,distance:number):Promise<void>{
 test("two opposing FPS clients traverse Nova Block, register a scoped hit and respawn",async({browser},info)=>{
  const a=await browser.newPage(),b=await browser.newPage();
  try{
-  for(const [page,name]of [[a,"Solar Test"],[b,"Void Test"]]as const){await page.goto("/");await page.getByLabel("Name",{exact:true}).fill(name);await selectExperimentalFamily(page,"planet-gun");}
+  for(const [page,name]of [[a,"Solar Test"],[b,"Void Test"]]as const){await page.goto("/play/");await page.getByLabel("Name",{exact:true}).fill(name);await selectExperimentalFamily(page,"planet-gun");}
   await a.locator("#create-room").click();await expect(a.locator("#pg-lobby-screen")).toBeVisible();const code=await a.locator("#pg-code").innerText();await openLobbyConfiguration(a);await a.locator("#pg-fill").uncheck();
   await b.locator("#room-code").fill(code);await b.locator("#join-room").click();await expect(b.locator("#pg-lobby-screen")).toBeVisible();
   for(const page of [a,b]){await page.locator("#pg-loadout").selectOption("rail");await page.locator("#pg-ready").click();}

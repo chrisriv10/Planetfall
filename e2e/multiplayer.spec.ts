@@ -182,7 +182,7 @@ async function fireCannon(page: Page): Promise<void> {
 
 test("settings persist across reloads", async ({ page }) => {
   const browserErrors = collectBrowserErrors(page);
-  await page.goto("/");
+  await page.goto("/play/");
   // Wait for app bootstrap and the initial discrete hiding transition.
   await expect(page.locator("#settings-open")).toBeEnabled();
   await expect(page.getByRole("button", { name: "Settings" })).toHaveCount(1);
@@ -212,7 +212,7 @@ test("settings persist across reloads", async ({ page }) => {
 
 test("the home menu previews the Fallbucks shop", async ({ page }) => {
   const browserErrors = collectBrowserErrors(page);
-  await page.goto("/");
+  await page.goto("/play/");
   await page.getByRole("button", { name: "SHOP", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Shop" })).toBeVisible();
   await expect(page.locator("#shop-note")).toContainText("JOIN A ROOM TO EARN AND SPEND FALLBUCKS");
@@ -241,7 +241,7 @@ test("Battle Royale lobby stays usable while its renderer module loads", async (
     await route.continue();
   });
   try {
-    await page.goto("/");
+    await page.goto("/play/");
     await page.getByLabel("Name",{exact:true}).fill("Loading Pilot");
     await selectExperimentalFamily(page,"battle-royale");
     await page.getByRole("button", { name: "Create PlanetRoyale Room" }).click();
@@ -264,7 +264,7 @@ test("Battle Royale lobby stays usable while its renderer module loads", async (
 test("Battle Royale creates an isolated room and enters the Starliner drop", async ({ page }) => {
   test.setTimeout(180_000);
   const browserErrors = collectBrowserErrors(page);
-  await page.goto("/");
+  await page.goto("/play/");
   // Chromium's CI software renderer is intentionally kept on Low for this
   // gameplay-state test; visual budgets are covered by the dedicated scene test.
   await page.evaluate(() => localStorage.setItem("planetfall:settings:v1", JSON.stringify({ mouseSensitivity: 1, controllerSensitivity: 1, invertY: false, musicVolume: 0, sfxVolume: 0, cameraShake: "off", graphicsQuality: "low" })));
@@ -364,7 +364,7 @@ test("Battle Royale Solo requires confirmation and respects quick-play settings"
   test.setTimeout(90_000);
   const started=Date.now();
   const checkpoint=(stage:string)=>console.info(`BR Solo timing: ${stage} ${Date.now()-started}ms`);
-  await page.goto("/");
+  await page.goto("/play/");
   checkpoint("home loaded");
   await page.getByLabel("Name",{exact:true}).fill("Intentional Pilot");
   await selectExperimentalFamily(page,"battle-royale");
@@ -443,7 +443,7 @@ test("Battle Royale Solo requires confirmation and respects quick-play settings"
 
 test("the cannon guide marks its predicted planet impact", async ({ page }) => {
   const browserErrors = collectBrowserErrors(page);
-  await page.goto("/");
+  await page.goto("/play/");
   await page.getByLabel("Name",{exact:true}).fill("Nova");
   await page.getByRole("button", { name: "Play Solo" }).click();
   await expect(page.locator("#hud")).toBeVisible();
@@ -463,7 +463,7 @@ test("two players can create, join, ready, and start", async ({ browser }) => {
   const host = await hostContext.newPage();
   const guest = await guestContext.newPage();
   const browserErrors = [collectBrowserErrors(host), collectBrowserErrors(guest)];
-  await Promise.all([host.goto("/"), guest.goto("/")]);
+  await Promise.all([host.goto("/play/"), guest.goto("/play/")]);
 
   await host.getByLabel("Name",{exact:true}).fill("Nova");
   await expect(host.getByRole("button", { name: "Create Room" })).toBeEnabled();
@@ -508,7 +508,7 @@ test("a human can raid, steal, shove, sabotage, and resume cannon play", async (
   const host = await hostContext.newPage();
   const guest = await guestContext.newPage();
   const browserErrors = [collectBrowserErrors(host), collectBrowserErrors(guest)];
-  await Promise.all([host.goto("/"), guest.goto("/")]);
+  await Promise.all([host.goto("/play/"), guest.goto("/play/")]);
   await host.getByLabel("Name",{exact:true}).fill("Chris");
   await host.getByRole("button", { name: "Create Room" }).click();
   await expect(host.getByRole("heading", { name: "Crew" })).toBeVisible();
@@ -806,7 +806,7 @@ test("the host can start one clearly revealed Chaos modifier", async ({ browser 
   const host = await hostContext.newPage();
   const guest = await guestContext.newPage();
   const browserErrors = [collectBrowserErrors(host), collectBrowserErrors(guest)];
-  await Promise.all([host.goto("/"), guest.goto("/")]);
+  await Promise.all([host.goto("/play/"), guest.goto("/play/")]);
   await host.getByLabel("Name",{exact:true}).fill("Vega");
   await host.getByRole("button", { name: "Create Room" }).click();
   await expect(host.locator("#lobby-code")).not.toHaveText("------");
@@ -836,7 +836,7 @@ test("the host can start one clearly revealed Chaos modifier", async ({ browser 
 
 test("six participants remain readable and within the visual budget", async ({ page }) => {
   const browserErrors = collectBrowserErrors(page);
-  await page.goto("/");
+  await page.goto("/play/");
   await page.getByLabel("Name",{exact:true}).fill("Clarity");
   await page.getByRole("button", { name: "Create Room" }).click();
   for (let index = 0; index < 5; index++) await page.getByRole("button", { name: "+ Add Bot" }).click();
@@ -861,7 +861,7 @@ test("six participants remain readable and within the visual budget", async ({ p
 test("solo quick play starts with three clearly marked bots", async ({ page }) => {
   const browserErrors = collectBrowserErrors(page);
   const musicResponse = page.waitForResponse((response) => response.url().endsWith(MUSIC_TRACKS.menu.url));
-  await page.goto("/");
+  await page.goto("/play/");
   expect((await musicResponse).ok()).toBe(true);
   await page.getByLabel("Name",{exact:true}).fill("Chris");
   await page.getByRole("button", { name: "Play Solo" }).click();

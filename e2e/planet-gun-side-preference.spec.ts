@@ -4,7 +4,7 @@ import {openLobbyConfiguration,selectExperimentalFamily} from "./select-family";
 test("Strike confirms preferred sides, rolls back illegal balance changes and hides Deathmatch kits",async({browser})=>{
  const context=await browser.newContext(),host=await context.newPage(),guest=await context.newPage();
  try{
-  for(const [page,name]of [[host,"Side Host"],[guest,"Side Guest"]]as const){await page.goto("/");await page.getByLabel("Name",{exact:true}).fill(name);await selectExperimentalFamily(page,"planet-gun");}
+  for(const [page,name]of [[host,"Side Host"],[guest,"Side Guest"]]as const){await page.goto("/play/");await page.getByLabel("Name",{exact:true}).fill(name);await selectExperimentalFamily(page,"planet-gun");}
   await host.locator("#create-room").click();await host.getByLabel("PlanetGun submode").selectOption("planetstrike");
   await host.getByLabel("Preferred starting side").selectOption("defend");await expect(host.locator(".pg-side-preference")).toContainText("STARTING DEFEND");
   await expect(host.locator("#pg-edit-kits")).toBeHidden();

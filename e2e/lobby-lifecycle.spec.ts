@@ -13,7 +13,7 @@ for (const [family,lobby,codeId,leaveId,startId,readyId] of [
     const errors:string[]=[];
     for(const page of [host,guest])page.on("pageerror",error=>errors.push(error.message));
     try {
-      await Promise.all([host.goto("/"),guest.goto("/")]);
+      await Promise.all([host.goto("/play/"),guest.goto("/play/")]);
       await host.getByLabel("Name",{exact:true}).fill("Leaving Pilot");
       await guest.getByLabel("Name",{exact:true}).fill("Remaining Pilot");
       if(family!=="planetfall")for(const page of [host,guest])await selectExperimentalFamily(page,family);
@@ -72,7 +72,7 @@ for (const [family,lobby,codeId,leaveId,startId,readyId] of [
 test("leaving a BR lobby during module loading cannot reactivate it over home",async({page})=>{
   let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve;});
   await page.route("**/src/modes/battle-royale/br-game.ts*",async route=>{await gate;await route.continue();});
-  await page.goto("/");await page.getByLabel("Name",{exact:true}).fill("Quick Leaving Pilot");await selectExperimentalFamily(page,"battle-royale");await page.locator("#create-room").click();
+  await page.goto("/play/");await page.getByLabel("Name",{exact:true}).fill("Quick Leaving Pilot");await selectExperimentalFamily(page,"battle-royale");await page.locator("#create-room").click();
   await expect(page.locator("#br-lobby-screen")).toBeVisible();
   await page.locator("#br-leave-lobby").click();await expect(page.locator("#home-screen")).toBeVisible();
   release();

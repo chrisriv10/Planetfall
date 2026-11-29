@@ -4,7 +4,7 @@ import {selectExperimentalFamily,openLobbyConfiguration} from "./select-family";
 test.use({channel:"chromium"});
 
 test("control edits detect conflicts, support mouse/wheel and unbinding, preserve context and survive refresh",async({page})=>{
- await page.goto("/");await page.locator("#settings-open").click();
+ await page.goto("/play/");await page.locator("#settings-open").click();
  const editor=page.locator(".controls-editor");await editor.locator("summary").click();
  const context=editor.locator(".controls-context");await context.selectOption("planet-gun:planetsiege");
  const bind=async(action:string,key:string)=>{await editor.locator(`.controls-binding[data-action="${action}"]`).click();await page.keyboard.press(key);};
@@ -32,7 +32,7 @@ test("control edits detect conflicts, support mouse/wheel and unbinding, preserv
 
 test("PlanetGun applies remapped arrows, fire, wheel jump, pause and scoreboard to the live player",async({page,context})=>{
  const friend=await context.newPage();
- for(const [p,name]of [[page,"Binding Pilot"],[friend,"Binding Friend"]]as const){await p.goto("/");await p.getByLabel("Name",{exact:true}).fill(name);await selectExperimentalFamily(p,"planet-gun");}
+ for(const [p,name]of [[page,"Binding Pilot"],[friend,"Binding Friend"]]as const){await p.goto("/play/");await p.getByLabel("Name",{exact:true}).fill(name);await selectExperimentalFamily(p,"planet-gun");}
  await page.locator("#settings-open").click();await page.locator(".controls-editor summary").click();await page.locator(".controls-context").selectOption("planet-gun");
  for(const [action,key]of [["moveForward","ArrowUp"],["fire","h"],["pause","p"],["scoreboard","l"]]){await page.locator(`.controls-binding[data-action="${action}"]`).click();await page.keyboard.press(key);}
  await page.locator('.controls-binding[data-action="jump"]').click();await page.mouse.wheel(0,-120);await page.locator("#settings-close").click();
@@ -56,7 +56,7 @@ test("PlanetGun applies remapped arrows, fire, wheel jump, pause and scoreboard 
 test("PlanetRun applies remapped movement, jump and pause without retaining the former keys",async({page},info)=>{
  const commands:any[]=[];
  page.on("websocket",socket=>socket.on("framesent",event=>{const text=String(event.payload);if(!text.startsWith('42["pr:player:input"'))return;commands.push(JSON.parse(text.slice(2))[1]);}));
-  await page.goto("/");await page.getByLabel("Name",{exact:true}).fill("Run Binding Pilot");await selectExperimentalFamily(page,"planet-run");await page.locator("#settings-open").click();await page.locator(".controls-editor summary").click();await page.locator(".controls-context").selectOption("planet-run");
+  await page.goto("/play/");await page.getByLabel("Name",{exact:true}).fill("Run Binding Pilot");await selectExperimentalFamily(page,"planet-run");await page.locator("#settings-open").click();await page.locator(".controls-editor summary").click();await page.locator(".controls-context").selectOption("planet-run");
   for(const [action,key]of [["moveForward","u"],["jump","j"],["pause","p"]]){await page.locator(`.controls-binding[data-action="${action}"]`).click();await page.keyboard.press(key);}
   await page.locator("#settings-close").click();await page.locator("#create-room").click();await expect(page.locator("#pr-lobby-screen")).toBeVisible();await openLobbyConfiguration(page);await page.locator("#pr-target").selectOption("10");await page.locator("#pr-fill").check();
   // Keep a normal race roster. Wait for autonomous racers to pass before

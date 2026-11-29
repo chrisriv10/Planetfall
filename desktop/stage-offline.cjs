@@ -26,6 +26,9 @@ function buildGame(directory) {
   runTool('client', 'typescript', 'tsc', ['-p', 'tsconfig.json', '--noEmit']);
   runTool('client', 'vite', 'vite', ['build', '--configLoader', 'native', '--mode', 'desktop-offline',
     '--outDir', path.join(directory, 'client'), '--emptyOutDir', '--sourcemap', 'false'], clientEnv);
+  const gameDirectory = path.join(directory, 'client');
+  fs.renameSync(path.join(gameDirectory, 'play', 'index.html'), path.join(gameDirectory, 'index.html'));
+  fs.rmdirSync(path.join(gameDirectory, 'play'));
 }
 
 function findDependency(parent, name) {

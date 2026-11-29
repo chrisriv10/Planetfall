@@ -5,7 +5,7 @@ import {selectExperimentalFamily,capturePgMouse,openLobbyConfiguration} from "./
 import type {PgJoinResult} from "@planetfall/shared";
 test.use({channel:"chromium"});
 const state=(p:Page)=>p.evaluate(()=>(window as unknown as {__PLANETFALL_PG_DEBUG__:()=>any}).__PLANETFALL_PG_DEBUG__?.());
-async function prepare(p:Page,name:string){await p.setViewportSize({width:960,height:540});await p.goto("/");await p.getByLabel("Name",{exact:true}).fill(name);await selectExperimentalFamily(p,"planet-gun");await p.locator("#settings-open").click();await p.locator("#graphics-quality").selectOption("low");await p.locator("#settings-close").click();}
+async function prepare(p:Page,name:string){await p.setViewportSize({width:960,height:540});await p.goto("/play/");await p.getByLabel("Name",{exact:true}).fill(name);await selectExperimentalFamily(p,"planet-gun");await p.locator("#settings-open").click();await p.locator("#graphics-quality").selectOption("low");await p.locator("#settings-close").click();}
 async function go(page:Page,x:number,z:number){
  await page.bringToFront();await capturePgMouse(page);
  for(let i=0;i<100;i++){

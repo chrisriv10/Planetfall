@@ -3,7 +3,7 @@ import {openLobbyConfiguration,selectExperimentalFamily,selectPgCharacter} from 
 
 test.use({channel:"chromium"});
 async function prepare(page:Page,name:string){
- await page.setViewportSize({width:960,height:540});await page.goto("/");
+ await page.setViewportSize({width:960,height:540});await page.goto("/play/");
  await page.getByLabel("Name",{exact:true}).fill(name);await selectExperimentalFamily(page,"planet-gun");
 }
 const state=(page:Page)=>page.evaluate(()=>(window as any).__PLANETFALL_PG_DEBUG__?.());

@@ -4,7 +4,7 @@ import {selectExperimentalFamily,openLobbyConfiguration} from './select-family';
 test('PlanetRun themed thirty-pilot courses and responsive canonical winner stage',async({page},info)=>{
  test.setTimeout(180000);
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
- await page.setViewportSize({width:1280,height:720});await page.goto('/');
+ await page.setViewportSize({width:1280,height:720});await page.goto('/play/');
  await page.getByLabel('Name',{exact:true}).fill('Party Pilot');await selectExperimentalFamily(page,'planet-run');
  await page.locator('#settings-open').click();await page.locator('#graphics-quality').selectOption('high');await page.locator('#settings-close').click();
  for(const round of ['cargo-cyclone','solar-sweep','meteor-garden','flux-gardens','capacitor-causeway','shatterdeck']){

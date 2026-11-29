@@ -19,7 +19,7 @@ for(const rtt of [0,40,80,120])test(`Watch local input and reconciliation with $
   server.onMessage(message=>delay(()=>route.send(message),"down"));
  });
  try{
-  await page.setViewportSize({width:960,height:540});await page.goto("/");await page.getByLabel("Name",{exact:true}).fill(`Latency ${rtt}`);await selectExperimentalFamily(page,"planet-gun");
+  await page.setViewportSize({width:960,height:540});await page.goto("/play/");await page.getByLabel("Name",{exact:true}).fill(`Latency ${rtt}`);await selectExperimentalFamily(page,"planet-gun");
   await page.locator("#settings-open").click();await page.locator("#graphics-quality").selectOption("low");await page.locator("#settings-close").click();
   await page.locator("#create-room").click();await page.getByLabel("PlanetGun submode").selectOption("planetwatch");await openLobbyConfiguration(page);await page.locator("#pg-target").selectOption("12");await page.locator("#pg-ready").click();await page.locator("#pg-start").click();
   const state=()=>page.evaluate(()=>(window as unknown as {__PLANETFALL_PG_DEBUG__:()=>any}).__PLANETFALL_PG_DEBUG__?.());

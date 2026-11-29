@@ -48,7 +48,7 @@ async function createLobby(page:Page){
 }
 
 test("global Shop exposes all 47 purchasable cosmetics with canonical previews and compatibility",async({page})=>{
- const errors=await observeRendering(page);await page.goto("/");
+ const errors=await observeRendering(page);await page.goto("/play/");
  await expect.poll(async()=>(await contextCounts(page)).webgl).toBeGreaterThan(0);
  const before=await contextCounts(page);await openHomeShop(page);
  await expect(page.locator("#shop-families button")).toHaveText(["ALL","PLANETFALL","PLANETROYALE","PLANETRUN","PLANETGUN"]);
@@ -77,7 +77,7 @@ test("global Shop exposes all 47 purchasable cosmetics with canonical previews a
 });
 
 test("a PlanetGun home selection can browse global planets while the PlanetGun filter excludes them",async({page})=>{
- const errors=await observeRendering(page);await page.goto("/");await selectExperimentalFamily(page,"planet-gun");await openHomeShop(page);
+ const errors=await observeRendering(page);await page.goto("/play/");await selectExperimentalFamily(page,"planet-gun");await openHomeShop(page);
  await page.locator("#shop-families").getByRole("button",{name:"ALL",exact:true}).click();
  await page.locator("#shop-categories").getByRole("button",{name:"PLANETS",exact:true}).click();
  const planet=page.locator('#shop-grid .shop-item[data-cosmetic-id="verity"]');
@@ -96,7 +96,7 @@ test("a PlanetGun home selection can browse global planets while the PlanetGun f
 });
 
 test("the 50-tier Pass shows fresh authoritative progress and navigates chapters and rewards with real input",async({page})=>{
- const errors=await observeRendering(page);await page.goto("/");await createLobby(page);await page.locator("#pass-lobby").click();
+ const errors=await observeRendering(page);await page.goto("/play/");await createLobby(page);await page.locator("#pass-lobby").click();
  const overlay=page.locator("#pass-overlay"),track=page.locator("#pass-track");await expect(overlay).toBeVisible();
  await expect(page.locator(".pass-chapters button")).toHaveText(["1–10","11–20","21–30","31–40","41–50"]);
  await expect(track.locator("article[data-level]")).toHaveCount(50);
@@ -118,7 +118,7 @@ test("the 50-tier Pass shows fresh authoritative progress and navigates chapters
 });
 
 for(const width of [390,864,1366])test(`expanded Shop and Pass controls fit a ${width}px viewport`,async({page},info)=>{
- await page.setViewportSize({width,height:864});const errors=await observeRendering(page);await page.goto("/");await openHomeShop(page);
+ await page.setViewportSize({width,height:864});const errors=await observeRendering(page);await page.goto("/play/");await openHomeShop(page);
  await page.locator("#shop-categories").getByRole("button",{name:"CALLING CARDS",exact:true}).click();
  await expect(page.locator("#shop-grid .shop-item")).toHaveCount(6);await expectNoViewportOverflow(page);
  const shopImage=info.outputPath(`shop-${width}.png`);await page.screenshot({path:shopImage});await info.attach(`Shop ${width}px`,{path:shopImage,contentType:"image/png"});

@@ -7,7 +7,7 @@ test("Siege hold-to-lean moves the real camera and networked exposure while feet
  test.setTimeout(120000);const host=await browser.newPage({viewport:{width:1280,height:720}}),guest=await browser.newPage({viewport:{width:960,height:540}});
  const state=(page=host)=>page.evaluate(()=>(window as any).__PLANETFALL_PG_DEBUG__?.());
  try{
-  for(const [page,name]of [[host,"Lean Pilot"],[guest,"Lean Observer"]]as const){await page.goto("/");await page.getByLabel("Name",{exact:true}).fill(name);await selectExperimentalFamily(page,"planet-gun");}
+  for(const [page,name]of [[host,"Lean Pilot"],[guest,"Lean Observer"]]as const){await page.goto("/play/");await page.getByLabel("Name",{exact:true}).fill(name);await selectExperimentalFamily(page,"planet-gun");}
   await host.locator("#create-room").click();await host.getByLabel("PlanetGun submode").selectOption("planetsiege");await openLobbyConfiguration(host);await host.locator("#pg-fill").uncheck();await guest.locator("#room-code").fill(await host.locator("#pg-code").innerText());await guest.locator("#join-room").click();await guest.locator("#pg-ready").click();await host.locator("#pg-ready").click();await host.locator("#pg-start").click();
   // Siege assigns sides on the server. Only the actual attacker is barred
   // from leaning during preparation.

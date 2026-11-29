@@ -1,6 +1,6 @@
 import {expect,test} from "@playwright/test";
 test("experimental family warnings preserve selection, trap focus and do not reappear on return",async({page})=>{
-  await page.goto("/");await page.getByLabel("Name",{exact:true}).fill("Warning Pilot");await expect(page.locator("#family-planetfall")).toBeEnabled();
+  await page.goto("/play/");await page.getByLabel("Name",{exact:true}).fill("Warning Pilot");await expect(page.locator("#family-planetfall")).toBeEnabled();
   await page.locator("#family-planetfall").click();await expect(page.locator("#mode-warning")).toBeHidden();
   for(const [id,stage]of [["br","LATE ALPHA"],["pr","ALPHA"],["pg","PROTOTYPE"]]){
     await page.locator(`#family-${id}`).click();await expect(page.locator("#mode-warning")).toBeVisible();

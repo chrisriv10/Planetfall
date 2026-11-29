@@ -18,12 +18,12 @@ for(const weapon of["pulse","nova","photon","quasar","rail","helix","arc","prism
   });
   await page.addInitScript(()=>{const events:unknown[]=[];Object.assign(window,{__PG_INPUT_REVIEW__:events});for(const type of["mousedown","mouseup","blur","pointerlockchange"])addEventListener(type,event=>{events.push({type,at:Date.now(),button:event instanceof MouseEvent?event.button:null,target:(event.target as HTMLElement)?.id,locked:!!document.pointerLockElement});if(events.length>32)events.shift();},true);});
   await page.setViewportSize({width:1280,height:720});
-  await page.goto("/");await page.getByLabel("Name",{exact:true}).fill("Optic Review");await selectExperimentalFamily(page,"planet-gun");
+  await page.goto("/play/");await page.getByLabel("Name",{exact:true}).fill("Optic Review");await selectExperimentalFamily(page,"planet-gun");
   // A passive second human keeps pose capture deterministic. Combat against
   // bots and the opposing-client scoped hit are exercised in separate tests;
   // an AI elimination here can reset ammo/life in the middle of a screenshot.
   await page.locator("#create-room").click();await expect(page.locator("#pg-lobby-screen")).toBeVisible();await openLobbyConfiguration(page);await page.locator("#pg-fill").uncheck();const code=await page.locator("#pg-code").innerText();
-  const wing=await page.context().newPage();await wing.goto("/");await wing.getByLabel("Name",{exact:true}).fill("Presentation Target");await selectExperimentalFamily(wing,"planet-gun");await wing.locator("#room-code").fill(code);await wing.locator("#join-room").click();await expect(wing.locator("#pg-lobby-screen")).toBeVisible();await wing.locator("#pg-ready").click();
+  const wing=await page.context().newPage();await wing.goto("/play/");await wing.getByLabel("Name",{exact:true}).fill("Presentation Target");await selectExperimentalFamily(wing,"planet-gun");await wing.locator("#room-code").fill(code);await wing.locator("#join-room").click();await expect(wing.locator("#pg-lobby-screen")).toBeVisible();await wing.locator("#pg-ready").click();
   const slot=weapon==="comet"||weapon==="orbit"?1:0;
   if(slot===1){
    await page.locator("#pg-edit-kits").click();const editor=page.locator(".pg-kit-overlay");

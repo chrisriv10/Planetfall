@@ -4,7 +4,7 @@ import {writeFile} from "node:fs/promises";
 test.use({channel:"chromium",reducedMotion:"reduce"});
 
 test("the live Kit turntable renders all canonical finishes and survives thumbnail generation",async({page},info)=>{
- await page.goto("/");await expect(page.getByLabel("Name",{exact:true})).toBeVisible();
+ await page.goto("/play/");await expect(page.getByLabel("Name",{exact:true})).toBeVisible();
  // Isolated presentation fixture: real production preview, renderer and models.
  // No player ownership, currency, match input or authoritative state is injected.
  const evidence=await page.evaluate(async(finishes:readonly {id:string}[])=>{

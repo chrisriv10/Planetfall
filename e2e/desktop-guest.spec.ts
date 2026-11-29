@@ -5,6 +5,7 @@ test("desktop capability keeps guest play available without embedded OAuth",asyn
   const accountRequests:string[]=[];
   page.on("request",request=>{if(new URL(request.url()).pathname.startsWith("/api/account/"))accountRequests.push(request.method());});
   await page.goto("/");await expect(page.locator("#create-room")).toBeEnabled();
+  await expect(page).toHaveURL(/\/play\/$/);
   // A normal desktop content height falls between the narrow/short breakpoints.
   // Keep the brand reachable at the top and the last action reachable by scroll.
   for(const viewport of [{width:1424,height:835},{width:960,height:575},{width:390,height:844}]){
@@ -16,7 +17,7 @@ test("desktop capability keeps guest play available without embedded OAuth",asyn
   }
   await page.setViewportSize({width:1440,height:900});
   await page.locator("#account-home").click();const panel=page.locator("#account-overlay");
-  await expect(panel).toContainText("Windows");await expect(panel).toContainText("Open browser version");
+  await expect(panel).toContainText("Play as a guest");await expect(panel).toContainText("Open browser version");
   await expect(panel.getByRole("button",{name:"Sign in with Google",exact:true})).toBeHidden();
   await panel.getByRole("button",{name:"Continue as Guest",exact:true}).click();
   await page.getByLabel("Name",{exact:true}).fill("Desktop guest");await page.locator("#quick-match").click();

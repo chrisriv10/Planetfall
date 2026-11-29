@@ -13,7 +13,7 @@ test("ordinary infected hits drive danger, downed feedback and a real solo recov
  const state=()=>page.evaluate(()=>(window as unknown as {__PLANETFALL_PG_DEBUG__:()=>any}).__PLANETFALL_PG_DEBUG__());
  const pilot=async()=>Object.values((await state())?.mode?.pilots??{})[0]as{life:string;hitCount:number;hitCapacity:number;selfRecovery:boolean}|undefined;
  try{
-  await page.goto("/");await page.getByLabel("Name",{exact:true}).fill("Hazard Pilot");await selectExperimentalFamily(page,"planet-gun");await page.locator("#create-room").click();
+  await page.goto("/play/");await page.getByLabel("Name",{exact:true}).fill("Hazard Pilot");await selectExperimentalFamily(page,"planet-gun");await page.locator("#create-room").click();
   await page.getByLabel("PlanetGun submode").selectOption("planetzombies");await openLobbyConfiguration(page);await page.locator("#pg-target").selectOption("1");await page.locator("#pg-fill").uncheck();
   await page.locator("#pg-ready").click();await page.locator("#pg-start").click();await expect.poll(async()=>(await state())?.mode?.id).toBe("planetzombies");
   await expect(page.locator("#pg-health-label")).toHaveText("HITS LEFT");await expect(page.locator("#pg-health-value")).toHaveText("3");

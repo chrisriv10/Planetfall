@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#080b28" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="description" content="Play Planetfall in your browser. Grapple between tiny planets, race orbital courses, or battle your friends." />
+    <link rel="canonical" href="https://planetfall.pages.dev/play/" />
+    <meta property="og:title" content="Play Planetfall" />
+    <meta property="og:description" content="Play Planetfall in your browser." />
+    <meta property="og:url" content="https://planetfall.pages.dev/play/" />
+    <meta property="og:image" content="https://planetfall.pages.dev/site/media/hero-social.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <title>Play Planetfall</title>
+  </head>
+  <body>
+    <canvas id="game-canvas" aria-label="Planetfall 3D game"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <main id="ui">
+      <section id="home-screen" class="screen active" aria-labelledby="logo-title">
+        <div class="home-card glass">
+          <div class="brand-header"><div class="brand-lockup"><i class="brand-orbit"></i><h1 id="logo-title">PLANETFALL</h1><b></b></div></div>
+          <p id="home-intro" class="intro">Last planet standing wins.</p>
+          <div class="family-selector" aria-label="Game family">
+            <button id="family-planetfall" class="family-card selected" type="button" disabled><b>PLANETFALL</b><small>Tiny planets. Big chaos.</small></button>
+            <button id="family-br" data-experimental="true" class="family-card br" type="button" disabled><b>PLANETROYALE</b><small>Battle royale</small></button>
+            <button id="family-pg" class="family-card pg" data-experimental="true" type="button" disabled><b>PLANETGUN</b><small>First-person combat</small></button>
+            <button id="family-pr" data-experimental="true" class="family-card pr" type="button" disabled><b>PLANETRUN</b><small>Obstacle tournaments</small></button>
+          </div>
+          <label class="field-label" for="player-name">Name</label>
+          <input id="player-name" maxlength="18" autocomplete="nickname" placeholder="Space bean" />
+          <div class="primary-actions">
+            <button id="play-solo" class="button button-primary button-solo" disabled><span class="button-icon">▶</span> Play Solo</button>
+            <button id="create-room" class="button button-secondary" disabled>Create Room</button>
+            <div class="join-row">
+              <input id="room-code" maxlength="6" autocomplete="off" placeholder="ROOM CODE" aria-label="Room code" />
+              <button id="join-room" class="button button-secondary" disabled>Join Room</button>
+            </div>
+            <div class="home-pilot-actions">
+              <button id="shop-home" class="button button-quiet home-shop-button" type="button" disabled>SHOP</button>
+              <button id="account-home" class="button button-quiet home-shop-button" type="button">ACCOUNT <small id="account-home-status">Guest</small></button>
+              <button id="leaderboard-home" class="button button-quiet home-shop-button" type="button">LEADERBOARD</button>
+            </div>
+          </div>
+          <div id="home-controls" class="control-strip" aria-label="Game controls">
+            <span><kbd>WASD</kbd> Move</span><span><kbd>E</kbd> Interact</span><span><kbd>RMB</kbd> Grapple</span>
+          </div>
+          <p id="home-presence" class="home-presence" role="status" aria-live="polite" aria-atomic="true"><span>Players Online</span><strong id="home-online-count">Unavailable</strong></p>
+          <p class="service-note">Server may need a moment to wake up.</p>
+        </div>
+      </section>
+
+      <section id="br-quick-play" class="overlay" role="dialog" aria-modal="true" aria-labelledby="br-quick-title" hidden>
+        <div class="overlay-card br-quick-card glass">
+          <div class="panel-kicker">PLANETROYALE</div>
+          <h2 id="br-quick-title">Play Solo</h2>
+          <div class="br-quick-summary">
+            <div><span>MODE</span><b>SOLO</b></div>
+            <label for="br-quick-players"><span>MATCH SIZE</span><select id="br-quick-players"><option value="10">10</option><option value="20">20</option><option value="40" selected>40</option></select></label>
+            <label for="br-quick-difficulty"><span>BOT DIFFICULTY</span><select id="br-quick-difficulty"><option value="easy">EASY</option><option value="normal" selected>NORMAL</option><option value="hard">HARD</option></select></label>
+            <div><span>MAP</span><b>ORBITAL ISLE</b></div>
+          </div>
+          <div class="result-actions"><button id="br-quick-start" class="button button-primary" type="button">Start Match</button><button id="br-quick-cancel" class="button button-secondary" type="button">Cancel</button></div>
+        </div>
+      </section>
+
+      <section id="lobby-screen" class="screen mode-lobby" inert aria-labelledby="lobby-title">
+        <div class="lobby-card glass mode-panel">
+          <div class="lobby-heading">
+            <h2 id="lobby-title">Lobby</h2>
+            <button id="copy-code" class="room-code mode-room-code" title="Copy room code"><span id="lobby-code">------</span><small>copy</small></button>
+          </div>
+          <nav class="lobby-hub-nav" aria-label="Session hub">
+            <button id="shop-lobby" class="hub-tab" type="button">SHOP <small><b id="lobby-fallbucks">0</b> FALLBUCKS</small></button>
+            <button id="pass-lobby" class="hub-tab" type="button">PLANET PASS <small id="lobby-level">LEVEL 1</small></button>
+            <button id="settings-lobby" class="hub-tab" type="button">SETTINGS</button>
+          </nav>
+          <div id="mode-selector" class="mode-selector" aria-label="Game mode">
+            <button id="mode-classic" class="mode-option selected" type="button"><b>CLASSIC</b><small>Original rules</small></button>
+            <button id="mode-chaos" class="mode-option" type="button"><b>CHAOS</b><small>A random rule each match</small></button>
+          </div>
+          <div class="lobby-options">
+            <span>BOT DIFFICULTY</span>
+            <div id="bot-difficulty" class="difficulty-selector">
+              <button id="bot-easy" type="button">EASY</button><button id="bot-normal" type="button" class="selected">NORMAL</button><button id="bot-hard" type="button">HARD</button>
+            </div>
+          </div>
+          <div id="player-list" class="player-list"></div>
+          <div class="lobby-actions">
+            <button id="add-bot" class="button button-quiet" hidden>+ Add Bot</button>
+            <span class="lobby-spacer"></span>
+            <button id="ready-button" class="button button-secondary">Ready</button>
+            <button id="start-button" class="button button-primary" hidden>Start</button>
+          </div>
+          <button id="leave-lobby" class="button button-quiet" type="button">Main Menu</button>
+          <p id="lobby-hint" class="lobby-hint">Waiting for players</p>
+          <p id="lobby-emote-hint" class="lobby-emote-hint"><kbd>V</kbd> EMOTE</p>
+        </div>
+      </section>
+
+      <section id="br-lobby-screen" class="screen mode-lobby" inert aria-labelledby="br-lobby-title">
+        <div class="lobby-card br-lobby-card glass mode-panel">
+          <div class="lobby-heading">
+            <h2 id="br-lobby-title">PlanetRoyale Lobby</h2>
+            <button id="br-copy-code" class="room-code mode-room-code" title="Copy room code"><span id="br-lobby-code">------</span><small>copy</small></button>
+          </div>
+          <nav class="lobby-hub-nav" aria-label="Session hub">
+            <button id="br-shop-lobby" class="hub-tab" type="button">SHOP <small><b id="br-lobby-fallbucks">0</b> FALLBUCKS</small></button>
+            <button id="br-pass-lobby" class="hub-tab" type="button">PLANET PASS <small id="br-lobby-level">LEVEL 1</small></button>
+            <button id="br-settings-lobby" class="hub-tab" type="button">SETTINGS</button>
+          </nav>
+          <div class="br-options-grid">
+            <div><span>TEAMS</span><div id="br-team-mode" class="difficulty-selector"><button data-team="solo" class="selected">SOLOS</button><button data-team="duo">DUOS</button><button data-team="squad">SQUADS</button></div></div>
+            <div><label for="br-player-target">PLAYERS</label><select id="br-player-target"><option value="10">10</option><option value="20">20</option><option value="40" selected>40</option></select></div>
+            <label class="br-fill toggle-row" for="br-fill-bots"><span>FILL WITH BOTS</span><input id="br-fill-bots" type="checkbox" checked /></label>
+          </div>
+          <div class="lobby-options"><span>BOT DIFFICULTY</span><div id="br-bot-difficulty" class="difficulty-selector"><button data-difficulty="easy">EASY</button><button data-difficulty="normal" class="selected">NORMAL</button><button data-difficulty="hard">HARD</button></div></div>
+          <div id="br-team-list" class="br-team-list"></div>
+          <div class="lobby-actions"><span class="lobby-spacer"></span><button id="br-ready-button" class="button button-secondary">Ready</button><button id="br-start-button" class="button button-primary" hidden>Start</button></div>
+          <button id="br-leave-lobby" class="button button-quiet" type="button">Main Menu</button>
+          <p id="br-lobby-hint" class="lobby-hint">Waiting for players</p>
+          <p id="br-lobby-emote-hint" class="lobby-emote-hint"><kbd>V</kbd> EMOTE</p>
+        </div>
+      </section>
+
+      <section id="br-hud" class="screen br-hud" inert aria-label="PlanetRoyale HUD">
+        <div class="br-status"><b id="br-players-remaining">40 PLAYERS</b><span id="br-teams-remaining">40 TEAMS</span><span id="br-elims">0 ELIMS</span></div>
+        <div class="br-storm"><span id="br-storm-copy">VOID STORM</span><b id="br-storm-timer">02:00</b></div>
+        <div id="br-event-banner" class="br-event-banner" hidden aria-live="polite"></div>
+        <div id="br-auto-jump" class="br-auto-jump" hidden aria-live="assertive"></div>
+        <div id="br-void-warning" class="br-void-warning" hidden aria-live="assertive"><span>IN THE VOID</span><strong id="br-void-damage">1 HP / SEC</strong><small>MOVE TO THE SAFE ZONE</small></div>
+        <div id="br-minimap" class="br-minimap" aria-label="Mini map"><i class="br-mini-storm"></i><b class="br-mini-player"></b></div>
+        <div class="br-vitals"><div><span>SHIELD</span><i><b id="br-shield-meter"></b></i><strong id="br-shield">0</strong></div><div><span>HP</span><i><b id="br-hp-meter"></b></i><strong id="br-hp">100</strong></div></div>
+        <div id="br-inventory" class="br-inventory"></div>
+        <aside id="br-loot-card" class="br-loot-card" hidden aria-live="polite"></aside>
+        <div id="br-context" class="context-prompt" hidden><span id="br-context-copy"></span><i id="br-context-progress"></i></div>
+        <div id="br-crosshair" class="br-crosshair"><i></i><i></i><i></i><i></i><b></b></div><div id="br-scope-overlay" class="br-scope-overlay" hidden aria-hidden="true"><i></i><b></b><span></span></div><div id="br-damage-direction" class="br-damage-direction"></div>
+        <div id="br-kill-feed" class="br-kill-feed" role="log" aria-label="Combat events" aria-live="polite" aria-relevant="additions"></div>
+        <div id="br-team-hud" class="br-team-hud" hidden></div>
+        <div id="br-pings" class="br-pings"></div>
+        <aside id="br-altitude" class="br-altitude" hidden aria-label="Drop altitude">
+          <span id="br-altitude-state">FREEFALL</span><strong id="br-altitude-value">160m</strong>
+          <div class="br-altitude-rail"><i id="br-altitude-marker"></i><b id="br-altitude-deploy">AUTO</b></div>
+          <small id="br-altitude-speed">↓ 0 m/s</small>
+        </aside>
+        <aside id="br-elimination-summary" class="br-elimination-summary" hidden aria-live="polite">
+          <span>ELIMINATED</span><strong id="br-elimination-placement">10TH PLACE</strong>
+          <div><b id="br-elimination-kills">0</b><small>ELIMS</small><b id="br-elimination-damage">0</b><small>DAMAGE</small><b id="br-elimination-revives">0</b><small>REVIVES</small></div>
+          <p id="br-spectating-name">SPECTATING</p><small>WHEEL OR ↑ ↓ TO SWITCH</small>
+          <button id="br-elimination-quit" class="button button-secondary" type="button">Main Menu</button>
+        </aside>
+        <button id="br-map-button" class="icon-button br-map-button" type="button" aria-label="Open map">M</button>
+      </section>
+
+      <section id="br-map-overlay" class="overlay br-map-overlay" role="dialog" aria-modal="true" aria-labelledby="br-map-title" hidden>
+        <div class="br-map-card glass"><h2 id="br-map-title">Orbital Isle Map</h2><div id="br-map-canvas" class="br-map-canvas"></div><p id="br-map-legend">YOU · SAFE ZONE</p><button id="br-map-close" class="button button-primary">Close Map</button></div>
+      </section>
+      <section id="br-inventory-overlay" class="overlay br-inventory-overlay" role="dialog" aria-modal="true" aria-labelledby="br-inventory-title" hidden>
+        <div class="overlay-card br-inventory-card glass"><h2 id="br-inventory-title">Inventory</h2><div id="br-inventory-panel-slots" class="br-inventory-panel-slots"></div><button id="br-inventory-close" class="button button-secondary" type="button">Close</button></div>
+      </section>
+
+      <section id="br-results-screen" class="screen" inert aria-labelledby="br-results-title">
+        <div class="results-card br-results-card glass"><div class="result-burst">★</div><div class="panel-kicker">PLANETROYALE</div><h2 id="br-results-title">LAST CREW STANDING</h2><p id="br-placement">1ST PLACE</p><div id="br-results-stats" class="br-results-stats"></div><div class="result-actions"><button id="br-return-lobby" class="button button-primary">Return to Lobby</button><button id="br-shop-results" class="button button-secondary">Shop</button><button id="br-leave" class="button button-secondary">Quit</button></div></div>
+      </section>
+
+      <section id="hud" class="screen hud" inert aria-label="Match HUD">
+        <div class="hud-top">
+          <div class="stat-block health-block"><span>INTEGRITY</span><div class="meter"><i id="health-meter"></i></div><b id="health-value">100</b></div>
+          <div id="timer" class="timer">07:00</div>
+          <div class="stat-block scrap-block"><span>SCRAP</span><b id="scrap-value">20</b><i class="scrap-gem"></i></div>
+        </div>
+        <aside id="match-leaderboard" class="match-leaderboard" aria-label="Player status">
+          <header><span>ORBIT STATUS</span><kbd id="leaderboard-key">TAB</kbd></header>
+          <div id="leaderboard-list"></div>
+        </aside>
+        <div id="modifier-chip" class="modifier-chip" hidden><i></i><span>LOW GRAVITY</span></div>
+        <div id="crosshair" class="crosshair"><i></i><i></i></div>
+        <div id="trajectory" class="trajectory-label">ROCKET · 8 SCRAP</div>
+        <div id="context-prompt" class="context-prompt" data-kind="idle" hidden><span id="context-copy"></span><i id="context-progress"></i></div>
+        <div id="edge-indicators" class="edge-indicators" aria-hidden="true"></div>
+        <div id="event-feed" class="event-feed" role="log" aria-label="Match events" aria-live="polite" aria-relevant="additions"></div>
+        <div id="match-hint" class="match-hint" aria-live="polite"></div>
+        <div class="weapon-panel">
+          <span>CANNON WEAPON <kbd id="weapon-key">Q</kbd></span>
+          <button id="weapon-button"><i></i><b id="weapon-name">BASIC ROCKET</b><small id="weapon-cost">8 scrap</small></button>
+        </div>
+        <div id="control-help" class="control-help"><span><kbd>WASD</kbd> Move</span><span><kbd>SPACE</kbd> Jump</span><span><kbd>SHIFT</kbd> Burst</span><span><kbd>E</kbd> Interact</span><span><kbd>RMB</kbd> Grapple</span></div>
+        <button id="pause-button" class="icon-button pause-button" aria-label="Pause menu" title="Pause menu">Ⅱ</button>
+      </section>
+
+      <div id="emote-wheel" class="emote-wheel" hidden><small>HOLD <kbd>V</kbd> + MOVE</small><b id="emote-name">WAVE</b></div>
+
+      <button id="settings-open" class="icon-button settings-open" aria-label="Settings" title="Settings">⚙</button>
+
+      <section id="pause-overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+        <div class="overlay-card pause-card glass">
+          <div class="panel-kicker">MATCH STILL RUNNING</div>
+          <h2 id="pause-title">Paused locally</h2>
+          <div id="pause-controls" class="control-reference"></div>
+          <button id="resume-button" class="button button-primary">Resume</button>
+          <button id="pause-kits" class="button button-secondary" hidden>Change Kit</button>
+          <button id="pause-settings" class="button button-secondary">Settings</button>
+          <button id="pause-leave" class="button button-quiet">Leave Match</button>
+        </div>
+      </section>
+
+      <section id="settings-overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+        <div class="overlay-card settings-card glass">
+          <h2 id="settings-title">Settings</h2>
+          <div class="setting-section"><b>CONTROLS</b>
+            <label for="mouse-sensitivity"><span>Mouse Sensitivity</span><output id="mouse-sensitivity-value">1.0x</output></label>
+            <input id="mouse-sensitivity" type="range" min="0.4" max="2" step="0.1" />
+            <label for="controller-sensitivity"><span>Controller Sensitivity</span><output id="controller-sensitivity-value">1.0x</output></label>
+            <input id="controller-sensitivity" type="range" min="0.4" max="2" step="0.1" />
+            <label class="toggle-row" for="invert-y"><span>Invert Vertical Look</span><input id="invert-y" type="checkbox" /></label>
+          </div>
+          <div class="setting-grid">
+            <div class="setting-section"><b>AUDIO</b>
+              <label for="music-volume"><span>Music</span><output id="music-volume-value">80%</output></label>
+              <input id="music-volume" type="range" min="0" max="1" step="0.05" />
+              <label for="sfx-volume"><span>Sound Effects</span><output id="sfx-volume-value">90%</output></label>
+              <input id="sfx-volume" type="range" min="0" max="1" step="0.05" />
+            </div>
+            <div class="setting-section"><b>COMFORT</b>
+              <label for="camera-shake"><span>Camera Shake</span></label>
+              <select id="camera-shake"><option value="full">Full</option><option value="reduced">Reduced</option><option value="off">Off</option></select>
+              <label for="graphics-quality"><span>Graphics Quality</span></label>
+              <select id="graphics-quality"><option value="auto">Auto</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>
+            </div>
+          </div>
+          <button id="account-settings" class="button button-secondary" type="button">Account</button>
+          <button id="settings-close" class="button button-primary">Done</button>
+        </div>
+      </section>
+
+      <section id="results-screen" class="screen" inert aria-labelledby="results-title">
+        <div class="results-card glass">
+          <div class="result-burst" aria-hidden="true">★</div>
+          <h2 id="results-title">You win!</h2>
+          <p id="winner-copy">Your planet survived.</p>
+          <div id="results-standings" class="results-standings"></div>
+          <div id="results-awards" class="results-awards"></div>
+          <div id="fallbucks-reward" class="fallbucks-reward"></div>
+          <div id="progression-reward" class="progression-reward"></div>
+          <div class="result-actions">
+            <button id="rematch-button" class="button button-primary">Play Again</button>
+            <button id="shop-results" class="button button-secondary">Shop</button>
+            <button id="pass-results" class="button button-secondary">Planet Pass</button>
+            <button id="leave-button" class="button button-secondary">Main Menu</button>
+          </div>
+          <small id="rematch-count">0 / 0 votes</small>
+        </div>
+      </section>
+
+      <section id="shop-overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="shop-title" hidden>
+        <div class="overlay-card shop-card glass">
+          <div class="shop-heading"><h2 id="shop-title">Shop</h2><strong><span id="shop-balance">0</span> FALLBUCKS</strong></div>
+          <p id="shop-note" class="shop-note" hidden>JOIN A ROOM TO EARN AND SPEND FALLBUCKS</p>
+          <div id="shop-categories" class="shop-categories"></div>
+          <div id="shop-grid" class="shop-grid"></div>
+          <button id="shop-close" class="button button-primary">Done</button>
+        </div>
+      </section>
+
+      <section id="pass-overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="pass-title" hidden>
+        <div class="overlay-card pass-card glass">
+          <div class="pass-heading">
+            <h2 id="pass-title">Planet Pass</h2>
+            <strong id="pass-level">LEVEL 1</strong>
+          </div>
+          <div class="pass-xp"><div><span id="pass-xp-copy">0 / 100 XP</span><i id="pass-xp-meter"></i></div></div>
+          <div id="pass-track" class="pass-track"></div>
+          <p class="pass-note">Earn XP in matches to unlock rewards.</p>
+          <button id="pass-close" class="button button-primary">Done</button>
+        </div>
+      </section>
+
+      <div id="countdown" class="countdown" aria-live="assertive"></div>
+      <div id="major-callout" class="major-callout" aria-live="assertive"></div>
+      <div id="warp-transition" class="warp-transition" aria-hidden="true"><i></i><span>CREW DEPLOYING</span></div>
+      <div id="modifier-reveal" class="modifier-reveal" aria-live="assertive"><small>CHAOS ROUND</small><b></b><span></span></div>
+      <div id="connection-pill" class="connection-pill"><i></i><span>Connecting</span></div>
+      <div id="toast-region" class="toast-region" aria-live="polite"></div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

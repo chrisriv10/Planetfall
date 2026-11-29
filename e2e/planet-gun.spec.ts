@@ -13,7 +13,7 @@ test.afterEach(async({page},info)=>{
 test("PlanetGun warning, lobby, FPS movement, combat controls and clean exit",async({page},info)=>{
  const events:unknown[]=[];traffic.set(page,events);page.on("websocket",socket=>{socket.on("framesent",event=>{const text=String(event.payload);if(!text.startsWith('42["pg:'))return;const packet=JSON.parse(text.slice(2));if(packet[0]==="pg:player:input"&&!packet[1].jump&&!packet[1].sprint)return;events.push({at:Date.now(),packet});if(events.length>80)events.shift();});});
  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
- await page.goto("/");await page.getByLabel("Name",{exact:true}).fill("Nova Pilot");await selectExperimentalFamily(page,"planet-gun");
+ await page.goto("/play/");await page.getByLabel("Name",{exact:true}).fill("Nova Pilot");await selectExperimentalFamily(page,"planet-gun");
  await page.locator("#create-room").click();await expect(page.locator("#pg-lobby-screen")).toBeVisible();
  await page.mouse.click(1200,300);expect(await page.evaluate(()=>document.pointerLockElement===null)).toBe(true);
  await openLobbyConfiguration(page);await page.locator("#pg-target").selectOption("4");await page.locator("#pg-loadout").selectOption("nova");
@@ -35,7 +35,7 @@ test("PlanetGun warning, lobby, FPS movement, combat controls and clean exit",as
 });
 
 for(const quality of ["low","medium","high","auto"])test(`PlanetGun actual arena review and rendering samples at ${quality}`,async({page},info)=>{
- await page.goto("/");await page.getByLabel("Name",{exact:true}).fill("Arena Review");await selectExperimentalFamily(page,"planet-gun");
+ await page.goto("/play/");await page.getByLabel("Name",{exact:true}).fill("Arena Review");await selectExperimentalFamily(page,"planet-gun");
  await page.locator("#settings-open").click();await page.locator("#graphics-quality").selectOption(quality);await page.locator("#settings-close").click();
  await page.locator("#play-solo").click();await expect.poll(async()=>(await state(page))?.phase).toBe("playing");
  await page.locator("#pg-dev-review summary").click();const samples:unknown[]=[];

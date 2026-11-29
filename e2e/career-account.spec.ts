@@ -4,7 +4,7 @@ import {test,expect,type Page} from "@playwright/test";
 test("genuine guest Career follows account linking and a second browser",async({page,browser},info)=>{
   const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
   const other=await browser.newContext(),wing=await other.newPage();
-  const enter=async(p:Page,name:string)=>{await p.goto("/");await expect(p.locator("#create-room")).toBeEnabled();await p.getByLabel("Name",{exact:true}).fill(name);};
+  const enter=async(p:Page,name:string)=>{await p.goto("/play/");await expect(p.locator("#create-room")).toBeEnabled();await p.getByLabel("Name",{exact:true}).fill(name);};
   const career=(p:Page)=>p.getByRole("dialog",{name:"Career",exact:true});
   try{
     await enter(page,"Career guest");await enter(wing,"Career wing");
@@ -26,7 +26,7 @@ test("genuine guest Career follows account linking and a second browser",async({
 
     const second=await browser.newContext();
     try{
-      const device=await second.newPage();device.on("pageerror",e=>errors.push(e.message));await device.goto("/");await expect(device.locator("#create-room")).toBeEnabled();
+      const device=await second.newPage();device.on("pageerror",e=>errors.push(e.message));await device.goto("/play/");await expect(device.locator("#create-room")).toBeEnabled();
       await device.locator("#account-home").click();await device.locator("#account-overlay").getByRole("button",{name:"Sign in with Google"}).click();await expect(device.locator("#account-overlay")).toHaveAttribute("data-state","signed-in");
       await device.keyboard.press("Escape");await device.locator("#career-home").click();
       await expect(career(device).locator(".experience-family-stats")).toHaveText(earned,{useInnerText:true});

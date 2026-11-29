@@ -17,7 +17,7 @@ test("Combat Kits persist real modules, launch equipped and queue in-game edits 
  });
  await page.addInitScript(()=>{const events:unknown[]=[];(window as any).__PG_KIT_FOCUS_REVIEW__=events;for(const type of["focus","blur","pointerlockchange"])addEventListener(type,()=>{events.push({type,at:Date.now(),locked:!!document.pointerLockElement});if(events.length>64)events.shift();},true);});
  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
- await page.setViewportSize({width:1280,height:720});await page.goto("/");await page.getByLabel("Name",{exact:true}).fill("Kit Pilot");await selectExperimentalFamily(page,"planet-gun");
+ await page.setViewportSize({width:1280,height:720});await page.goto("/play/");await page.getByLabel("Name",{exact:true}).fill("Kit Pilot");await selectExperimentalFamily(page,"planet-gun");
  await page.locator("#settings-open").click();await page.locator("#graphics-quality").selectOption("low");await page.locator("#settings-close").click();
  await page.locator("#create-room").click();await openLobbyConfiguration(page);await page.locator("#pg-target").selectOption("4");await page.locator("#pg-edit-kits").click();
  const editor=page.locator(".pg-kit-overlay");await expect(editor).toBeVisible();
@@ -46,7 +46,7 @@ test("Combat Kits persist real modules, launch equipped and queue in-game edits 
 test("visual gunsmith keeps five kit cards and one preview context with actual module changes",async({page},info)=>{
  await page.emulateMedia({reducedMotion:"reduce"});
  await page.addInitScript(()=>{const contexts=new Set<HTMLCanvasElement>(),original=HTMLCanvasElement.prototype.getContext;(window as any).__KIT_WEBGL_CONTEXTS__=contexts;HTMLCanvasElement.prototype.getContext=function(this:HTMLCanvasElement,type:string,...args:any[]){if(type==="webgl"||type==="webgl2")contexts.add(this);return (original as any).call(this,type,...args);}as any;});
- await page.setViewportSize({width:1280,height:720});await page.goto("/");await page.getByLabel("Name",{exact:true}).fill("Gunsmith Review");await selectExperimentalFamily(page,"planet-gun");await page.locator("#create-room").click();await expect(page.locator("#pg-lobby-screen")).toBeVisible();await page.locator("#pg-edit-kits").click();const editor=page.locator(".pg-kit-overlay");
+ await page.setViewportSize({width:1280,height:720});await page.goto("/play/");await page.getByLabel("Name",{exact:true}).fill("Gunsmith Review");await selectExperimentalFamily(page,"planet-gun");await page.locator("#create-room").click();await expect(page.locator("#pg-lobby-screen")).toBeVisible();await page.locator("#pg-edit-kits").click();const editor=page.locator(".pg-kit-overlay");
  await expect(editor.getByRole("tab")).toHaveCount(5);await expect(editor.locator("canvas")).toHaveCount(1);
  for(let i=0;i<5;i++){await page.locator(`#pg-kits-1-tab-${i}`).click();await expect(page.locator(`#pg-kits-1-tab-${i}`)).toHaveAttribute("aria-selected","true");await expect(editor.locator(".pg-kit-thumbnail")).toHaveCount(5);}
  await page.locator("#pg-kits-1-tab-0").click();

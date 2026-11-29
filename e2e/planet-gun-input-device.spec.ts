@@ -10,7 +10,7 @@ test("a connected idle controller cannot keep rotating a mouse-controlled camera
   Object.defineProperty(navigator,"getGamepads",{value:()=>[pad]});Object.assign(window,{__PG_DEVICE_PAD__:pad});
  });
  const state=()=>page.evaluate(()=>(window as unknown as {__PLANETFALL_PG_DEBUG__:()=>any}).__PLANETFALL_PG_DEBUG__());
- await page.goto("/");await page.getByLabel("Name",{exact:true}).fill("Device Pilot");await selectExperimentalFamily(page,"planet-gun");
+ await page.goto("/play/");await page.getByLabel("Name",{exact:true}).fill("Device Pilot");await selectExperimentalFamily(page,"planet-gun");
  await page.locator("#create-room").click();await openLobbyConfiguration(page);await page.locator("#pg-target").selectOption("12");await page.locator("#pg-ready").click();await page.locator("#pg-start").click();
  await expect.poll(async()=>(await state())?.phase).toBe("playing");await expect(page.locator(".pg-capture-hint")).toBeVisible();await page.screenshot({path:info.outputPath("capture-hint-desktop.png")});await capturePgMouse(page);await expect(page.locator(".pg-capture-hint")).toBeHidden();await page.mouse.move(720,360,{steps:3});await page.waitForTimeout(100);
  const before=await state();await page.waitForTimeout(350);const after=await state();

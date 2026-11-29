@@ -9,7 +9,7 @@ const go=(page:Page,x:number,z:number)=>walk(page,x,z);
 test("Siege feeds share mounted orientation, cycle with a cursor, and go dark after real enemy shots",async({browser},info)=>{
  test.setTimeout(180000);const host=await browser.newPage({viewport:{width:1280,height:720}}),guest=await browser.newPage({viewport:{width:1280,height:720}});
  try{
-  for(const [page,name]of [[host,"Camera Attacker"],[guest,"Camera Defender"]]as const){await page.goto("/");await page.getByLabel("Name",{exact:true}).fill(name);await selectExperimentalFamily(page,"planet-gun");}
+  for(const [page,name]of [[host,"Camera Attacker"],[guest,"Camera Defender"]]as const){await page.goto("/play/");await page.getByLabel("Name",{exact:true}).fill(name);await selectExperimentalFamily(page,"planet-gun");}
   await host.locator("#create-room").click();await host.getByLabel("PlanetGun submode").selectOption("planetsiege");await openLobbyConfiguration(host);await host.locator("#pg-fill").uncheck();
   await guest.locator("#room-code").fill(await host.locator("#pg-code").innerText());await guest.locator("#join-room").click();await guest.locator("#pg-ready").click();await host.locator("#pg-ready").click();await host.locator("#pg-start").click();
   for(const page of[host,guest])await expect.poll(async()=>(await state(page))?.mode?.id).toBe("planetsiege");

@@ -6,7 +6,7 @@ test.use({channel:"chromium"});
 const state=(page:Page)=>page.evaluate(()=>(window as any).__PLANETFALL_PR_DEBUG__?.());
 
 test("a player-driven dive carries forward while the live camera reviews three angles",async({page},info)=>{
- await page.setViewportSize({width:960,height:540});await page.goto("/");await page.getByLabel("Name",{exact:true}).fill("Dive Review Pilot");await selectExperimentalFamily(page,"planet-run");
+ await page.setViewportSize({width:960,height:540});await page.goto("/play/");await page.getByLabel("Name",{exact:true}).fill("Dive Review Pilot");await selectExperimentalFamily(page,"planet-run");
  await page.locator("#settings-open").click();await page.locator("#graphics-quality").selectOption("low");await page.locator("#settings-close").click();
  const evidence:unknown[]=[];
  for(const [view,turn]of [["behind",0],["side",Math.PI/2],["front",Math.PI]]as const){

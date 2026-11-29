@@ -5,7 +5,7 @@ const state=(page:Page)=>page.evaluate(()=>(window as unknown as {__PLANETFALL_P
 test.use({channel:"chromium"});
 for(const mode of ["planetstrike","planetwatch","planetsiege","planetzombies"] as const)test(`${mode} lobby, authority, live input, equipment menu and clean exit`,async({page},info)=>{
  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
- await page.setViewportSize({width:1280,height:720});await page.goto("/");await page.getByLabel("Name",{exact:true}).fill("Mode Playtester");await selectExperimentalFamily(page,"planet-gun");await page.locator("#create-room").click();
+ await page.setViewportSize({width:1280,height:720});await page.goto("/play/");await page.getByLabel("Name",{exact:true}).fill("Mode Playtester");await selectExperimentalFamily(page,"planet-gun");await page.locator("#create-room").click();
  await page.getByLabel("PlanetGun submode").selectOption(mode);await expect(page.getByLabel("PlanetGun submode")).toHaveValue(mode);
  await openLobbyConfiguration(page);await page.locator("#pg-target").selectOption("4");
  const back=await page.locator("#pg-leave-lobby").boundingBox();expect(back).not.toBeNull();expect(back!.y+back!.height).toBeLessThanOrEqual(720);

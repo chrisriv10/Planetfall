@@ -9,7 +9,7 @@ test("a live rejoin preserves equipment and ordinary input mantles the center pl
  const state=()=>page.evaluate(()=>(window as any).__PLANETFALL_PG_DEBUG__?.());
  const records:unknown[]=[];let code="";
  try{
-  await page.setViewportSize({width:640,height:360});await page.goto("/");await page.getByLabel("Name",{exact:true}).fill("Mantle Pilot");await selectExperimentalFamily(page,"planet-gun");
+  await page.setViewportSize({width:640,height:360});await page.goto("/play/");await page.getByLabel("Name",{exact:true}).fill("Mantle Pilot");await selectExperimentalFamily(page,"planet-gun");
   await page.locator("#settings-open").click();await page.locator("#graphics-quality").selectOption("low");await page.locator("#settings-close").click();
   await page.locator("#create-room").click();await openLobbyConfiguration(page);await page.locator("#pg-fill").uncheck();code=await page.locator("#pg-code").innerText();
   if(!observer.connected)await new Promise<void>((resolve,reject)=>{observer.once("connect",resolve);observer.once("connect_error",reject);});

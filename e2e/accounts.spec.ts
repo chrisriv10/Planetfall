@@ -27,7 +27,7 @@ async function signIn(page:Page) {
 }
 
 test("a real guest match survives account linking and carries into PlanetGun on another browser",async({page,browser,baseURL},testInfo)=>{
-  await page.goto("/");
+  await page.goto("/play/");
   await ready(page);
   await openAccount(page);
   await expect(panel(page)).toHaveAttribute("data-state","guest");
@@ -64,7 +64,7 @@ test("a real guest match survives account linking and carries into PlanetGun on 
   const second=await browser.newContext({baseURL,viewport:{width:930,height:650}});
   try {
     const device=await second.newPage();
-    await device.goto("/");
+    await device.goto("/play/");
     await ready(device);
     await signIn(device);
     await expect(balance(device)).toHaveText(earned);
@@ -86,7 +86,7 @@ test("a real guest match survives account linking and carries into PlanetGun on 
 
 test("switching accounts leaves the room and loads only the new pilot preferences",async({page,context,baseURL})=>{
   await context.addCookies([{name:"pf-test-selected",value:"switch-from",url:baseURL!}]);
-  await page.goto("/");
+  await page.goto("/play/");
   await ready(page);
   await signIn(page);
   await page.keyboard.press("Escape");
@@ -114,7 +114,7 @@ test("switching accounts leaves the room and loads only the new pilot preference
 
 test("a revoked provider cookie recovers guest controls and progression safely",async({page,context,baseURL})=>{
   await context.addCookies([{name:"pf-test-selected",value:"revocation-pilot",url:baseURL!}]);
-  await page.goto("/");
+  await page.goto("/play/");
   await ready(page);
   await signIn(page);
   const cookie=(await context.cookies()).find(cookie=>cookie.name==="pf-test-session")!;
@@ -135,13 +135,13 @@ test("the conflict screen keeps the earned guest wallet separate from an existin
   try {
     await existing.addCookies([{name:"pf-test-selected",value:"conflict-pilot",url:baseURL!}]);
     const owner=await existing.newPage();
-    await owner.goto("/");
+    await owner.goto("/play/");
     await ready(owner);
     await signIn(owner);
     await expect(balance(owner)).toHaveText("0");
   } finally {await existing.close();}
   await context.addCookies([{name:"pf-test-selected",value:"conflict-pilot",url:baseURL!}]);
-  await page.goto("/");
+  await page.goto("/play/");
   await ready(page);
   await earnGuestProgress(page);
   await openAccount(page);

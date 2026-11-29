@@ -22,7 +22,7 @@ for(const rtt of [0,40,80,120])test(`${mode}: captured mouse and UI recapture at
  });
  const state=()=>page.evaluate(()=>(window as unknown as {__PLANETFALL_PG_DEBUG__:()=>any}).__PLANETFALL_PG_DEBUG__());
  try{
-  await page.goto("/");await page.getByLabel("Name",{exact:true}).fill(`Camera ${rtt}`);
+  await page.goto("/play/");await page.getByLabel("Name",{exact:true}).fill(`Camera ${rtt}`);
   await page.locator("#settings-open").click();await page.locator("#graphics-quality").selectOption("low");await page.locator("#settings-close").click();
   await selectExperimentalFamily(page,"planet-gun");await page.locator("#create-room").click();
   await page.getByLabel("PlanetGun submode").selectOption(mode);await openLobbyConfiguration(page);await page.locator("#pg-target").selectOption(mode==="planetzombies"?"4":"12");

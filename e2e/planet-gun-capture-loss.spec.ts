@@ -11,11 +11,11 @@ test("browser pointer-lock loss releases held fire and ADS without needing mouse
   for(const name of ["pointerlockchange","blur","focus","mousedown","mouseup","contextmenu","visibilitychange","focusin"])addEventListener(name,event=>observe(name,event),true);
   let previous="";const sample=()=>{const s=(window as any).__PLANETFALL_PG_DEBUG__?.(),signature=JSON.stringify([s?.blocked,s?.phase,s?.ads>.05,document.pointerLockElement?.id,document.hasFocus()]);if(signature!==previous){previous=signature;observe("state-change");}requestAnimationFrame(sample);};requestAnimationFrame(sample);
  });
- await page.goto("/");await page.getByLabel("Name",{exact:true}).fill("Capture Pilot");await selectExperimentalFamily(page,"planet-gun");
+ await page.goto("/play/");await page.getByLabel("Name",{exact:true}).fill("Capture Pilot");await selectExperimentalFamily(page,"planet-gun");
  await page.locator("#create-room").click();await openLobbyConfiguration(page);await page.locator("#pg-fill").uncheck();const code=await page.locator("#pg-code").innerText();
  const wing=await page.context().newPage();
  try{
-  await wing.goto("/");await wing.getByLabel("Name",{exact:true}).fill("Capture Observer");await selectExperimentalFamily(wing,"planet-gun");await wing.locator("#room-code").fill(code);await wing.locator("#join-room").click();await wing.locator("#pg-ready").click();
+  await wing.goto("/play/");await wing.getByLabel("Name",{exact:true}).fill("Capture Observer");await selectExperimentalFamily(wing,"planet-gun");await wing.locator("#room-code").fill(code);await wing.locator("#join-room").click();await wing.locator("#pg-ready").click();
   await page.locator("#pg-ready").click();await page.locator("#pg-start").click();await page.bringToFront();await expect.poll(async()=>(await state())?.phase).toBe("playing");
   await capturePgMouse(page);await page.mouse.down({button:"right"});await expect.poll(async()=>(await state()).ads).toBeGreaterThan(.95);
   // A late acquisition notification must not erase controls pressed after the

@@ -6,7 +6,7 @@ import {state,route,lookAt} from "./pg-world-route";
 test.use({channel:"chromium",video:"on"});
 test("a survivor shoots a physical entry board and rebuilds it with held interaction",async({page},info)=>{
  test.setTimeout(120000);
- await page.setViewportSize({width:960,height:540});await page.goto("/");await page.getByLabel("Name",{exact:true}).fill("Entry Repair Pilot");await selectExperimentalFamily(page,"planet-gun");
+ await page.setViewportSize({width:960,height:540});await page.goto("/play/");await page.getByLabel("Name",{exact:true}).fill("Entry Repair Pilot");await selectExperimentalFamily(page,"planet-gun");
  await page.locator("#settings-open").click();await page.locator("#graphics-quality").selectOption("low");await page.locator("#settings-close").click();
  await page.locator("#create-room").click();await page.getByLabel("PlanetGun submode").selectOption("planetzombies");await page.locator("#pg-ready").click();await page.locator("#pg-start").click();await expect.poll(async()=>(await state(page))?.mode?.subphase).toBe("wave");
  const site=PG_ZOMBIE_BARRICADE_SITES.find(s=>s.id==="southeast")!,board=site.boards[1];

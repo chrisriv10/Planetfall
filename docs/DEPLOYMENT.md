@@ -77,7 +77,11 @@ Create a **Pages** project using this Git repository and set:
 
 Set `VITE_SERVER_URL` in each Pages environment you intend to use, including preview if enabled. It is a public build-time value, not a secret. Changing it requires a new client build. Do not append `/health` or `/socket.io`.
 
-Assets and music use paths from the site root, so serve the client at `/`. Pages serves the Vite app statically and invokes its account proxy only under `/api/account/*`. Multiplayer connects directly to Render. Without `VITE_SERVER_URL`, the production client falls back to its own origin and cannot connect to the separate Render service.
+Serve `client/dist` at the site origin. Vite builds the official homepage at `/`, browser game at `/play/`, and release pages at `/news/` and `/download/`. Assets and music use site-root URLs. Pages invokes its account proxy only under `/api/account/*`. Multiplayer connects directly to Render after the game loads. Without `VITE_SERVER_URL`, the browser game falls back to its own origin and cannot connect to the separate Render service.
+
+The homepage forwards historical room links, first-party OAuth return markers, and Windows desktop guest windows to `/play/`. It preserves the query and fragment on the same origin, so existing browser storage, cookies, and desktop guest partitions remain usable. Keep the existing `/api/account/complete` callback and origin. The offline desktop build emits the game alone at its existing local root.
+
+Update `client/site/news-data.js` and the download page with published release dates and asset URLs after a GitHub release goes live. Keep promotional images in `client/site/media/` so desktop packaging can leave them out.
 
 Deploy and copy the resulting Pages URL.
 

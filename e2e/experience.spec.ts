@@ -2,7 +2,7 @@ import {test,expect,type Page,type BrowserContext} from "@playwright/test";
 const browserErrors=new Map<Page,string[]>();
 const watch=(page:Page)=>{if(browserErrors.has(page))return;const errors:string[]=[];browserErrors.set(page,errors);page.on("pageerror",e=>errors.push(e.message));};
 test.afterEach(()=>{expect([...browserErrors.values()].flat()).toEqual([]);browserErrors.clear();});
-const enter=async(page:Page,name:string)=>{watch(page);await page.goto("/");await expect(page.locator("#create-room")).toBeEnabled();await page.getByLabel("Name",{exact:true}).fill(name);};
+const enter=async(page:Page,name:string)=>{watch(page);await page.goto("/play/");await expect(page.locator("#create-room")).toBeEnabled();await page.getByLabel("Name",{exact:true}).fill(name);};
 // The restart consumes the state earned by the preceding genuine match. Keep
 // these serial so a failed prerequisite skips restart rather than inventing data.
 test.describe.serial("earned Career durability",()=>{
@@ -55,7 +55,7 @@ test("earned Career survives an isolated server process restart",async({browser,
   expect((await request.post("http://127.0.0.1:25482/restart")).ok()).toBe(true);
   const context=await browser.newContext({storageState:earnedStorage}),page=await context.newPage();
   try{
-    watch(page);await page.goto("/");await expect(page.locator("#create-room")).toBeEnabled();await page.locator("#career-home").click();
+    watch(page);await page.goto("/play/");await expect(page.locator("#create-room")).toBeEnabled();await page.locator("#career-home").click();
     await expect(page.getByRole("dialog",{name:"Career",exact:true})).toHaveText(savedCareer,{useInnerText:true});
   }finally{await context.close();}
 });

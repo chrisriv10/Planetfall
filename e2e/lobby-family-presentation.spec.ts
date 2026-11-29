@@ -3,7 +3,7 @@ import {selectExperimentalFamily} from "./select-family";
 
 test("all four created rooms share a balanced readable ready room with a free cursor",async({page},info)=>{
  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
- await page.setViewportSize({width:1280,height:720});await page.goto("/");await page.getByLabel("Name",{exact:true}).fill("Lobby Pilot");
+ await page.setViewportSize({width:1280,height:720});await page.goto("/play/");await page.getByLabel("Name",{exact:true}).fill("Lobby Pilot");
  for(const family of ["planetfall","battle-royale","planet-run","planet-gun"] as const){
   if(family==="planetfall")await page.locator("#family-planetfall").click();else await selectExperimentalFamily(page,family);
   await page.locator("#create-room").click();
