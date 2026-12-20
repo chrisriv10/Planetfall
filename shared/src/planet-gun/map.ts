@@ -117,7 +117,7 @@ for(const [x,z]of [[-38,-11],[-32,-11],[-25,-3],[-25,3],[38,17.5],[28,17.5],[16,
 // Keep the south corner inside the habitat; linking it to the exterior cuts a wall.
 for(const [x,z]of [[-33.8,-11],[-33.8,-1.9],[-31,-1.9],[-27.8,-1.9]]){const p=v(x,0,z);if(free(p))ground.push(p);}
 // Inside turns at the common room, repair bench, lab and service aisle.
-for(const [x,z] of [[-30.5,-13.38],[-30.5,-18.4],[-25,-15],[-22,-6.8],[-19,-4.6],
+for(const [x,z] of [[-30.5,-13.38],[-33.65,-15.9],[-25,-15],[-22,-6.8],[-19,-4.6],
   [-22,8.15],[-25,6.8],[24,9.8],[30.8,10],[27,19],[32,19],[30,24],[0,24],[-4,25.5]]){
   const p=v(x,0,z);if(free(p))ground.push(p);
 }

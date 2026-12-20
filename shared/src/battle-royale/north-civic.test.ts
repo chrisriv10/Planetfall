@@ -1,7 +1,12 @@
 import {describe,expect,it} from "vitest";
-import {BR_STRUCTURES,BR_ROADS,BR_MAP_BLOCKS,BR_LOOT_SOCKETS,BR_NAV_NODES,BR_GREENWAY_TREES,brRoadIntersectsFootprint} from "./index.js";
+import {BR_INTERIORS,BR_STRUCTURES,BR_ROADS,BR_MAP_BLOCKS,BR_LOOT_SOCKETS,BR_NAV_NODES,BR_GREENWAY_TREES,brRoadIntersectsFootprint} from "./index.js";
 const ids=["north-civic-archive","north-civic-exchange"];
 describe("occupied North Civic approach",()=>{
+ it("retains a complete reading group inside the archive's west partition",()=>{
+  const ground=BR_INTERIORS.find(floors=>floors[0].id==="north-civic-archive")![0];
+  const bay=ground.items.filter(item=>item.z>155 && item.x+item.w/2 < -49.97);
+  expect(bay.map(item=>item.kind).sort()).toEqual(["seat","seat","sofa","table"]);
+ });
  it("appends opposing enterable frontage with real walls, floors, stairs and loot",()=>{
   expect(BR_STRUCTURES.slice(187,189).map(s=>s.id)).toEqual(ids);
   for(const id of ids){

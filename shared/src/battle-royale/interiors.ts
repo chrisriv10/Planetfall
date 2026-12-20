@@ -82,6 +82,11 @@ export function buildBrRoom(s:BrStructure,level:number,source:readonly BrMapBloc
       ['industrial','hangar','warehouse','tower'].includes(s.archetype)?[[['press',0,0]],repair,[['locker',0,0],['cart',0,2]]]:[repair,[['locker',0,0],['cart',0,2]]];
     for(const cluster of program) {
       let fitted=false;
+      // Use the reading bay west of the partition. The central aisle leads diagonally to the stairs.
+      if(id==="north-civic-archive" && !level && cluster===booths){
+        place(booths.map(([kind,dx,dz,turn=0])=>[kind,x-8-dx,z+6-dz,turn+2]));
+        continue;
+      }
       for(const side of [-1,1])for(const col of [-.21,.21,0,-.32,.32]){
         if(fitted)break;
         for(const row of [.25,.285,.205]){
