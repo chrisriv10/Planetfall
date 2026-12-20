@@ -46,6 +46,7 @@ test("Shatterdeck contact breaks cells and falls to a lower deck",async({page},i
   await page.screenshot({path:info.outputPath("shatterdeck-lower-deck.png")});
   // Idle human can lose; keep watching until the real final produces a result.
   await expect(page.locator("#pr-results-screen")).toBeVisible({timeout:135000});
+  await expect(page.locator("#pr-results-screen [data-results-confirmation]")).toHaveText(/^(Progress saved\. Match rewards and Career are up to date\.|This run didn't qualify for rewards or Career progress\.)$/);
   await page.locator("#pr-return").click();await expect(page.locator("#pr-lobby-screen")).toBeVisible();
   await page.locator("#pr-leave-lobby").click();await expect(page.locator("#home-screen")).toBeVisible();
 });

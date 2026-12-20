@@ -166,3 +166,66 @@ test("the conflict screen keeps the earned guest wallet separate from an existin
   await panel(page).getByRole("button",{name:"Sign Out",exact:true}).click();
   await expect(balance(page)).toHaveText(guestWallet);
 });
+
+test("a rate-limited link retains callback intent across reload and does not repeat OAuth",async({page,context,baseURL})=>{
+  await context.addCookies([{name:"pf-test-selected",value:"rate-limit-reload",url:baseURL!}]);
+  let starts=0,linkAttempts=0,rejectLinks=true;
+  await page.route("**/api/account/start",route=>{starts++;return route.continue();});
+  await page.route("**/api/account/session",async route=>{
+    if(route.request().postDataJSON()?.choice!=="link"){await route.continue();return;}
+    linkAttempts++;
+    if(!rejectLinks){await route.continue();return;}
+    await route.fulfill({status:429,headers:{"retry-after":"6"},json:{state:"rate-limited"}});
+  });
+  await page.goto("/play/");
+  await ready(page);
+  await earnGuestProgress(page);
+  await openAccount(page);
+  const earned=await balance(page).innerText();
+  await expect(balance(page)).not.toHaveText("0");
+  await panel(page).getByRole("button",{name:"Sign in with Google"}).click();
+  await expect(panel(page)).toContainText("Too many account requests.");
+  await expect(panel(page).getByRole("button",{name:"Try again"})).toBeDisabled();
+  await expect(panel(page).getByRole("button",{name:"Continue as Guest"})).toBeEnabled();
+  expect(starts).toBe(1);
+  expect(linkAttempts).toBe(1);
+
+  await page.reload();
+  await expect(panel(page)).toContainText("Too many account requests.");
+  expect(linkAttempts).toBe(1);
+  rejectLinks=false;
+  await panel(page).getByRole("button",{name:"Try again"}).click();
+  await signedIn(page);
+  await expect(balance(page)).toHaveText(earned);
+  expect(starts).toBe(1);
+  await page.reload();
+  await ready(page);
+  await openAccount(page);
+  await signedIn(page);
+  await expect(balance(page)).toHaveText(earned);
+  expect(linkAttempts).toBe(2);
+});
+
+test("disabled accounts keep guest access and an unsuccessful callback has distinct feedback",async({page})=>{
+  await page.route("**/api/account/session",route=>route.fulfill({json:{state:"disabled"}}));
+  let starts=0;
+  await page.route("**/api/account/start",route=>{starts++;return route.continue();});
+  await page.goto("/play/");
+  await ready(page);
+  await openAccount(page);
+  await expect(panel(page)).toContainText("Google sign-in is not enabled here.");
+  await expect(panel(page).getByRole("button",{name:"Sign in with Google"})).toBeHidden();
+  await panel(page).getByRole("button",{name:"Continue as Guest"}).click();
+  await ready(page);
+  expect(starts).toBe(0);
+
+  await page.unroute("**/api/account/session");
+  const denied=await page.request.get("/api/account/complete",{maxRedirects:0});
+  expect(denied.status()).toBe(303);
+  expect(denied.headers().location).toBe("/?account=failed");
+  await page.goto(denied.headers().location);
+  await expect(panel(page)).toContainText("Google sign-in did not complete.");
+  await panel(page).getByRole("button",{name:"Try again"}).click();
+  await signedIn(page);
+  expect(starts).toBe(1);
+});

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BR_MAP_BLOCKS, BR_STRUCTURES } from "@planetfall/shared";
-import { buildMallAtriumWalls } from "./br-mall-atrium-walls";
+import { buildMallAtriumWalls, buildMallShopfrontSigns } from "./br-mall-atrium-walls";
 
 describe("Void Mall atrium wall articulation", () => {
   const anchor = BR_STRUCTURES.find(structure => structure.id === "void-anchor")!;
@@ -51,4 +51,21 @@ describe("Void Mall atrium wall articulation", () => {
     expect(parts.some(part => Math.abs(part.position.x - anchor.position.x) < 2.4
       && Math.abs(part.position.z - entranceZ) < .4)).toBe(false);
   });
+});
+
+it("labels a bounded set of closed ground-floor displays with inward-facing retail headers", () => {
+  const anchor=BR_STRUCTURES.find(s=>s.id==="void-anchor")!;
+  const signs=buildMallShopfrontSigns(anchor);
+  expect(signs.length).toBeGreaterThan(0);
+  expect(signs.length).toBeLessThanOrEqual(4);
+  expect(new Set(signs.map(s=>s.text)).size).toBe(2);
+  expect(buildMallShopfrontSigns(anchor,[...BR_MAP_BLOCKS].reverse())).toEqual(signs);
+  for(const sign of signs) {
+    expect(sign.position.y).toBeCloseTo(4.3);
+    expect(sign.width).toBeLessThanOrEqual(4.4);
+    expect(Object.values(sign.position).every(Number.isFinite)).toBe(true);
+    const normal={x:Math.sin(sign.rotationY),z:Math.cos(sign.rotationY)};
+    expect(normal.x*(anchor.position.x-sign.position.x)+normal.z*(anchor.position.z-sign.position.z)).toBeGreaterThan(0);
+  }
+  expect(buildMallShopfrontSigns({...anchor,enterable:false})).toEqual([]);
 });

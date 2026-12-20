@@ -65,7 +65,7 @@ export function buildMallCeilingEdges(structure: BrStructure, blocks: readonly B
       // Open coffer: paired longitudinal lips and a short end batten; no fill.
       for (const side of [-1, 1]) add("structuralDark", x + side * .65, z, .1, pitch - .35);
       add("brushedMetal", x, z - pitch / 2 + .2, 1.2, .12);
-      if (bay % 2 === 0) add(bay % 4 === 0 ? "energyPurple" : "energyCyan", x - .65, z, .045, .75, true);
+      if (bay % 2 === 0) add(bay % 4 === 0 ? "energyPurple" : "energyCyan", x - .65, z, .14, pitch * .8, true);
     }
     if (parts.length) result.push({ slabId: slab.id, parts });
   }

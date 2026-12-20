@@ -15,6 +15,66 @@ export function buildPgNeighborhoodArchitecture(ctx: PgArtContext): void {
   const box = (name:string, material:PgArtMaterial, x:number,y:number,z:number,sx:number,sy:number,sz:number,detail=false,tint?:number) =>
     ctx.add(name,"box",material,[x,y,z,sx,sy,sz],undefined,detail,tint);
   const solid = (id:string) => { const s=PG_MAP.solids.find(s=>s.id===id); if(!s)throw new Error(`Missing architecture backing: ${id}`); return s; };
+  // Every riser belongs to a solid, ground-backed flight. Keep the opaque
+  // cheek, but make its load path legible above recessed plant and storage.
+  for(const district of ["west","east"]){
+    const flight=PG_MAP.solids.filter(s=>s.kind==="stair"&&s.id.startsWith(district+"-gallery-stair-"));
+    const first=flight[0],last=flight[flight.length-1],west=district==="west";
+    const direction=Math.sign(last.center.z-first.center.z),run=first.half.z*2;
+    const origin=first.center.z-direction*first.half.z;
+    const rise=(flight[1].half.y-first.half.y)*2,angle=Math.atan2(rise,run);
+    const enamel=west?paint.habitatCream:0xacc7e4,accent=west?paint.habitatCoral:0x8494dd;
+    for(const step of flight){
+      const {center:c,half:h}=step;
+      const face=c.z-direction*(h.z+.008);
+      box(step.id+":riser","ivory",c.x,c.y+h.y-.126,face,h.x*2-.06,.235,.014,false,enamel);
+      for(const side of[-1,1]){
+        box(step.id+":cheek","frame",c.x+side*(h.x+.006),c.y,c.z,.012,2*h.y-.04,run-.018,false,enamel);
+      }
+    }
+    for(const side of[-1,1]){
+      const x=first.center.x+side*first.half.x;
+      const cheek=(name:string,m:PgArtMaterial,distance:number,y:number,width:number,height:number,relief:number,tint?:number)=>
+        box(district+":stair-"+name,m,x+side*relief,y,origin+direction*distance,.008,height,width,false,tint);
+      // Tangent to the lower corners of the treads, never above them.
+      const length=run*flight.length-1.13;
+      for(const [offset,thickness,relief,tint] of [[0,.235,.019,0x536c83],[.025,.125,.028,accent]]){
+        ctx.add(district+":stair-stringer","box","ivory",
+          [x+side*relief,(length/2+.89)*Math.tan(angle)-.155+offset,origin+direction*(length/2+.89),
+            .009,thickness,length/Math.cos(angle)],[-direction*angle,0,0],false,tint);
+      }
+      cheek("sill","dark",run*4.5,.101,run*9,.17,.021);
+      // Ventilation at the toe feeds two taller access bays at the landing.
+      cheek("intake","dark",run*3.8,.524,2.66,.60,.019);
+      for(let i=0;i<3;i++)cheek("louvre","ivory",run*3.8,.34+i*.178,2.44,.066,.029,paint.ionSteel);
+      for(const [d,h] of [[6,1.35],[7.97,2.10]]){
+        cheek("gasket","dark",run*d,.23+h/2,2.23,h,.018);
+        cheek("access","ivory",run*d,.23+h/2,2.10,h-.12,.026,west?0xf8d5ba:0xa8c0dd);
+        cheek("latch","frame",run*d+.82,.23+h*.58,.078,.34,.034,0x495877);
+        cheek("inset","frame",run*d-.21,.23+h*.74,1.26,.14,.034,accent);
+      }
+    }
+    const end=last.center.z+direction*last.half.z;
+    box(district+":stair-end","frame",last.center.x,1.5,end+direction*.008,3.96,2.93,.014,false,enamel);
+    box(district+":stair-end-return","dark",last.center.x,1.52,end+direction*.018,3.25,1.68,.009);
+    for(let row=0;row<6;row++)box(district+":stair-exhaust","ivory",last.center.x,.92+row*.238,end+direction*.028,3.02,.122,.01,false,paint.ionSteel);
+  }
+  // A continuous underside carries the floor finish across the branches of
+  // each gallery. Stop on the slab boundary around every stair opening.
+  for(const id of ["west-gallery-east","west-gallery-edge","east-gallery-edge","east-gallery-west","east-stair-landing","transit-crossover","ion-gallery"]){
+    const {center:c,half:h}=solid(id),alongX=h.x>=h.z;
+    const count=Math.ceil(Math.max(h.x,h.z)*2/3.8),length=(Math.max(h.x,h.z)*2-.10)/count;
+    const tint=id.startsWith("west")?paint.habitatCream:0xafc8de;
+    for(let i=0;i<count;i++){
+      const a=(i-(count-1)/2)*length;
+      box(id+":ceiling-liner","soffit",c.x+(alongX?a:0),c.y-h.y-.012,c.z+(alongX?0:a),
+        alongX?length-.05:h.x*2-.10,.016,alongX?h.z*2-.10:length-.05,false,tint);
+    }
+    if(Math.min(h.x,h.z)>1)for(const side of[-1,1]){
+      box(id+":ceiling-guide","ivory",c.x+(alongX?0:side*h.x*.72),c.y-h.y-.024,c.z+(alongX?side*h.z*.72:0),
+        alongX?h.x*1.86:.14,.008,alongX?.14:h.z*1.86);
+    }
+  }
   // Occupied rooms need a readable ceiling plane, rather than the pitch-black
   // underside of a gameplay platform. Acoustic panels, recessed seams and
   // two long luminaires stay within 3cm of the existing slab underside.
@@ -24,18 +84,27 @@ export function buildPgNeighborhoodArchitecture(ctx: PgArtContext): void {
     box(`${id}:ceiling-reveal`,"frame",c.x,y-.006,c.z,width,.008,depth);
     const panels=Math.max(2,Math.floor(width/3));
     const step=width/panels;
-    for(let i=0;i<panels;i++)box(`${id}:ceiling-panel`,"ivory",c.x-width/2+step*(i+.5),y-.014,c.z,step-.07,.008,depth-.16,false,west?paint.habitatCream:paint.ionSteel);
+    // Short rectangular tiles make the construction readable at player height;
+    // the perpendicular joints avoid one giant featureless ceiling rectangle.
+    const rows=Math.max(2,Math.floor(depth/2.5)),rowDepth=(depth-.16)/rows;
+    for(let i=0;i<panels;i++)for(let row=0;row<rows;row++)
+      box(`${id}:ceiling-panel`,"soffit",c.x-width/2+step*(i+.5),y-.014,c.z-(depth-.16)/2+rowDepth*(row+.5),step-.07,.008,rowDepth-.055,false,west?paint.habitatCream:paint.ionSteel);
     for(const side of[-1,1]){
       box(`${id}:ceiling-lamp-recess`,"dark",c.x,y-.021,c.z+side*depth*.31,width*.78,.006,.24);
-      box(`${id}:ceiling-lamp`,west?"amber":"cyan",c.x,y-.026,c.z+side*depth*.31,width*.75,.004,.09);
+      box(`${id}:ceiling-lamp`,"cyan",c.x,y-.026,c.z+side*depth*.31,width*.75,.004,.09);
     }
+    // The centre service cassette gives the panel system an actual air-return
+    // function. All folds are flush to the original slab, not hanging ductwork.
+    box(`${id}:ceiling-service-well`,"dark",c.x,y-.021,c.z,width*.55,.005,.48);
+    for(const side of[-1,1])
+      box(`${id}:ceiling-service-fin`,"frame",c.x,y-.026,c.z+side*.13,width*.52,.004,.065,false,west?0x7979b4:paint.ionSteel);
   }
   // Broad architectural decisions replace the equal-width window kit. Habitat
   // has occupied warm lounges, Observatory a continuous technical ribbon, and
   // Maintenance closed acoustic panels. Every relief stays on its real wall.
   for(const id of PG_AUTHORED_FACADE_IDS){
     const s=solid(id),c=s.center,h=s.half,wide=h.x>h.z,length=(wide?h.x:h.z)*2;
-    const west=id.startsWith("west"),utility=id.startsWith("maintenance"),accent=west?"amber":"cyan";
+    const west=id.startsWith("west"),utility=id.startsWith("maintenance"),accent="cyan" as const;
     for(const sign of[-1,1]){
       const skin=(part:string,m:PgArtMaterial,a:number,y:number,w:number,height:number,depth:number,tint?:number)=>
         box(`${id}:authored-${part}`,m,wide?c.x+a:c.x+sign*(h.x+depth),y,wide?c.z+sign*(h.z+depth):c.z+a,wide?w:.008,height,wide?.008:w,false,tint);
@@ -47,7 +116,15 @@ export function buildPgNeighborhoodArchitecture(ctx: PgArtContext): void {
       const step=(length-.22)/bays;
       for(let i=0;i<bays;i++){
         const a=(i-(bays-1)/2)*step,w=step-.18,cy=c.y+.16,ph=Math.min(1.8,h.y*1.12);
-        skin("glazing",utility?"frame":"glass",a,cy,w,ph,.023,west?paint.habitatGlass:utility?paint.ionSteel:undefined);
+        // Domestic wall modules have two discrete picture windows in an opaque
+        // shell; scientific rooms retain the broad observation ribbon.
+        if(west){
+          skin("habitat-shell","ivory",a,cy,w,ph,.023,paint.habitatCream);
+          for(const side of[-1,1]){
+            skin("glazing","glass",a+side*w*.225,cy,w*.35,ph*.78,.030,paint.habitatGlass);
+            skin("domestic-sill","frame",a+side*w*.225,cy-ph*.40,w*.38,.07,.042,paint.habitatCoral);
+          }
+        }else skin("glazing",utility?"frame":"glass",a,cy,w,ph,.023,utility?paint.ionSteel:undefined);
         // Asymmetric opaque return and a thin bright sill establish a deep
         // cassette through contrasting planes, without projecting into routes.
         skin("return","ivory",a-w*.39,cy,w*.19,ph,.037,west?paint.habitatCream:undefined);
@@ -80,9 +157,8 @@ export function buildPgNeighborhoodArchitecture(ctx: PgArtContext): void {
           }
         }else if(west){
           // Readable room lighting and partial blinds instead of identical panes.
-          skin("blind","frame",a+w*.27,cy+ph*.22,w*.35,ph*.36,.035);
-          skin("room-light","amber",a-w*.01,cy+ph*.35,w*.35,.035,.039);
-          skin("mullion","ivory",a+w*.07,cy,.06,ph,.041);
+          skin("blind","frame",a+w*.225,cy+ph*.28,w*.35,ph*.14,.035);
+          skin("room-light","amber",a-w*.225,cy+ph*.32,w*.25,.035,.039);
         }else{
           skin("transom","ivory",a,cy-.16,w,.055,.041);
           skin("console-silhouette","dark",a+w*.13,cy-ph*.35,w*.65,ph*.25,.035);
@@ -147,7 +223,7 @@ export function buildPgNeighborhoodArchitecture(ctx: PgArtContext): void {
   }
   // Entry canopy has a layered bright soffit with a generous clear lower entry.
   const canopy=solid("nova-entry-canopy");
-  box("nova-canopy-soffit","ivory",-25,canopy.center.y-canopy.half.y-.012,.1,6.8,.018,4.0,false,paint.habitatCream);
+  box("nova-canopy-soffit","soffit",-25,canopy.center.y-canopy.half.y-.012,.1,6.8,.018,4.0,false,paint.habitatCream);
   box("nova-canopy-nose","ivory",-25,3.5,2.218,7,.32,.025,false,paint.habitatCoral);
   box("nova-canopy-shadow","dark",-25,3.38,2.234,6.9,.065,.012);
   box("nova-canopy-entry-light","amber",-25,3.305,1.5,5.6,.012,.16);
@@ -219,6 +295,20 @@ export function buildPgNeighborhoodArchitecture(ctx: PgArtContext): void {
   for(const dx of[-1.08,0,1.08])box("nova-lounge-back:upholstery","frame",-30.5+dx,.75,-18.916,1.01,.64,.02,false,paint.habitatCoral);
   box("nova-suite-table:top","ivory",-30,4.5,-17.5,1.98,.024,1.48);
   box("nova-suite-table:inset","glass",-30,4.517,-17.5,1.6,.008,1.08);
+  // An inset cabinet base reads as built furniture rather than a dark cube.
+  // All fronts, reveals and pulls remain within 4cm of the original solid.
+  for(const sign of[-1,1]){
+    box("nova-suite-table:cabinet", "frame",-30,4.02,-17.5+sign*.76,1.88,.78,.012,false,paint.habitatCoral);
+    box("nova-suite-table:drawer-reveal","dark",-30,4.13,-17.5+sign*.771,1.65,.025,.006);
+    box("nova-suite-table:pull","ivory",-30,4.25,-17.5+sign*.781,.55,.045,.006);
+    box("nova-suite-table:plinth","ivory",-30,3.59,-17.5+sign*.762,1.9,.1,.012);
+  }
+  for(const sign of[-1,1])box("nova-suite-table:end-panel","frame",-30+sign*1.012,4.03,-17.5,.014,.8,1.4,false,paint.habitatCoral);
+  // Flush room flooring is backed by the upper gallery. No new walking plane
+  // or edge extends into the existing stair and doorway openings.
+  box("nova-suite-floor:inlay","frame",-26.5,3.508,-17.25,10.4,.008,6.1,false,paint.habitatCream);
+  for(const z of[-19.95,-14.55])box("nova-suite-floor:border","ivory",-26.5,3.514,z,10.1,.004,.065);
+  for(let x=-31;x<=-22;x+=1.5)box("nova-suite-floor:joint","dark",x,3.514,-17.25,.018,.004,5.3);
   ctx.add("nova-suite-table:interface","torus","frame",[-30,4.524,-17.5,.34,.34,.1],[Math.PI/2,0,0]);
   for(const id of["ion-repair-bench","ion-control-console"]){
     const s=solid(id),c=s.center,h=s.half;
@@ -243,15 +333,26 @@ export function buildPgNeighborhoodArchitecture(ctx: PgArtContext): void {
     box("ion-diagnostic-rack:status","cyan",17.405,1.66,30+dz,.006,.04,.42);
   }
   for(const x of[-27.9,-22.1])ctx.add("nova-canopy-round-socket","torus","frame",[x,3.51,2.232,.12,.12,.12]);
-  // Central relay cap shades a real console and has an illuminated underside;
-  // its four approach lanes remain entirely free below the collision canopy.
-  const cap=solid("center-relay-canopy");
-  box("relay-soffit","ivory",-2,cap.center.y-cap.half.y-.013,-7,7.05,.018,4.85);
-  for(const sign of[-1,1]){
-    box("relay-cap-rim","frame",-2,5.7,-7+sign*2.516,7.2,.35,.022);
-    box("relay-cap-light","cyan",-2,5.56,-7+sign*2.531,6.85,.045,.012);
-    box("relay-core-casing","ivory",-2+sign*.437,4,-7,.02,3.12,.8);
-    box("relay-core-energy","cyan",-2+sign*.452,4,-7,.01,2.6,.18);
+  // The four box girders reach from the mast bearing into the folds of the
+  // octagonal shell. Their lower flanges sit flush with its clearance plane.
+  const cap=solid("center-relay-canopy"),base=cap.center.y-cap.half.y;
+  for(const sx of[-1,1])for(const sz of[-1,1]){
+    const yaw=-sx*sz*Math.atan2(1.65,2.66);
+    ctx.add("relay-soffit-girder","box","dark",[-2+sx*1.54,base+.078,-7+sz*.955,2.53,.168,.32],[0,yaw,0]);
+    ctx.add("relay-soffit-cassette","box","soffit",[-2+sx*1.54,base-.014,-7+sz*.955,2.54,.016,.21],[0,yaw,0]);
+    ctx.add("relay-soffit-lens","box","amber",[-2+sx*2.22,base-.026,-7+sz*1.377,.56,.008,.11],[0,yaw,0]);
+    box("relay-roof-cassette","ivory",-2+sx*1.83,5.89,-7+sz*1.27,3.22,.012,2.05);
+    box("relay-roof-inset","frame",-2+sx*1.83,5.90,-7+sz*1.27,2.88,.006,1.72);
   }
-  for(const x of[-4.7,.7])box("relay-under-strip","amber",x,5.5,-7,.1,.012,3.8);
+  ctx.add("relay-bearing-socket","torus","frame",[-2,base-.022,-7,.844,.844,.16],[Math.PI/2,0,0]);
+  for(const sign of[-1,1]){
+    box("relay-cap-rim","cyan",-2,5.812,-7+sign*2.505,4.58,.04,.014);
+    box("relay-core-casing","soffit",-2+sign*.426,3.98,-7,.012,3.08,.60);
+    box("relay-core-energy","cyan",-2+sign*.438,3.95,-7,.012,2.42,.12);
+    box("relay-core-spine","soffit",-2,3.98,-7+sign*.426,.62,3.08,.012,false,paint.transitNavy);
+    for(const y of[2.61,5.29]){
+      box("relay-core-bearing","frame",-2+sign*.445,y,-7,.018,.39,.90,false,paint.transitOrange);
+      box("relay-core-bearing","frame",-2,y,-7+sign*.445,.88,.39,.018,false,paint.transitOrange);
+    }
+  }
 }

@@ -130,7 +130,7 @@ export class GameAudio {
   brImpact(source:AudioPosition,listener:AudioPosition,yaw:number):void {this.cue("br.impact",{source,listener,yaw},"br");}
   brFlyby(source:AudioPosition,listener:AudioPosition,yaw:number):void {this.cue("br.flyby",{source,listener,yaw},"br");}
   brLoot(crate=false):void {this.cue(crate?"br.crate":"br.loot",undefined,"br");}
-  prCue(kind:PrAudioCue):void {this.cue(PR_AUDIO_CUES[kind],undefined,"pr");}
+  prCue(kind:PrAudioCue,group:"pr"|"pg"="pr"):void {this.cue(PR_AUDIO_CUES[kind],undefined,group);}
   click():void {this.cue("ui.click");}
   pickup():void {this.cue("classic.pickup");}
   stolen():void {this.cue("classic.stolen");}

@@ -80,21 +80,12 @@ export function createPrSkyArt(round:PrRoundDefinition):{root:THREE.Group;update
   if(i<3)set(rings,i,x,y,z,script.traffic==="habitat"?28:20,script.traffic==="seed"?32:20,1,.3*i);
  }
  station.computeBoundingSphere();rings.computeBoundingSphere();
- const craft=batch(`distant-${script.traffic}-traffic`,box,accent,15);craft.instanceMatrix.setUsage(THREE.DynamicDrawUsage);craft.frustumCulled=false;
  if(round.id==="solar-sweep"){
   const sun=new THREE.Mesh(sphere,basic(0xffedbe));sun.name="solar-distant-sun";sun.position.set(-240,230,-390);sun.scale.setScalar(38);root.add(sun);
  }
- let disposed=false,craftCount=3;
- const update=(ms:number)=>{if(disposed)return;const t=ms/1000;planet.rotation.y=t*.003;
-  for(let i=0;i<craftCount;i++){
-   const x=Math.sin(t*.025+i*2.1)*220,y=70+i*31+Math.sin(t*.11+i)*3,z=-320-i*48;
-   const freight=script.traffic==="freight",seed=script.traffic==="seed";
-   set(craft,i*5,x,y,z,freight?10:5,seed?6:2.5,5);
-   set(craft,i*5+1,x-5,y,z+1,4,1,9);set(craft,i*5+2,x+5,y,z+1,4,1,9);
-   set(craft,i*5+3,x,y,z+5,2,1,3);set(craft,i*5+4,x,y+2,z-2,freight?7:1,freight?3:2,3);
-  }craft.instanceMatrix.needsUpdate=true;
- };
- const setQuality=(q:PrArtQuality)=>{if(disposed)return;const level=q==="low"?0:q==="medium"?1:2;starGeometry.setDrawRange(0,[70,170,300][level]);station.count=[8,16,24][level];rings.count=[1,2,3][level];craftCount=level+1;craft.count=craftCount*5;};
+ let disposed=false;
+ const update=(ms:number)=>{if(!disposed)planet.rotation.y=ms*.000003;};
+ const setQuality=(q:PrArtQuality)=>{if(disposed)return;const level=q==="low"?0:q==="medium"?1:2;starGeometry.setDrawRange(0,[70,170,300][level]);station.count=[8,16,24][level];rings.count=[1,2,3][level];};
  update(0);
  return {root,update,setQuality,dispose(){if(disposed)return;disposed=true;root.removeFromParent();root.clear();for(const b of batches)b.dispose();for(const r of resources)r.dispose();resources.clear();batches.length=0;}};
 }

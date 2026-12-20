@@ -5,6 +5,7 @@ import { GUIDE_FAMILIES, getPlayerGuideSection, type GuideHint, type GuideSectio
 export type { GuideHint, GuideSection } from "./player-guide-content";
 
 export const PLAYER_GUIDE_STORAGE_KEY = "planetfall.player-guide.v1";
+export type FirstActionFamily = "planetfall" | "battle-royale";
 export interface GuideContext { family: GameFamily; phase: string; inputMethod?: string; submode?: PgModeId }
 export interface GuideState {
   open: boolean;
@@ -12,13 +13,15 @@ export interface GuideState {
   context: GuideContext;
   enabled: boolean;
   completed: Record<GameFamily, boolean>;
+  firstActions: Record<FirstActionFamily, boolean>;
   guide: GuideSection;
   hint: GuideHint | null;
 }
-interface SavedGuide { version: 1; enabled: boolean; completed: Record<GameFamily, boolean>; dismissed: Record<GameFamily, string[]> }
+interface SavedGuide { version: 1; enabled: boolean; completed: Record<GameFamily, boolean>; dismissed: Record<GameFamily, string[]>; firstActions: Record<FirstActionFamily, boolean> }
 interface GuideBindings { get(): BindingSettings; subscribe?(listener: (settings: BindingSettings) => void): () => void }
 export interface PlayerGuideOptions { storage?: BindingStorage; bindings?: GuideBindings }
 const fresh = (): SavedGuide => ({ version: 1, enabled: true,
+  firstActions: { planetfall: false, "battle-royale": false },
   completed: Object.fromEntries(GUIDE_FAMILIES.map(f => [f, false])) as Record<GameFamily, boolean>,
   dismissed: Object.fromEntries(GUIDE_FAMILIES.map(f => [f, [] as string[]])) as Record<GameFamily, string[]> });
 function browserStorage(): BindingStorage | undefined { try { return typeof localStorage === "undefined" ? undefined : localStorage; } catch { return undefined; } }
@@ -31,6 +34,7 @@ function read(storage: BindingStorage | undefined): SavedGuide {
     if (!saved || typeof saved !== "object" || !("version" in saved) || saved.version !== 1) return result;
     const value = saved as Partial<SavedGuide>;
     result.enabled = typeof value.enabled === "boolean" ? value.enabled : true;
+    for (const family of ["planetfall", "battle-royale"] as const) result.firstActions[family] = value.firstActions?.[family] === true;
     for (const family of GUIDE_FAMILIES) {
       result.completed[family] = value.completed?.[family] === true;
       const ids = value.dismissed?.[family];
@@ -40,8 +44,7 @@ function read(storage: BindingStorage | undefined): SavedGuide {
   return result;
 }
 
-/** Pure UI state. It never captures input, changes focus, requests pointer lock,
- * pauses a simulation or derives gameplay progress. Hint completion means read/skipped. */
+/** Pure UI state. The caller reports authoritative first actions separately from read or skipped tips. */
 export function createPlayerGuide(options: PlayerGuideOptions = {}) {
   const storage = options.storage ?? browserStorage(), bindings = options.bindings ?? bindingSettings;
   let saved = read(storage), context: GuideContext = { family: "planetfall", phase: "menu", inputMethod: "keyboard" };
@@ -54,7 +57,7 @@ export function createPlayerGuide(options: PlayerGuideOptions = {}) {
     const safe = context.phase === "lobby" || context.phase === "countdown";
     const hint = !disposed && !open && saved.enabled && !saved.completed[context.family] && safe
       ? contextual.hints.find(h => !saved.dismissed[context.family].includes(h.id)) ?? null : null;
-    return { open, family, context: { ...context }, enabled: saved.enabled, completed: { ...saved.completed }, guide, hint };
+    return { open, family, context: { ...context }, enabled: saved.enabled, completed: { ...saved.completed }, firstActions: { ...saved.firstActions }, guide, hint };
   };
   const emit = () => { if (!disposed) for (const listener of listeners) listener(getState()); };
   const unsubscribeBindings = bindings.subscribe?.(emit);
@@ -80,10 +83,18 @@ export function createPlayerGuide(options: PlayerGuideOptions = {}) {
       persist(); emit();
     },
     skipFamily(nextFamily: GameFamily = context.family): void { if (disposed) return; saved.completed[nextFamily] = true; persist(); emit(); },
+    completeFirstAction(nextFamily: FirstActionFamily): void {
+      if (disposed || saved.firstActions[nextFamily]) return;
+      saved.firstActions[nextFamily] = true;
+      persist(); emit();
+    },
     setEnabled(enabled: boolean): void { if (disposed) return; saved.enabled = enabled; persist(); emit(); },
     reset(nextFamily?: GameFamily): void {
       if (disposed) return;
-      if (nextFamily) { saved.completed[nextFamily] = false; saved.dismissed[nextFamily] = []; }
+      if (nextFamily) {
+        saved.completed[nextFamily] = false; saved.dismissed[nextFamily] = [];
+        if (nextFamily === "planetfall" || nextFamily === "battle-royale") saved.firstActions[nextFamily] = false;
+      }
       else saved = fresh();
       persist(); emit();
     },

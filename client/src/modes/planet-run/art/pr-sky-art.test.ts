@@ -30,9 +30,9 @@ describe("parameterized PlanetRun sky",()=>{
   }
  });
  it("retains the core sky on Low and restores higher detail without reallocating",()=>{
-  const sky=createPrSkyArt(PR_ROUNDS[0]),planet=sky.root.getObjectByName("distant-band-planet")!,stars=sky.root.getObjectByName("orbital-starfield") as THREE.Points,traffic=sky.root.children.find(o=>o.name.endsWith("-traffic")) as THREE.InstancedMesh;
-  const matrix=traffic.instanceMatrix,geometry=stars.geometry;sky.setQuality("low");expect(planet.visible).toBe(true);expect(stars.geometry.drawRange.count).toBe(70);expect(traffic.count).toBe(5);
-  sky.update(1000);sky.setQuality("high");sky.update(5000);expect(traffic.count).toBe(15);expect(stars.geometry.drawRange.count).toBe(300);expect(traffic.instanceMatrix).toBe(matrix);expect(stars.geometry).toBe(geometry);sky.dispose();
+  const sky=createPrSkyArt(PR_ROUNDS[0]),planet=sky.root.getObjectByName("distant-band-planet")!,stars=sky.root.getObjectByName("orbital-starfield") as THREE.Points,station=sky.root.children.find(o=>o.name.endsWith("-station")) as THREE.InstancedMesh;
+  const matrix=station.instanceMatrix,geometry=stars.geometry;sky.setQuality("low");expect(planet.visible).toBe(true);expect(stars.geometry.drawRange.count).toBe(70);expect(station.count).toBe(8);
+  sky.update(1000);sky.setQuality("high");sky.update(5000);expect(station.count).toBe(24);expect(stars.geometry.drawRange.count).toBe(300);expect(station.instanceMatrix).toBe(matrix);expect(stars.geometry).toBe(geometry);sky.dispose();
  });
  it("disposes shared local resources once, including baked GPU textures",()=>{
   const sky=createPrSkyArt(PR_ROUNDS[1]),resources=new Set<THREE.BufferGeometry|THREE.Material|THREE.Texture>();

@@ -2,7 +2,8 @@ import "./account-panel.css";
 
 export interface AccountPanelView {
   desktopGuestOnly?: boolean;
-  state: "guest" | "signed-in" | "conflict" | "busy" | "unavailable";
+  state: "guest" | "signed-in" | "conflict" | "busy" | "unavailable" | "disabled";
+  retryDelayed?: boolean;
   account?: {name: string; avatar?: string};
   profile?: {sessionLevel: number; fallbucks: number; crowns: number};
   cosmeticName?: string;
@@ -86,6 +87,7 @@ export function createAccountPanel(onAction: (action: AccountAction) => void) {
       : signedIn ? "Your progress follows you across devices and game modes."
       : conflict ? "This account already has progress. Choose a profile to use. Both profiles keep their progress."
       : busy ? "Checking your account…"
+      : state === "disabled" ? "Google sign-in is not enabled here. You can still play as a guest."
       : state === "unavailable" ? "Can't sign in right now. You can still play as a guest."
       : "Sign in to use your progress on other devices, or play as a guest.";
     summary.hidden = !view.profile || busy || conflict || state === "unavailable";
@@ -98,8 +100,8 @@ export function createAccountPanel(onAction: (action: AccountAction) => void) {
       node.hidden = action !== "close" && !(desktopGuestOnly ? action === "guest" : signedIn ? action === "switch" || action === "signout"
         : conflict ? action === "account" || action === "guest"
         : state === "guest" ? action === "google" || action === "guest"
-        : state === "unavailable" ? action === "retry" || action === "guest" : action === "guest");
-      node.disabled = busy && action !== "close";
+        : state === "unavailable" || state === "disabled" ? action === "retry" || action === "guest" : action === "guest");
+      node.disabled = (busy && action !== "close") || Boolean(view.retryDelayed && ["google","account","retry","switch","signout"].includes(action));
     }
     buttons.get("guest")!.textContent = conflict ? "Keep guest progress" : "Continue as Guest";
     note.textContent = desktopGuestOnly ? "To sign in with Google, choose Planetfall → Open browser version. This opens the game in your browser and does not link this app's guest progress. Clearing app data can remove access to guest progress."

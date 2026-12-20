@@ -119,9 +119,17 @@ export function buildBrRoadMarkings(
       const d=(index+.5)*length/dashCount;
       strip("dash",Math.max(0,d-1.6),Math.min(length,d+1.6),0,.18,.012,.013);
     }
-    if(length>100&&route.id.startsWith("ring-"))for(const fraction of [.11,.89])for(let stripe=-2;stripe<=2;stripe++){
-      const d=Math.max(length*.04,Math.min(length*.96,fraction*length+stripe*2.25));
-      strip("crossing",d-.36,d+.36,0,route.width*.58,.025,.017);
+    if(length>100&&route.id.startsWith("ring-"))for(const fraction of [.11,.89]){
+      const crossingStart=result.length;
+      for(let stripe=-2;stripe<=2;stripe++){
+        const d=Math.max(length*.04,Math.min(length*.96,fraction*length+stripe*2.25));
+        const stripeStart=result.length;
+        strip("crossing",d-.36,d+.36,0,route.width*.58,.025,.017);
+        // A junction or a doorway may consume part of the marked area. Show
+        // a complete crossing, or keep that piece of pavement unmarked.
+        const covered=result.slice(stripeStart).reduce((sum,part)=>sum+part.scale.x*Math.cos(part.rotationZ),0);
+        if(covered<.719){result.length=crossingStart;break;}
+      }
     }
     const lampCount=Math.max(1,Math.floor(length/58));
     for(let index=1;index<lampCount;index++)for(const side of [-1,1]){

@@ -1,10 +1,42 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { BR_LANDFORMS } from "@planetfall/shared";
+import { BR_LANDFORMS, BR_LANDFORM_TREES } from "@planetfall/shared";
 import { BR_COLONY_DECK_COLOR } from "./br-district-palette";
-import { buildBrLandformBlend, buildBrLandformColors, configureBrLandformMaterial } from "./br-landform-finish";
+import { buildBrLandformBlend, buildBrLandformColors, buildBrLandformPlantingColors, configureBrLandformMaterial } from "./br-landform-finish";
 
 describe("landform shoulder finish", () => {
+  it("anchors soil pockets to canonical trees while retaining terrain buffers and faded edges", () => {
+    const deck = new THREE.Color(BR_COLONY_DECK_COLOR);
+    const treesBefore = JSON.stringify(BR_LANDFORM_TREES);
+    for (const hill of BR_LANDFORMS) {
+      const vertices = hill.vertices.slice(), indices = hill.indices.slice();
+      const base = buildBrLandformColors(hill, deck);
+      const planted = buildBrLandformPlantingColors(hill, deck);
+      expect(planted.length).toBe(vertices.length);
+      expect(buildBrLandformPlantingColors(hill, deck)).toEqual(planted);
+      expect(hill.vertices).toEqual(vertices);
+      expect(hill.indices).toEqual(indices);
+      let changed = 0, rootSamples = 0;
+      const trees = BR_LANDFORM_TREES.filter(tree => tree.band === hill.id);
+      const earth = new THREE.Color(trees[0].color === "violet" ? "#655549" : "#66573d");
+      for (let i = 0; i < vertices.length; i += 3) {
+        expect([...planted.slice(i, i + 3)].every(value => Number.isFinite(value) && value >= 0 && value <= 1)).toBe(true);
+        if (vertices[i + 1] === 0) expect(planted.slice(i, i + 3)).toEqual(base.slice(i, i + 3));
+        if (planted[i] !== base[i]) changed++;
+        const nearRoot = trees.some(tree => Math.hypot(vertices[i] - tree.position.x, vertices[i + 2] - tree.position.z) < tree.radius * .5);
+        if (nearRoot && vertices[i + 1] > hill.height * .2) {
+          const distance = (values: Float32Array) => Math.abs(values[i] - earth.r) + Math.abs(values[i + 1] - earth.g) + Math.abs(values[i + 2] - earth.b);
+          expect(distance(planted)).toBeLessThan(distance(base));
+          rootSamples++;
+        }
+      }
+      expect(changed).toBeGreaterThan(20);
+      expect(rootSamples).toBeGreaterThan(0);
+      expect(buildBrLandformPlantingColors({ ...hill, id: "unplanted" }, deck)).toEqual(base);
+    }
+    expect(JSON.stringify(BR_LANDFORM_TREES)).toBe(treesBefore);
+  });
+
   it("fades only the low shoulder and preserves canonical buffers", () => {
     for (const hill of BR_LANDFORMS) {
       const vertices = hill.vertices.slice(), indices = hill.indices.slice();

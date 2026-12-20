@@ -1,3 +1,5 @@
+import { PG_INTERIORS } from "@planetfall/shared";
+import { buildFurniture } from "../../interiors/installed-furniture";
 import {PG_DISTRICT_PALETTE as P} from "./pg-district-palette";
 import {pgPerimeterRailArt} from "./pg-perimeter-rail-art";
 import * as THREE from "three";
@@ -6,6 +8,7 @@ import {createPgEnvironmentBuilder} from "./pg-environment-builder";
 import {buildPgNeighborhoodArchitecture,PG_AUTHORED_FACADE_IDS} from "./pg-neighborhood-architecture";
 import {buildPgNeighborhoodStreets} from "./pg-neighborhood-streets";
 import {createPgOrbitalEnvironment} from "./pg-orbital-environment";
+import {createPgRelayCanopyArt} from "./pg-relay-canopy-art";
 
 type Quality = "low" | "medium" | "high";
 type Box = readonly [number, number, number, number, number, number];
@@ -21,9 +24,10 @@ export class PgWorldRenderer {
   private readonly hologram = new THREE.Group();
   private neighborhood:ReturnType<typeof createPgEnvironmentBuilder>;
   private orbital=createPgOrbitalEnvironment();
+  private relayCanopy?:ReturnType<typeof createPgRelayCanopyArt>;
   private disposed = false;
 
-  constructor() {
+  constructor(installed=true) {
     this.root.name = "nova-block";
     this.root.add(this.detail, this.skyline, this.hologram);
     this.resources.add(this.geometry);
@@ -37,9 +41,13 @@ export class PgWorldRenderer {
     const cyan = material(P.cyan, 1.15), amber = material(P.amber, 1), violet = material(P.violet, 1);
     const glass = material(P.glass, .16), runPanel=material(P.runPanel,.025);
     const soil=material(P.soil),leaf=material(P.leaf);
+    // Restrained baked fill for shaded porcelain ceilings. A shared material
+    // keeps the rooms readable without extra lights or changing outdoor walls.
+    const soffit=material(0xe8e4dc,.17);soffit.roughness=.92;soffit.metalness=0;
+    soffit.name="nova-porcelain-soffit";
     glass.roughness=.22;glass.metalness=.58;trim.roughness=.42;trim.metalness=.48;
     deck.roughness=.93;deck.metalness=.08;ivory.roughness=.57;garden.roughness=.86;
-    this.neighborhood=createPgEnvironmentBuilder({ivory,frame:west,dark:trim,glass,soil,leaf,cyan,amber,violet,paving:plazaPaving});
+    this.neighborhood=createPgEnvironmentBuilder({ivory,soffit,frame:west,dark:trim,glass,soil,leaf,cyan,amber,violet,paving:plazaPaving});
     buildPgNeighborhoodArchitecture(this.neighborhood.context);buildPgNeighborhoodStreets(this.neighborhood.context);this.neighborhood.finish();this.root.add(this.neighborhood.root,this.orbital.root);
     const add = (key: string, mat: THREE.Material, b: Box, parent = this.root) => {
       key = `${key}:${mat.uuid}`;
@@ -47,8 +55,24 @@ export class PgWorldRenderer {
       if (!batch) { batch = { material: mat, boxes: [], parent }; this.batches.set(key, batch); }
       batch.boxes.push(b);
     };
+    if(installed){
+      const group=buildFurniture(PG_INTERIORS.flatMap(f=>f.items.map(item=>({...item,y:f.y}))),true);
+      group.traverse(child=>{
+        if(child instanceof THREE.Mesh){
+          this.resources.add(child.geometry);
+          for(const material of [child.material].flat())this.resources.add(material);
+        }
+      });
+      this.root.add(group);
+    }
     for (const s of PG_MAP.solids) {
+      if(s.id.startsWith("installed/"))continue;
       const c = s.center, h = s.half;
+      if (s.id === "center-relay-canopy") {
+        this.relayCanopy=createPgRelayCanopyArt(s);
+        this.root.add(this.relayCanopy.root);
+        continue;
+      }
       const color = s.kind === "tree"?soil:s.kind === "landscape"?garden:s.kind === "structure"?trim:s.kind === "rail" ? ivory : s.id.startsWith("maintenance-") ? maintenance : s.kind === "wall-run" || s.kind === "planter" ? garden : s.kind === "habitat" ? c.x < 0 ? west : east : s.kind === "transit" ? ivory : deck;
       if(s.kind==="rail"){
         const rail=pgPerimeterRailArt(s),palette={trim,deck,ivory,amber};add(`body-${color.uuid}`,color,rail.body);
@@ -105,7 +129,7 @@ export class PgWorldRenderer {
 
         }
       }
-      if (s.kind === "stair") add("tread",amber,[c.x,c.y+h.y+.008,c.z-h.z+.08,h.x*2-.16,.012,.08]);
+      if (s.kind === "stair") add("tread",amber,[c.x,c.y+h.y+.008,c.z+(s.id.startsWith("west-gallery")?1:-1)*(h.z-.08),h.x*2-.16,.012,.08]);
       if (s.kind === "floor") {
         add("gallery-edge",cyan,[c.x,c.y+h.y+.008,c.z+h.z-.08,h.x*2,.012,.08]);
         for(const side of[-1,1]){
@@ -113,7 +137,6 @@ export class PgWorldRenderer {
           add("gallery-reveal",trim,[c.x,c.y-.12,c.z+side*(h.z+.023),h.x*2,.045,.012]);
           for(let x=-h.x+.5;x<h.x-.4;x+=2)add("gallery-bolt",trim,[c.x+x,c.y+.04,c.z+side*(h.z+.024),.055,.055,.012],this.detail);
         }
-        add("gallery-under",ivory,[c.x,c.y-h.y-.008,c.z,h.x*1.7,.012,.13],this.detail);
       }
       if (s.kind === "utility" || s.kind === "transit") {
         for(const sign of[-1,1]){
@@ -172,7 +195,7 @@ export class PgWorldRenderer {
       add("route-inlay",ivory,[x,.009,z,sx,.008,sz]);
     // Contact bands are thin opaque inlays at the base of actual solids, not
     // transparent shadow planes spanning entrances or new walkable obstacles.
-    for(const s of PG_MAP.solids)if(s.kind!=="floor"&&s.kind!=="stair"&&s.center.y-s.half.y<.05){
+    for(const s of PG_MAP.solids)if(!s.id.startsWith("installed/")&&s.kind!=="floor"&&s.kind!=="stair"&&s.center.y-s.half.y<.05){
       const c=s.center,h=s.half;
       add("contact-footprint",trim,[c.x,.006,c.z,h.x*2+.14,.008,h.z*2+.14]);
     }
@@ -213,12 +236,14 @@ export class PgWorldRenderer {
       const canvas=document.createElement("canvas");canvas.width=1024;canvas.height=128;const ctx=canvas.getContext("2d");if(!ctx)continue;
       ctx.fillStyle="#10232d";ctx.fillRect(0,0,1024,128);ctx.fillStyle=color;ctx.font="600 54px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(text,512,64);
       const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
-      const mat=new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide});const width=text.startsWith("MAINTENANCE")?3.6:text.startsWith("ION")?7.5:text==="NOVA HABITAT"?7:text.startsWith("NOVA")?5:9;const geometry=new THREE.PlaneGeometry(width,text==="NOVA HABITAT"?.43:text.startsWith("ION")?.75:width/8);
+      const mat=new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide});
+      const width=text.startsWith("MAINTENANCE")?3.6:text.startsWith("ION")?6.5:text==="NOVA HABITAT"?6:text.startsWith("NOVA")?4.5:5.6;
+      const geometry=new THREE.PlaneGeometry(width,text==="NOVA HABITAT"?.43:text.startsWith("ION")?.75:width/8);
       const mesh=new THREE.Mesh(geometry,mat);mesh.name=`district-sign:${text}`;mesh.position.set(x,y,z);if(text.startsWith("ION"))mesh.rotation.y=-Math.PI/2;if(text.startsWith("VOID")||text==="NOVA BLOCK / TRANSIT")mesh.rotation.y=Math.PI;
       this.resources.add(texture);this.resources.add(mat);this.resources.add(geometry);this.root.add(mesh);
     }
   }
   setQuality(quality:Quality):void {this.detail.visible=quality!=="low";this.skyline.visible=quality!=="low";this.hologram.visible=quality!=="low";this.neighborhood.setQuality(quality);this.orbital.setQuality(quality);this.root.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.castShadow=quality==="high"&&o.name.startsWith("body-");});}
   update(time:number):void {if(Number.isFinite(time))this.hologram.rotation.y=time*.00016;this.orbital.update(time);}
-  dispose():void {if(this.disposed)return;this.disposed=true;this.neighborhood.dispose();this.orbital.dispose();for(const resource of this.resources)resource.dispose();this.resources.clear();this.root.clear();}
+  dispose():void {if(this.disposed)return;this.disposed=true;this.neighborhood.dispose();this.orbital.dispose();this.relayCanopy?.dispose();for(const resource of this.resources)resource.dispose();this.resources.clear();this.root.clear();}
 }

@@ -53,28 +53,7 @@ export function createBrBackdrop(): THREE.Group {
     root.add(group);
   }
 
-  const trafficGeometry = new THREE.BufferGeometry();
-  const trafficPoints = brBackdropTrafficPoints(random);
-  trafficGeometry.setFromPoints(trafficPoints);
-  const traffic = new THREE.LineSegments(trafficGeometry, new THREE.LineBasicMaterial({ color: 0x80eaff, transparent: true, opacity: .34 }));
-  traffic.name = "br-distant-traffic";
-  root.add(traffic);
   return root;
-}
-
-/** Background flight lanes lie outside the full island/flight cylinder.
- * Short tangent segments stay outside that radius along their entire length,
- * unlike endpoints sampled independently from a box over the playable deck. */
-export function brBackdropTrafficPoints(random: () => number = seededRandom(9821)): THREE.Vector3[] {
-  const points: THREE.Vector3[] = [];
-  for (let index = 0; index < 18; index++) {
-    const angle = random() * Math.PI * 2, radius = 900 + random() * 280;
-    const y = 160 + random() * 320, halfLength = 9 + random() * 10;
-    const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
-    const tx = -Math.sin(angle) * halfLength, tz = Math.cos(angle) * halfLength;
-    points.push(new THREE.Vector3(x - tx, y - .5, z - tz), new THREE.Vector3(x + tx, y + .5, z + tz));
-  }
-  return points;
 }
 
 export function createStarliner(): THREE.Group {

@@ -17,7 +17,7 @@ test("first-time help, real public Classic match, Career and reload",async({brow
     await enter(a,"First pilot");await enter(b,"Second pilot");stage("connected");
     await a.screenshot({path:info.outputPath("main-menu.png")});
     await a.locator("#help-home").click();const help=a.getByRole("dialog",{name:"How to play"});
-    await expect(help).toBeVisible();await expect(help.getByRole("heading",{name:"Know the essentials"})).toBeVisible();
+    await expect(help).toBeVisible();await expect(help.getByRole("heading",{name:"Basics",exact:true})).toBeVisible();
     await a.screenshot({path:info.outputPath("how-to-play.png")});
     await a.keyboard.press("Escape");await expect(help).toBeHidden();
     await a.locator("#quick-match").click();await expect(a.locator("#lobby-screen")).toBeVisible();
@@ -29,6 +29,11 @@ test("first-time help, real public Classic match, Career and reload",async({brow
     await a.locator("#ready-button").click();await b.locator("#ready-button").click();await a.locator("#start-button").click();stage("started");
     await expect(a.locator("#hud")).toBeVisible();await expect(b.locator("#hud")).toBeVisible();
     await expect.poll(()=>snapshot?.phase).toBe("playing");const before=snapshot.players.find((p:any)=>p.name==="First pilot");const startPosition={...before.position},sequence=before.lastInputSequence;
+    const firstAction = a.locator(".experience-first-action");
+    await expect(firstAction).toContainText(/Scrap|rival planet/);
+    await expect(firstAction).toBeVisible();
+    expect(await firstAction.evaluate(element => getComputedStyle(element).pointerEvents)).toBe("none");
+    await a.screenshot({path:info.outputPath("classic-first-action.png")});
     await a.bringToFront();await a.locator("#game-canvas").click({position:{x:700,y:380}});await a.keyboard.down("w");await a.waitForTimeout(700);await a.keyboard.up("w");await a.keyboard.press("Space");
     await expect.poll(()=>{const p=snapshot.players.find((p:any)=>p.name==="First pilot");return p.lastInputSequence>sequence&&Math.hypot(p.position.x-startPosition.x,p.position.y-startPosition.y,p.position.z-startPosition.z)>.1;}).toBe(true);
     stage("authoritative movement");
@@ -37,7 +42,9 @@ test("first-time help, real public Classic match, Career and reload",async({brow
     stage("results");
     await expect(a.locator("#winner-copy")).toHaveText("Time expired with tied planet integrity.");
     await a.screenshot({path:info.outputPath("classic-results.png")});
-    await expect(a.locator("#results-screen")).toContainText("Progress saved.");
+    await expect(a.locator("#results-screen")).toContainText("Progress saved. Match rewards and Career are up to date.");
+    await expect(a.locator("#rematch-button")).toHaveText("Play Again");
+    await expect(a.locator("#rematch-count")).toHaveText("0 of 2 pilots ready for a rematch");
     await a.locator("#career-results-screen").click();const career=a.getByRole("dialog",{name:"Career",exact:true});await expect(career).toBeVisible();
     await expect(career.getByText(/^1 completed · \d+ won$/)).toBeVisible();await expect(career.getByText("First Landing",{exact:true})).toBeVisible();
     await a.screenshot({path:info.outputPath("career-earned.png")});await a.keyboard.press("Escape");

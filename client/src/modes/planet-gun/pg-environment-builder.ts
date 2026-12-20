@@ -1,5 +1,5 @@
 import * as THREE from "three";
-export type PgArtMaterial="ivory"|"frame"|"dark"|"glass"|"soil"|"leaf"|"cyan"|"amber"|"violet"|"paving";
+export type PgArtMaterial="ivory"|"soffit"|"frame"|"dark"|"glass"|"soil"|"leaf"|"cyan"|"amber"|"violet"|"paving";
 export type PgArtPrimitive="box"|"cylinder"|"sphere"|"cone"|"torus"|"leafFan";
 export type PgArtPlacement=readonly[number,number,number,number,number,number];
 export interface PgArtContext {

@@ -1,4 +1,4 @@
-import type { BrLandform } from "@planetfall/shared";
+import { BR_LANDFORM_TREES, type BrLandform } from "@planetfall/shared";
 import * as THREE from "three";
 
 const SOIL = new THREE.Color(0x193b43);
@@ -86,6 +86,40 @@ export function buildBrLandformColors(
     colors[index] = from.r + (to.r - from.r) * blend;
     colors[index + 1] = from.g + (to.g - from.g) * blend;
     colors[index + 2] = from.b + (to.b - from.b) * blend;
+  }
+  return colors;
+}
+
+/** Paint planted regions into the existing terrain vertices. The broad beds
+ * follow the real tree groups, with earth around each root and low groundcover
+ * joining the pockets. No extra surface, texture or render pass is needed. */
+export function buildBrLandformPlantingColors(
+  landform: Readonly<Pick<BrLandform, "id" | "vertices" | "height">>,
+  deckTint: THREE.Color,
+): Float32Array {
+  const colors = buildBrLandformColors(landform, deckTint);
+  const trees = BR_LANDFORM_TREES.filter(tree => tree.band === landform.id);
+  if (!trees.length || !Number.isFinite(landform.height) || landform.height <= 0) return colors;
+  const violet = trees[0].color === "violet";
+  const earth = new THREE.Color(violet ? "#655549" : "#66573d");
+  const cover = new THREE.Color(violet ? "#6b8277" : "#6a8d52");
+  const pigment = new THREE.Color();
+  for (let index = 0; index < landform.vertices.length; index += 3) {
+    const x = landform.vertices[index], y = landform.vertices[index + 1], z = landform.vertices[index + 2];
+    if (![x, y, z].every(Number.isFinite) || y <= 0) continue;
+    // Keep the existing fading shoulder so planting never paints a hard seam
+    // into the surrounding deck or changes the authoritative mound outline.
+    const shoulder = smoothstep(Math.min(1, y / (landform.height * .2)));
+    let rootWeight = 0, coverWeight = 0;
+    for (const tree of trees) {
+      const dx = x - tree.position.x, dz = z - tree.position.z;
+      const distance = Math.hypot(dx / (tree.radius * 1.28), dz / (tree.radius * .95));
+      rootWeight = Math.max(rootWeight, 1 - smoothstep(Math.max(0, Math.min(1, (distance - .18) / .92))));
+      const bedDistance = Math.hypot(dx / (tree.radius * 2.2), dz / (tree.radius * 1.8));
+      coverWeight = Math.max(coverWeight, 1 - smoothstep(Math.min(1, bedDistance)));
+    }
+    pigment.fromArray(colors, index).lerp(cover, coverWeight * shoulder * .56);
+    pigment.lerp(earth, rootWeight * shoulder * .84).toArray(colors, index);
   }
   return colors;
 }

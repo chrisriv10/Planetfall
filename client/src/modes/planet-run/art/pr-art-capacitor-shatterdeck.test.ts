@@ -72,16 +72,17 @@ describe("capacitor / final presentation boundaries",()=>{
  it("bounds batches, retains landmarks on low, and cleans up idempotently",()=>{
   for(const id of ["capacitor-causeway","shatterdeck"] as const){const ctx=context(id),initial=ctx.root.children.length,art=id==="shatterdeck"?createPrShatterdeckArt(ctx):createPrCapacitorArt(ctx);let meshes=0;
    ctx.root.traverse(n=>{if(n instanceof THREE.Mesh)meshes++;});expect(meshes).toBeLessThanOrEqual(70);
-   if(id==="shatterdeck")expect(meshes).toBe(27);
+   if(id==="shatterdeck")expect(meshes).toBe(15);
    art.setQuality("low");art.update(9000,7,new Map());expect(ctx.root.getObjectByName(id==="shatterdeck"?"shatterdeck-final-containment":"capacitor-bank-pulse-0")!.visible).toBe(true);
    art.dispose();art.dispose();expect(ctx.root.children.length).toBe(initial);
   }
  });
- it("keeps containment tubing slender and circuit panels flush inside true support",()=>{
+ it("keeps reactor tubing deep and slender, with circuit panels flush inside true support",()=>{
   const final=context("shatterdeck"),fa=createPrShatterdeckArt(final);
   final.root.traverse(node=>{if(!(node instanceof THREE.InstancedMesh)||node.geometry.type!=="TorusGeometry")return;
    const geometry=node.geometry;geometry.computeBoundingBox();expect(geometry.boundingBox!.max.z-geometry.boundingBox!.min.z).toBeLessThan(.008);
-   expect(geometry.getIndex()!.count).toBeLessThan(40*5*6);
+   expect(node.getWorldPosition(new THREE.Vector3()).y).toBeLessThan(final.round.killY);
+   for(const feature of node.userData.features)expect(feature.name).toBe("reactor-depth-ring");
   });fa.dispose();
   const ctx=context("capacitor-causeway"),art=createPrCapacitorArt(ctx);
   for(const p of ctx.round.platforms)ctx.platforms.get(p.id)!.traverse(node=>{if(!(node instanceof THREE.InstancedMesh))return;for(const f of node.userData.features){if(!f.name.startsWith("panel-")&&f.name!=="inset-circuit-panel")continue;const [x,y,z,sx,sy,sz]=f.placement;expect(Math.abs(x)+sx/2).toBeLessThan(p.half.x);expect(Math.abs(z)+sz/2).toBeLessThan(p.half.z);expect(y+sy/2-p.half.y).toBeLessThan(.02);}});
@@ -89,16 +90,26 @@ describe("capacitor / final presentation boundaries",()=>{
  });
 });
 
-it("aligns collars, crown, and conduit travel with a relocated set of decks",()=>{
+it("mounts every deck band to a pylon and follows relocated deck heights",()=>{
  const ctx=context("shatterdeck");
  const tiles=ctx.round.tiles.map(tile=>({...tile,center:{...tile.center,y:tile.center.y+17+tile.deck*.25}}));
  const art=createPrShatterdeckArt({...ctx,round:{...ctx.round,tiles,killY:ctx.round.killY-8}});
- const heights=[...new Set(tiles.map(tile=>tile.center.y))].sort((a,b)=>a-b),collars:number[]=[];
+ const heights=[...new Set(tiles.map(tile=>tile.center.y))].sort((a,b)=>a-b);
+ const bands:THREE.Vector3[]=[],pylons:THREE.Vector3[]=[],caps:number[]=[];
  ctx.root.traverse(node=>{if(node instanceof THREE.InstancedMesh)for(const feature of node.userData.features){
-  if(feature.name==="layer-containment-collar")collars.push(feature.placement[1]);
+  const [x,y,z]=feature.placement;
+  if(feature.name==="spire-deck-band")bands.push(new THREE.Vector3(x,y,z));
+  if(feature.name==="final-arena-spire")pylons.push(new THREE.Vector3(x,y,z));
+  if(feature.name==="spire-crown")caps.push(y);
  }});
- expect(collars.sort((a,b)=>a-b)).toEqual(heights);
- expect(ctx.root.getObjectByName("shatterdeck-rotating-crown")!.position.y).toBeGreaterThan(heights[heights.length-1]);
+ expect(pylons).toHaveLength(4);
+ expect(bands).toHaveLength(heights.length*pylons.length);
+ for(const pylon of pylons){
+  expect(bands.filter(b=>b.x===pylon.x&&b.z===pylon.z).map(b=>b.y).sort((a,b)=>a-b)).toEqual(heights);
+ }
+ expect(Math.min(...caps)).toBeGreaterThan(heights[heights.length-1]);
+ const display=ctx.root.getObjectByName("shatterdeck-final-display")!;
+ expect(display.position.z).toBeGreaterThan(Math.min(...pylons.map(pylon=>pylon.z))+1.25);
  expect(ctx.root.getObjectByName("shatterdeck-deep-reactor")!.position.y).toBeLessThan(ctx.round.killY-8);
  for(const time of [0,5000,18000,90000]){
   art.update(time,0,new Map());const y=ctx.root.getObjectByName("shatterdeck-conduit-flow")!.position.y;

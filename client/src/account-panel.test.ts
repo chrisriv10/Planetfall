@@ -21,7 +21,7 @@ function setup() {
 }
 afterEach(() => vi.unstubAllGlobals());
 describe("account panel presentation", () => {
-  it.each(["guest", "signed-in", "conflict", "busy", "unavailable"] as const)("offers only guest and close in desktop mode despite stale %s state", state => {
+  it.each(["guest", "signed-in", "conflict", "busy", "unavailable", "disabled"] as const)("offers only guest and close in desktop mode despite stale %s state", state => {
     const {panel, root, find, button, action} = setup();
     panel.render({state: "signed-in", account: {name: "Previous Google Pilot", avatar: "https://example.com/avatar.png"}});
     panel.render({state, desktopGuestOnly: true, account: {name: "Previous Google Pilot", avatar: "https://example.com/avatar.png"}, feedback: "Google connection failed."});
@@ -77,5 +77,16 @@ describe("account panel presentation", () => {
     expect(button("retry").hidden).toBe(false); expect(button("guest").disabled).toBe(false);
     expect(find("account-feedback").attrs["aria-live"]).toBe("polite");
     expect(find("account-feedback").textContent).toBe("Try again shortly.");
+  });
+  it("shows disabled availability and keeps guest action usable during a retry window",()=>{
+    const {panel,button,find}=setup();
+    panel.render({state:"disabled"});
+    expect(button("google").hidden).toBe(true);
+    expect(find("account-description").textContent).toContain("not enabled here");
+    panel.render({state:"unavailable",retryDelayed:true});
+    expect(button("retry").disabled).toBe(true);
+    expect(button("guest").disabled).toBe(false);
+    panel.render({state:"unavailable",retryDelayed:false});
+    expect(button("retry").disabled).toBe(false);
   });
 });

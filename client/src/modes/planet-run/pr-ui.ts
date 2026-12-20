@@ -47,7 +47,14 @@ export function createPrUi():PrUi {
     <div id="pr-round-announcement" class="pr-announcement" role="status"><span id="pr-announcement-label"></span><strong id="pr-announcement-main"></strong><p id="pr-announcement-detail"></p><div id="pr-round-roster" hidden><h3>WHO'S THROUGH?</h3><p id="pr-round-roster-summary"></p><ul id="pr-round-survivors"></ul></div></div>
     <div class="pr-hud-bottom"><strong id="pr-player-status"></strong><span id="pr-controls"></span></div>`);
   const results=section("pr-results-screen",`
-    <div class="pr-panel pr-results-card"><p class="pr-eyebrow">PLANETRUN · FINAL RESULTS</p><div class="pr-trophy" aria-hidden="true">✦</div><h1 id="pr-winner-title">Run complete</h1><p id="pr-winner-detail" class="pr-lead"></p><ol id="pr-final-roster" class="pr-final-roster"></ol><p id="pr-return-note" class="pr-note"></p><div class="pr-actions"><button id="pr-return" class="pr-primary">BACK TO LOBBY</button><button id="pr-leave-results" class="pr-back">MAIN MENU</button></div></div>`);
+    <div class="pr-panel pr-results-card">
+      <p class="pr-eyebrow">PLANETRUN · FINAL RESULTS</p><div class="pr-trophy" aria-hidden="true">✦</div>
+      <h1 id="pr-winner-title">Run complete</h1><p id="pr-winner-detail" class="pr-lead"></p>
+      <ol id="pr-final-roster" class="pr-final-roster"></ol>
+      <p id="pr-return-note" class="pr-note"></p>
+      <p data-results-confirmation class="experience-muted" role="status"></p>
+      <div class="pr-actions"><button id="pr-return" class="pr-primary" aria-describedby="pr-return-note">BACK TO LOBBY</button><button id="pr-leave-results" class="pr-back">MAIN MENU</button></div>
+    </div>`);
   const get=<T extends HTMLElement=HTMLElement>(id:string)=>ui.querySelector<T>(`#${id}`)!;
   const text=(id:string,value:string)=>{const el=get(id);if(el.textContent!==value)el.textContent=value;};
   let rosterKey="",resultKey="",roundRosterKey="",host=false;
@@ -63,7 +70,7 @@ export function createPrUi():PrUi {
       const ready=room.players.find(p=>p.id===localId)?.ready??false;
       text("pr-ready",ready?"CANCEL READY":"READY");get("pr-ready").setAttribute("aria-pressed",String(ready));
       text("pr-lobby-note",host?"Start when everyone's ready.":"Get ready, then wait for the host to start.");
-      get("pr-return").hidden=!host;text("pr-return-note",host?"Head back to the lobby for another match.":"Waiting for the host to return to the lobby.");
+      get("pr-return").hidden=!host;text("pr-return-note",host?"Bring everyone back to the lobby for the next tournament.":"Waiting for the host to bring everyone back to the lobby. You can leave for the main menu at any time.");
       const key=JSON.stringify(room.players.map(p=>[p.id,p.name,p.ready,p.connected,p.isBot,p.id===room.hostId,p.id===localId]));
       if(key!==rosterKey){
         rosterKey=key;const rows=room.players.map(p=>{

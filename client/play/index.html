@@ -15,8 +15,17 @@
     <meta property="og:image" content="https://planetfall.pages.dev/site/media/hero-social.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
     <title>Play Planetfall</title>
+    <style>
+      /* Keep inactive screens out of the first paint even if the bundle fails. */
+      body:not([data-app-ready]) > :not(#game-startup) { visibility: hidden !important; }
+      #game-startup { position: fixed; inset: 0; z-index: 2147483647; display: grid;
+        place-content: center; gap: 1rem; text-align: center; background: #080b28;
+        color: #f7fbff; font: bold 1.25rem system-ui, sans-serif; }
+      #game-startup a { color: #70f5ff; font-size: 1rem; }
+    </style>
   </head>
   <body>
+    <div id="game-startup" role="status">Opening Planetfall… <a href="">Retry loading</a></div>
     <canvas id="game-canvas" aria-label="Planetfall 3D game"></canvas>
     <div class="vignette" aria-hidden="true"></div>
     <main id="ui">
@@ -245,13 +254,16 @@
           <div id="results-awards" class="results-awards"></div>
           <div id="fallbucks-reward" class="fallbucks-reward"></div>
           <div id="progression-reward" class="progression-reward"></div>
+          <p data-results-confirmation class="experience-muted" role="status"></p>
           <div class="result-actions">
-            <button id="rematch-button" class="button button-primary">Play Again</button>
+            <div class="result-rematch">
+              <button id="rematch-button" class="button button-primary" aria-describedby="rematch-count">Play Again</button>
+              <small id="rematch-count" role="status">0 / 0 votes</small>
+            </div>
             <button id="shop-results" class="button button-secondary">Shop</button>
             <button id="pass-results" class="button button-secondary">Planet Pass</button>
             <button id="leave-button" class="button button-secondary">Main Menu</button>
           </div>
-          <small id="rematch-count">0 / 0 votes</small>
         </div>
       </section>
 

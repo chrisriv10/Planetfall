@@ -1,7 +1,8 @@
 import {
-  extractNeonAuthCookies, handleAuthProxyRequest, handleAuthRequest, NEON_AUTH_COOKIE_PREFIX, NEON_AUTH_SESSION_COOKIE_NAME,
+  extractNeonAuthCookies, handleAuthRequest, NEON_AUTH_COOKIE_PREFIX, NEON_AUTH_SESSION_COOKIE_NAME,
   parseCookieValue, parseSessionData, parseSetCookies, processAuthMiddleware, resolveNeonAuthLogging, serializeSetCookie,
 } from "@neon/auth/server";
+import {AccountRateLimitError} from "./account-rate-limit.js";
 
 export interface AccountSession {
   userId:string;
@@ -29,7 +30,13 @@ export function createNeonAccountProvider(baseUrl:string,cookieSecret:string,ori
     if(body)headers.set("content-type","application/json");
     return new Request(url,{method:body?"POST":"GET",headers,body:body?JSON.stringify(body):undefined});
   }
-  const proxy = (path:string,req:Request) => handleAuthProxyRequest({...config,path,request:req});
+  // The SDK proxy filters out Retry-After and can mint a session cache cookie
+  // that this adapter never uses. Retain the SDK's upstream request handling,
+  // and normalize the allowed first-party cookies below.
+  const proxy = (path:string,req:Request) => handleAuthRequest(baseUrl,req,path,log);
+  function checkRateLimit(response: Response): void {
+    if(response.status===429) throw new AccountRateLimitError("provider",response.headers.get("retry-after"));
+  }
   function setFirstPartyCookies(headers:Headers,values:string[]) {
     for(const value of values)for(const cookie of parseSetCookies(value)) {
       if(!cookie.name.startsWith(`${NEON_AUTH_COOKIE_PREFIX}.`))continue;
@@ -47,6 +54,7 @@ export function createNeonAccountProvider(baseUrl:string,cookieSecret:string,ori
     async verify(credential) {
       if(!credential)return null;
       const res = await handleAuthRequest(baseUrl,request(endpoint("/api/account/session?disableCookieCache=true&disableRefresh=true"),credential),"get-session",log);
+      checkRateLimit(res);
       if(res.status===401||res.status===403)return null;
       if(!res.ok)throw new Error("Account provider unavailable");
       const {session,user} = parseSessionData(await res.json(),log);
@@ -63,6 +71,7 @@ export function createNeonAccountProvider(baseUrl:string,cookieSecret:string,ori
       const res = await proxy("sign-in/social",request(endpoint("/api/account/start"),cookie,{
         provider:"google",callbackURL:endpoint("/api/account/complete").href,errorCallbackURL:endpoint("/?account=failed").href,
       }));
+      checkRateLimit(res);
       if(!res.ok)return new Response(null,{status:502});
       const data = await res.json() as {url?:string};
       let destination:URL;
@@ -91,6 +100,7 @@ export function createNeonAccountProvider(baseUrl:string,cookieSecret:string,ori
     async signOut(credential) {
       if(credential) {
         const res = await proxy("sign-out",request(endpoint("/api/account/sign-out"),credential,{}));
+        checkRateLimit(res);
         if(!res.ok&&res.status!==401&&res.status!==403)return new Response(null,{status:502});
       }
       const headers = new Headers();

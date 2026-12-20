@@ -1,3 +1,4 @@
+import { brInteriorWaypoint } from "./br-room-routing.js";
 import {newCareerSettlement,type CareerSettlement} from "../../career-settlement.js";
 import { randomBytes, randomUUID } from "node:crypto";
 import {buyCosmetic,equipCosmetic} from "../../cosmetic-shop.js";
@@ -976,10 +977,14 @@ export class BattleRoyaleRoom {
       const rotationEpoch=Math.floor(now/6000);
       bot.botGoal = bot.botGoal && downedTeammate ? bot.botGoal : safeTarget ?? regroup ?? (enemy && random() < profile.aggression ? enemy.position : nearbyLoot?.position ?? nearbyCrate?.position ?? brBotLandingTarget(botSlot+rotationEpoch*7,bots.length,this.seed^rotationEpoch));
       const directEnemy = enemy && this.distance(bot.position,enemy.position)<28;
-      const steeringTarget = directEnemy ? bot.botGoal : brNextWaypoint(bot.position,bot.botGoal);
+      const aisle = brInteriorWaypoint(bot.position,bot.botGoal);
+      const steeringTarget = aisle ?? (directEnemy ? bot.botGoal : brNextWaypoint(bot.position,bot.botGoal));
       const delta = { x: steeringTarget.x - bot.position.x, z: steeringTarget.z - bot.position.z }; bot.yaw = Math.atan2(delta.x, -delta.z);
-      const goalDistance = Math.hypot(delta.x, delta.z); const throttle = Math.min(1, Math.max(0, (goalDistance - .7) / 4));
-      bot.input = { sequence: ++bot.lastInputSequence, dt: .05, moveX: 0, moveY: throttle, yaw: bot.yaw, pitch: 0, jump: goalDistance > 2 && this.nearBlockingGeometry(bot.position, bot.yaw), sprint: goalDistance > 8, crouch: false, fire: false, aim: false, reload: false };
+      const goalDistance = Math.hypot(delta.x, delta.z);
+      // Partial stick magnitude scales both the input vector and walking speed.
+      // Target one waypoint per reaction interval without overshooting corners.
+      const throttle = aisle ? Math.min(.8, Math.sqrt(goalDistance / (BR_BALANCE.walkSpeed * (profile.reactionMs / 1000 + .05)))) : Math.min(1, Math.max(0, (goalDistance - .7) / 4));
+      bot.input = { sequence: ++bot.lastInputSequence, dt: .05, moveX: 0, moveY: throttle, yaw: bot.yaw, pitch: 0, jump: !aisle && goalDistance > 2 && this.nearBlockingGeometry(bot.position, bot.yaw), sprint: !aisle && goalDistance > 8, crouch: false, fire: false, aim: false, reload: false };
       if (nearbyLoot && this.distance(bot.position, nearbyLoot.position) <= BR_BALANCE.pickupRange){const plan=brBotLootPlan(bot.inventory,bot.ammo,nearbyLoot);if(plan)this.pickup(bot.id,nearbyLoot.id,plan.replaceSlot);}
       const weaponSlot = brBotWeaponSlot(bot.inventory,bot.ammo,enemy?this.distance(bot.position,enemy.position):35);
       if (enemy && weaponSlot >= 0 && this.distance(bot.position, enemy.position) < 65) {

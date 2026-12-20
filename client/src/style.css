@@ -1,4 +1,5 @@
 :root {
+  --planetfall-ui: ready;
   font-family: "Trebuchet MS", system-ui, sans-serif;
   color: #f7fbff;
   background: #050719;
@@ -677,5 +678,16 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 @media (max-width:820px) and (max-height:460px) {
   .br-hud:has(.br-altitude:not([hidden])) .br-map-button {
     top:var(--br-hud-instrument-top); bottom:auto; right:calc(var(--br-hud-safe) + 80px);
+  }
+}
+
+/* Keep the focused pickup alongside vitals and below the reticle on laptops. */
+@media (min-width: 821px) and (max-width: 1320px) {
+  .br-hud .br-loot-card {
+    left: max(50%, 326px);
+    transform: translateX(max(-50%, calc(326px - 50vw)));
+    bottom: 116px;
+    width: min(392px, calc(100vw - 350px));
+    min-width: 0;
   }
 }

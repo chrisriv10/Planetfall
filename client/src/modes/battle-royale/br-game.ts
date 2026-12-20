@@ -10,6 +10,7 @@ import {brProjectileStyle} from "./br-projectile-style";
 import * as THREE from "three";
 import { frameDeltaSeconds } from "../../frame-time";
 import { BrNeonRenderer } from "./br-neon";
+import { BR_COLONY_LIGHT } from "./br-colony-art";
 import {brWorldDrawDue,brLobbyPresentationDue,brShadowDrawDue,withBrShadowRefresh} from "./br-render-cadence";
 import { brBaseDeckHeight } from "@planetfall/shared";
 import {
@@ -132,6 +133,7 @@ export class BattleRoyaleGame {
   private active = false;
   private uiCaptured = false;
   private mapVisible = false;
+  private focusedLoot: LootVisual | null = null;
   private prompt = "";
   private reloadStartedAt = 0;
   private reloadEndsAt = 0;
@@ -184,7 +186,7 @@ export class BattleRoyaleGame {
   private readonly poiLabels: BrPoiLabel[];
   private readonly backdrop = createBrBackdrop();
   private readonly starliner = createStarliner();
-  private readonly sun = new THREE.DirectionalLight(0xffe4bd, 3.15);
+  private readonly sun = new THREE.DirectionalLight(BR_COLONY_LIGHT.sunColor, BR_COLONY_LIGHT.sun);
   private readonly sunTarget = new THREE.Object3D();
   private readonly physics = new BrPredictionPhysics();
   private readonly visitedPois = new Set<string>();
@@ -550,7 +552,7 @@ export class BattleRoyaleGame {
   private frame(now: number): void {
     if (!this.active) return;
     let dt = frameDeltaSeconds(now, this.lastFrame); this.lastFrame = now;
-    const frame = this.input.sample(); this.processInput(frame, dt, now);
+    const frame = this.input.sample(); this.focusedLoot=null; this.processInput(frame, dt, now);
     if(this.room?.phase==="lobby"||this.room?.phase==="results"){
       if(!brLobbyPresentationDue(now,this.lastLobbyPresentationAt,this.room.phase))return;
       dt=frameDeltaSeconds(now,this.lastLobbyPresentationAt);this.lastLobbyPresentationAt=now;
@@ -682,6 +684,7 @@ export class BattleRoyaleGame {
     const swapLoot = nearbyLoot && brPickupDisposition(local.inventory,local.ammo,nearbyLoot.state)==="swap";
     const nearbyCrate = this.nearestCrate(interactionPosition);
     const downedTeammate = this.nearestDownedTeammate(local,interactionPosition);
+    if (!local.vehicleId && !downedTeammate) this.focusedLoot = nearbyLoot;
     const nearbyVehicle = local.vehicleId ? this.vehicles.get(local.vehicleId) ?? null : this.nearestVehicle(interactionPosition);
     const aircraft=nearbyVehicle&&BR_VEHICLE_DEFINITIONS[nearbyVehicle.state.kind].flight;
     const airborneAircraft=Boolean(aircraft&&nearbyVehicle!.state.position.y-brFloorHeightAt(nearbyVehicle!.state.position,nearbyVehicle!.state.position.y)>3);
@@ -720,7 +723,7 @@ export class BattleRoyaleGame {
       const jump=this.jumpInputLatch.consume(frame.jump.held);const sequence=++this.sequence;
       this.onInput?.({ sequence, dt: Math.min(.1, dt), moveX: frame.moveX, moveY: frame.moveY, yaw: this.yaw, pitch: this.pitch, jump, sprint: frame.burst.held, crouch: frame.crouch.held, fire: frame.fire.held&&!shot?.blocked, shotDirection:shot?.direction, aim: frame.grapple.held, reload: frame.repair.held });
     }
-    this.onHud?.({ player: local, players: this.room?.players ?? [], teamMode:this.room?.teamMode??"solo", playersRemaining: this.room?.playersRemaining ?? 0, teamsRemaining: this.room?.teamsRemaining ?? 0, storm: this.room?.storm ?? ({ phaseIndex: 0, center: { x: 0, z: 0 }, radius: 0, nextCenter: { x: 0, z: 0 }, nextRadius: 0, stage: "waiting", stageEndsAt: null, damagePerSecond: 0 }), phase: this.room?.phase ?? "lobby", prompt: this.prompt, reloadProgress: this.reloadEndsAt > now ? 1 - (this.reloadEndsAt - now) / Math.max(1, this.reloadEndsAt - this.reloadStartedAt) : 0, useProgress: this.useEndsAt > now ? 1 - (this.useEndsAt - now) / Math.max(1, this.useEndsAt - this.useStartedAt) : 0, reviveProgress: this.reviveStartedAt ? THREE.MathUtils.clamp((now-this.reviveStartedAt)/BR_BALANCE.reviveMs,0,1) : 0, spectatorTarget:null,dropAltitude:this.dropAltitude(local),targetedLoot:!local.vehicleId&&nearbyLoot?{...nearbyLoot.state,position:{...nearbyLoot.state.position}}:null });
+    this.onHud?.({ player: local, players: this.room?.players ?? [], teamMode:this.room?.teamMode??"solo", playersRemaining: this.room?.playersRemaining ?? 0, teamsRemaining: this.room?.teamsRemaining ?? 0, storm: this.room?.storm ?? ({ phaseIndex: 0, center: { x: 0, z: 0 }, radius: 0, nextCenter: { x: 0, z: 0 }, nextRadius: 0, stage: "waiting", stageEndsAt: null, damagePerSecond: 0 }), phase: this.room?.phase ?? "lobby", prompt: this.prompt, reloadProgress: this.reloadEndsAt > now ? 1 - (this.reloadEndsAt - now) / Math.max(1, this.reloadEndsAt - this.reloadStartedAt) : 0, useProgress: this.useEndsAt > now ? 1 - (this.useEndsAt - now) / Math.max(1, this.useEndsAt - this.useStartedAt) : 0, reviveProgress: this.reviveStartedAt ? THREE.MathUtils.clamp((now-this.reviveStartedAt)/BR_BALANCE.reviveMs,0,1) : 0, spectatorTarget:null,dropAltitude:this.dropAltitude(local),targetedLoot:this.focusedLoot&&nearbyLoot?{...nearbyLoot.state,position:{...nearbyLoot.state.position}}:null });
   }
 
   private dropAltitude(player:BrPlayerState):BrHudState["dropAltitude"] {
@@ -890,11 +893,19 @@ export class BattleRoyaleGame {
     for (const visual of this.loot.values()) {
       visual.group.updateDetail(this.camera.position, this.settings.graphicsQuality);
       const rarityVisual = visual.group.detail;
-      if (rarityVisual instanceof BrLootRarityVisual) rarityVisual.update(
+      if (!(rarityVisual instanceof BrLootRarityVisual)) continue;
+      rarityVisual.update(
         now,
         this.settings.graphicsQuality,
         visual.group.position.distanceTo(this.camera.position),
       );
+      // Use the same selection as Interact. Keep only its existing halo in a close pile.
+      if (this.focusedLoot && visual !== this.focusedLoot &&
+          visual.group.position.distanceToSquared(this.focusedLoot.group.position) < 4) {
+        rarityVisual.ring.visible = rarityVisual.beam.visible = rarityVisual.aura.visible = false;
+      } else {
+        rarityVisual.ring.visible = true;
+      }
     }
   }
   private updateCrates(now: number): void { for (const visual of this.crates.values()) { visual.group.rotation.y = Math.sin(now * .0007 + this.hash(visual.state.id)) * .08; visual.group.position.y = visual.baseY + Math.sin(now * .0015 + this.hash(visual.state.id)) * .05; } }
@@ -986,13 +997,19 @@ export class BattleRoyaleGame {
     const cameraFloor=brBaseDeckHeight(this.cameraDesired)+.42;
     if(this.cameraDesired.y<cameraFloor&&isInsideBrIsland(this.cameraDesired))this.cameraDesired.y=cameraFloor;
     const obstructionDistance=this.cameraObstructionDistance(this.cameraFocus,this.cameraDesired,this.cameraRight);
-    const targetBoom=Math.min(rig.boom,Math.max(.55,obstructionDistance-.32));
+    // A minimum chase distance can put the eye through the wall at a
+    // stair landing. Leave room for raised wall fixtures and the near plane.
+    const rayLength=this.cameraFocus.distanceTo(this.cameraDesired);
+    const safeBoom=obstructionDistance<rayLength-.001
+      ? Math.max(0,obstructionDistance-.52)*rig.boom/rayLength : rig.boom;
+    const targetBoom=Math.min(rig.boom,safeBoom);
     const obstructionClosing=targetBoom<this.cameraBoom;
-    this.cameraBoom=THREE.MathUtils.lerp(this.cameraBoom,targetBoom,1-Math.exp(-(obstructionClosing?26:7)*dt));
+    this.cameraBoom=obstructionClosing?targetBoom:THREE.MathUtils.lerp(this.cameraBoom,targetBoom,1-Math.exp(-7*dt));
     const boomRatio=rig.boom>0?this.cameraBoom/rig.boom:1;
     this.cameraProbeTarget.copy(this.cameraFocus).lerp(this.cameraDesired,boomRatio);
     if(!this.cameraInitialized){this.camera.position.copy(this.cameraProbeTarget);this.cameraInitialized=true;}
-    else this.camera.position.lerp(this.cameraProbeTarget,1-Math.exp(-(obstructionClosing?24:18)*dt));
+    else if(safeBoom<rig.boom && this.camera.position.distanceTo(this.cameraFocus)>rayLength*boomRatio)this.camera.position.copy(this.cameraProbeTarget);
+    else this.camera.position.lerp(this.cameraProbeTarget,1-Math.exp(-18*dt));
     this.camera.up.set(0,1,0);
     this.cameraProbeOrigin.set(rig.aimDirection.x,rig.aimDirection.y,rig.aimDirection.z).multiplyScalar(80).add(this.camera.position);
     this.camera.lookAt(this.cameraProbeOrigin);
@@ -1022,7 +1039,7 @@ export class BattleRoyaleGame {
     for(let index=0;index<lateral.length;index++){
       this.cameraProbeOrigin.copy(focus).addScaledVector(right,lateral[index]).addScaledVector(this.cameraUp,vertical[index]);
       const distance = this.physics.cameraDistance(this.cameraProbeOrigin, this.cameraRay, maximum);
-      if (distance > .25) nearest = Math.min(nearest, distance);
+      if (index === 0 || distance > .01) nearest = Math.min(nearest, distance);
     }
     return nearest;
   }
@@ -1505,7 +1522,7 @@ export class BattleRoyaleGame {
     this.scene.fog = new THREE.FogExp2(0x0a1930, .00046);
     // Cool deck bounce keeps ceilings and the underside of stair flights
     // readable without filling every room with dynamic point lights.
-    const hemisphere = new THREE.HemisphereLight(0xbadfff, 0x43556a, 1.72);
+    const hemisphere = new THREE.HemisphereLight(BR_COLONY_LIGHT.sky, BR_COLONY_LIGHT.bounce, BR_COLONY_LIGHT.hemisphere);
     this.sun.position.set(-230, 330, 155);
     this.sun.target = this.sunTarget;
     this.sun.castShadow = this.settings.graphicsQuality === "high";
@@ -1517,7 +1534,7 @@ export class BattleRoyaleGame {
     this.sun.shadow.camera.near = 25;
     this.sun.shadow.camera.far = 430;
     this.sun.shadow.bias = -.00018;
-    const rim = new THREE.DirectionalLight(0x9dafff, .65);
+    const rim = new THREE.DirectionalLight(BR_COLONY_LIGHT.rimColor, BR_COLONY_LIGHT.rim);
     rim.position.set(310, 100, -260);
     this.scene.add(hemisphere, this.sun, this.sunTarget, rim, this.backdrop, this.island, this.stormWall, this.starliner, this.shotEffects.root,this.utilityEffects.root,this.beamEffects.root);
     this.renderer.shadowMap.enabled = this.settings.graphicsQuality !== "low";

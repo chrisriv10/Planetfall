@@ -21,9 +21,15 @@ export function createPrCapacitorShatterBackdrop(round:PrRoundDefinition){
    add("quay-transit-conduit","box","primary",[x-side*14,-7,-57,2,2,178]);
    for(let i=0;i<5;i++){
     const z=20-i*36,height=12+(i%3)*7;
-    add("laboratory-block","box","primary",[x+side*3,-10+height/2,z,24,height,24]);
-    add("laboratory-roof","box","neutral",[x+side*3,-9.4+height,z,26,1.2,26]);
-    add("laboratory-window-band","box","glow",[x-side*9.1,-3+height*.45,z,0.3,1.2,20]);
+    // Stepped accumulator pods share a pressure manifold on the quay. Their
+    // rounded shoulders read as equipment, not generic apartment towers.
+    const tx=x+side*3;
+    add("quay-accumulator-vessel","cylinder","primary",[tx,-10+height/2,z,10,height,10]);
+    add("quay-accumulator-shoulder","cylinder","neutral",[tx,-9.3+height,z,8.7,1.4,8.7]);
+    add("quay-accumulator-neck","cylinder","dark",[tx,-6.8+height,z,4.3,3.6,4.3]);
+    add("quay-accumulator-cap","cylinder","neutral",[tx,-4.6+height,z,5.3,.9,5.3]);
+    for(const level of [.25,.65])add("quay-accumulator-jacket","cylinder","neutral",[tx,-10+height*level,z,10.25,.55,10.25]);
+    add("quay-pressure-manifold","box","dark",[tx,-7,z+16,3,3,15]);
     add("quay-support-keel","box","dark",[x,-31,z,9,22,12]);
     for(let j=0;j<3;j++){
      add("research-capacitor","cylinder","dark",[x+side*18,-2+j%2*3,z-8+j*8,3.3,16,3.3]);
@@ -48,11 +54,15 @@ export function createPrCapacitorShatterBackdrop(round:PrRoundDefinition){
   add("far-research-concourse-roof","box","primary",[0,-9,-248,336,3,51]);
   for(let i=0;i<9;i++){
    const x=-144+i*36,height=29+(i%4)*13;
-   add("far-laboratory-silhouette","box","soft",[x,-8+height/2,-257,25,height,27]);
-   add("far-laboratory-terrace","box","neutral",[x,-7+height,-257,28,2,30]);
-   add("far-signal-window","box","glow",[x,4+height*.5,-243,15,1.4,.4]);
-   for(const level of [.22,.72])add("far-laboratory-window-ribbon","box","neutral",[x,-6+height*level,-243.3,20,.7,.35]);
-   add("roof-relay","box","primary",[x,-3+height,-257,2,8,2],root,[0,0,0],1);
+   // Vary the *assembly*, not just the height of a rectangular skyline.
+   // Broad lower vessels carry narrower condenser necks and twin terminals.
+   add("far-condenser-vessel","cylinder","primary",[x,-8+height*.32,-257,12,height*.64,12]);
+   add("far-condenser-shoulder","cylinder","neutral",[x,-8+height*.64,-257,11.2,1.2,11.2]);
+   add("far-condenser-neck","cylinder","dark",[x,-8+height*.82,-257,6.7,height*.36,6.7]);
+   add("far-condenser-crown","cylinder","neutral",[x,-7+height,-257,7.5,2,7.5]);
+   for(const level of [.2,.45])add("far-condenser-jacket","cylinder","neutral",[x,-8+height*level,-257,12.15,.8,12.15]);
+   for(const dx of [-4,4])add("far-condenser-terminal","cylinder","dark",[x+dx,-3+height,-257,1.2,6,1.2]);
+   if(i<8)add("far-condenser-manifold","box","dark",[x+18,-3,-257,36,3,4]);
   }
   // The underslung transit deck is deliberately well below the kill plane.
   add("lower-campus-transit","box","dark",[0,-66,-86,165,7,24]);

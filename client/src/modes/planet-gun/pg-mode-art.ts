@@ -1,6 +1,7 @@
 import {createPgZombieBarricadeArt} from "./pg-zombie-barricade-art";
 import {createPgZombieWallBuyArt} from "./pg-zombie-wall-buy-art";
 import {createPgZombieForgeArt} from "./pg-zombie-forge-art";
+import {createPgZombiePowerArt} from "./pg-zombie-power-art";
 import {createPgZombieTonicArt} from "./pg-zombie-tonic-art";
 import {createPgZombieArsenalArt} from "./pg-zombie-arsenal-art";
 import type {GraphicsQuality} from "../../settings";
@@ -12,6 +13,7 @@ import {createAstronautVisual} from "../../astronaut";
 import type {PgInfectedKind} from "./pg-character-art";
 import {createPgInfectedIdentityArt} from "./pg-infected-identity-art";
 import {createPgModeDropArt} from "./pg-mode-drop-art";
+import {createPgObjectiveMarking} from "./pg-objective-markings";
 
 export const PG_MODE_ART_LIMITS={panels:64,effects:96,zombies:32,drones:12} as const;
 /** Presentation consumes current authoritative geometry. No collision or quality-dependent telegraphs. */
@@ -26,23 +28,29 @@ export function createPgModeArt(){
  const quarantineMaterial=new THREE.MeshStandardMaterial({color:0xf2ba62,emissive:0xe7993d,emissiveIntensity:.25,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide,roughness:.4});
  const materials:THREE.Material[]=[quarantineMaterial,panelMaterial,reinforcedMaterial,glow,droneMaterial];
  const geometries:THREE.BufferGeometry[]=[box,ring,sphere];
+ // Each fixed site has its own supported edges. Build only the active sites,
+ // retain them across snapshots and release them with the rest of the mode.
+ type Site = (typeof PG_OBJECTIVES.strike | typeof PG_OBJECTIVES.relay | typeof PG_OBJECTIVES.uplink)[number];
+ const markings = new Map<Site, THREE.BufferGeometry>();
  const textures:THREE.Texture[]=[];
  const securityCameras=createPgSiegeCameraArt(PG_SIEGE_CAMERAS);group.add(securityCameras.root);
  const barricades=createPgZombieBarricadeArt(PG_ZOMBIE_BARRICADE_SITES);group.add(barricades.root);
  const wallBuys=createPgZombieWallBuyArt(PG_ZOMBIE_WALL_BUYS);group.add(wallBuys.root);
  const arsenal=createPgZombieArsenalArt(PG_ZOMBIE_ARSENAL_SITE);group.add(arsenal.root);
  const forge=createPgZombieForgeArt(PG_ZOMBIE_FORGE_SITE),tonics=createPgZombieTonicArt(PG_ZOMBIE_TONIC_SOCKETS);group.add(forge.root,tonics.root);
+ const powerGuideMount=PG_ZOMBIE_WALL_BUYS.find(site=>site.id==="rack-nova");
+ const power=createPgZombiePowerArt(PG_OBJECTIVES.power,powerGuideMount);power.root.visible=false;group.add(power.root);
  const panels=Array.from({length:PG_MODE_ART_LIMITS.panels},()=>{const mesh=new THREE.Mesh(box,panelMaterial),health=new THREE.Mesh(box,glow);health.name="panel-integrity";health.position.set(0,.46,0);mesh.add(health);mesh.visible=false;group.add(mesh);return mesh;});
  const effects=Array.from({length:PG_MODE_ART_LIMITS.effects},()=>{
   const material=new THREE.MeshBasicMaterial({color:0x64d7f2,transparent:true,opacity:.35,depthWrite:false,side:THREE.DoubleSide});materials.push(material);
   const root=new THREE.Group(),boundary=new THREE.Mesh(ring,material),volume=new THREE.Mesh(sphere,material),core=new THREE.Mesh(box,material);root.add(boundary,volume,core);root.visible=false;group.add(root);return {root,boundary,volume,core,material};
  });
- const markers=Array.from({length:8},(_,i)=>{const root=new THREE.Group(),material=new THREE.MeshBasicMaterial({color:0x65d8f2,transparent:true,opacity:.85,depthWrite:false,side:THREE.DoubleSide});materials.push(material);const ground=new THREE.Mesh(ring,material);root.add(ground);root.visible=false;root.name=`pg-objective-${i}`;group.add(root);return {root,ground,material};});
+ const markers=Array.from({length:2},(_,i)=>{const root=new THREE.Group(),material=new THREE.MeshBasicMaterial({color:0x65d8f2,transparent:true,opacity:.94,depthWrite:false,side:THREE.FrontSide});materials.push(material);const ground=new THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>(ring,material);root.add(ground);root.visible=false;root.name=`pg-objective-${i}`;group.add(root);return {root,ground,material};});
  const labels=markers.map(({root})=>{
   if(typeof document==="undefined")return null;
-  const canvas=document.createElement("canvas");canvas.width=256;canvas.height=64;const ctx=canvas.getContext("2d");if(!ctx)return null;
+  const canvas=document.createElement("canvas");canvas.width=320;canvas.height=128;const ctx=canvas.getContext("2d");if(!ctx)return null;
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;textures.push(texture);
-  const material=new THREE.SpriteMaterial({map:texture,depthTest:true,depthWrite:false});materials.push(material);const sprite=new THREE.Sprite(material);sprite.position.y=2.25;sprite.scale.set(2,.5,1);root.add(sprite);return {ctx,texture,text:""};
+  const material=new THREE.SpriteMaterial({map:texture,depthTest:true,depthWrite:false});materials.push(material);const sprite=new THREE.Sprite(material);sprite.position.y=2.25;sprite.scale.set(2,.5,1);root.add(sprite);return {ctx,texture,sprite,text:""};
  });
  const charge=new THREE.Mesh(box,glow);charge.scale.set(.35,.25,.45);charge.name="pg-charge";charge.visible=false;group.add(charge);
  const drones=Array.from({length:PG_MODE_ART_LIMITS.drones},()=>{const mesh=new THREE.Mesh(box,droneMaterial);mesh.scale.set(.45,.2,.35);mesh.visible=false;group.add(mesh);return mesh;});
@@ -73,8 +81,28 @@ export function createPgModeArt(){
  const windup=new THREE.InstancedMesh(ring,glow,32);windup.name="pg-infected-windup";windup.count=0;windup.visible=false;windup.frustumCulled=false;group.add(windup);
  const matrix=new THREE.Object3D(),direction=new THREE.Vector3(),up=new THREE.Vector3(0,1,0);let disposed=false;
  const colorFor=(kind:string)=>kind==="heat"||kind==="breach"||kind==="electric"?0xff934b:kind==="gravity"||kind==="jammer"?0xb09aff:kind==="smoke"?0x8994ae:0x69d6f1;
+ const projectedLabel=new THREE.Vector3();
  const watchEntryObjects:readonly THREE.Object3D[]=Object.freeze([...markers[0].root.children]);
  return {group,
+  /** Keep the in-world pennant behind cover and clear of bottom HUD panels. */
+  placeLabels(camera:THREE.PerspectiveCamera,width:number,height:number):void{
+   if(!group.visible||!markers[0].root.visible&&!markers[1].root.visible)return;
+   camera.updateMatrixWorld();
+   for(const label of labels){
+    const sprite=label?.sprite;
+    if(!sprite?.parent?.visible)continue;
+    projectedLabel.copy(sprite.parent.position).add(sprite.position).applyMatrix4(camera.matrixWorldInverse);
+    const depth=-projectedLabel.z;
+    if(depth<=camera.near){sprite.visible=false;continue;}
+    const pixels=height*camera.projectionMatrix.elements[5]/(2*depth);
+    projectedLabel.applyMatrix4(camera.projectionMatrix);
+    const x=(1+projectedLabel.x)*width*.5;
+    const bottom=(1-projectedLabel.y)*height*.5+sprite.scale.y*pixels*.5;
+    const opacity=pgObjectiveLabelOpacity(width,height,x,bottom,sprite.scale.x*pixels*.5,depth);
+    sprite.material.opacity=opacity;
+    sprite.visible=opacity>0;
+   }
+  },
   /** Borrow the actual relay ground/label for targeted compilation without scene mutation. */
   watchEntryShaderObjects():readonly THREE.Object3D[]{return watchEntryObjects;},
   /** Call during loading, after world lights/fog and renderer quality are set.
@@ -101,13 +129,21 @@ export function createPgModeArt(){
     }
    }finally{body.clear();}
   },
-  update(snapshot:PgModeSnapshot|null,_localId:string,serverTime:number,quality:GraphicsQuality="medium",reducedMotion=false,arsenalOwner:string|null=null,forgeOwner:string|null=null){
+  update(snapshot:PgModeSnapshot|null,_localId:string,serverTime:number,quality:GraphicsQuality="medium",reducedMotion=false,arsenalOwner:string|null=null,forgeOwner:string|null=null,primaryEquipped=false){
    if(disposed)return;group.visible=!!snapshot;
    arsenal.update(snapshot?.id==="planetzombies"?snapshot.arsenal:null,serverTime,arsenalOwner,quality,reducedMotion);
    const survivor=snapshot?.id==="planetzombies"?snapshot.pilots[_localId]:null,job=snapshot?.id==="planetzombies"?snapshot.forge:null;
-   forge.update(snapshot?.id==="planetzombies"&&job?{phase:job.phase,weaponId:job.weaponId,ownerName:forgeOwner,tier:job.phase==="idle"?survivor?.upgrade??0:job.targetTier,startedAt:job.startedAt,completesAt:job.completesAt,price:job.phase==="idle"&&(survivor?.upgrade??3)<3?PG_ZOMBIE_PRICES.upgrade[survivor!.upgrade as 0|1|2]:null}:null,serverTime,quality,reducedMotion);
+   const price=survivor && survivor.upgrade<3 ? PG_ZOMBIE_PRICES.upgrade[survivor.upgrade as 0|1|2] : null;
+   forge.update(snapshot?.id==="planetzombies" && job ? {
+    phase:job.phase,weaponId:job.weaponId,ownerName:forgeOwner,
+    tier:job.phase==="idle"?survivor?.upgrade??0:job.targetTier,
+    startedAt:job.startedAt,completesAt:job.completesAt,price:job.phase==="idle"?price:null,
+    availability:!snapshot.power?"off":!survivor?.primaryUnlocked||!primaryEquipped?"standby":
+      price===null?"max":survivor.points>=price?"ready":"standby"
+   }:null,serverTime,quality,reducedMotion);
    barricades.update(snapshot?.id==="planetzombies"?snapshot.collision.panels:null);
    wallBuys.root.visible=snapshot?.id==="planetzombies";if(snapshot?.id==="planetzombies")wallBuys.update(snapshot.power,serverTime,quality,reducedMotion);
+   power.root.visible=snapshot?.id==="planetzombies";if(snapshot?.id==="planetzombies")power.update(snapshot.power);
    tonics.root.visible=snapshot?.id==="planetzombies";if(snapshot?.id==="planetzombies")tonics.update(true,survivor?.perks??[],serverTime,quality,reducedMotion);
    securityCameras.update(snapshot?.id==="planetsiege"?snapshot.cameras:null);
    drops.update(snapshot?.id==="planetstrike"?snapshot.drops:null);
@@ -120,12 +156,71 @@ export function createPgModeArt(){
     if(e.kind==="trip"&&e.end){direction.set(e.end.x-e.position.x,e.end.y-e.position.y,e.end.z-e.position.z);const length=direction.length();v.boundary.visible=false;v.core.visible=true;v.core.position.copy(direction).multiplyScalar(.5);v.core.position.y+=.15;v.core.scale.set(.035,length,.035);if(length>0)v.core.quaternion.setFromUnitVectors(up,direction.normalize());}
     if(e.kind==="heal"&&e.end){direction.set(e.end.x-e.position.x,e.end.y-e.position.y,e.end.z-e.position.z);const length=direction.length();v.boundary.visible=false;v.volume.visible=false;v.core.visible=length>0;v.material.color.setHex(0x69d6f1);v.core.position.copy(direction).multiplyScalar(.5);v.core.position.y+=1;v.core.scale.set(.045,length,.045);if(length>0)v.core.quaternion.setFromUnitVectors(up,direction.normalize());}
    }
-   const marker=(i:number,p:{x:number;y:number;z:number},radius:number,color:number,name:string)=>{const m=markers[i];m.root.visible=true;m.root.position.set(p.x,p.y+.04,p.z);m.ground.scale.setScalar(radius);m.material.color.setHex(color);m.root.name=`pg-objective-${name}`;const label=labels[i];if(label&&label.text!==name){label.text=name;label.ctx.clearRect(0,0,256,64);label.ctx.fillStyle="#111b36";label.ctx.fillRect(0,0,256,64);label.ctx.fillStyle="#d5edff";label.ctx.font="bold 25px sans-serif";label.ctx.textAlign="center";label.ctx.textBaseline="middle";label.ctx.fillText(name.replace("rack-","").toUpperCase(),128,32);label.texture.needsUpdate=true;}};
-   if(snapshot.id==="planetstrike"){PG_OBJECTIVES.strike.forEach((p,i)=>marker(i,p.position,p.radius,0xffc265,p.id));if(snapshot.charge.position){charge.visible=true;charge.position.copy(snapshot.charge.position);charge.position.y+=.18;}}
-   if(snapshot.id==="planetwatch"){const p=PG_OBJECTIVES.relay[snapshot.control.point%3];marker(0,p.position,p.radius,snapshot.control.contested?0xff6d55:snapshot.control.owner==="solar"?0xffb45c:0x5ae1f0,"relay");}
-   if(snapshot.id==="planetsiege"){const p=PG_OBJECTIVES.uplink[snapshot.site%2];marker(0,p.position,p.radius,0x65d8f2,"uplink");snapshot.drones.slice(0,drones.length).forEach((d,i)=>{drones[i].visible=d.hp>0;drones[i].position.copy(d.position);drones[i].rotation.y=d.yaw;});}
+   const marker=(index:number,site:Site,kind:"charge"|"relay"|"uplink",color:number,text:string)=>{
+    let geometry=markings.get(site);
+    if(!geometry){
+     geometry=createPgObjectiveMarking(kind,site);
+     markings.set(site,geometry);
+     geometries.push(geometry);
+    }
+    const {root,ground,material}=markers[index];
+    root.visible=true;
+    root.position.copy(site.position);
+    root.position.y+=.04;
+    root.name="pg-objective-"+("id" in site?site.id:kind);
+    ground.geometry=geometry;
+    material.color.setHex(color);
+    const label=labels[index];
+    const key=text+color;
+    if(!label||label.text===key)return;
+    label.text=key;
+    const {ctx,sprite,texture}=label;
+    // The pointed pennant belongs to the floor below, not the wall behind it.
+    sprite.position.y=2.30;
+    sprite.scale.set(1.64,.656,1);
+    ctx.clearRect(0,0,320,128);
+    const accent="#"+color.toString(16).padStart(6,"0");
+    ctx.font="900 43px sans-serif";
+    ctx.textAlign="center";
+    ctx.textBaseline="middle";
+    const half=Math.min(154,ctx.measureText(text).width/2+26);
+    ctx.beginPath();
+    ctx.roundRect(160-half,5,half*2,76,22);
+    ctx.fillStyle="#081532";
+    ctx.fill();
+    ctx.strokeStyle=accent;
+    ctx.lineWidth=5;
+    ctx.stroke();
+    ctx.fillStyle="#ffffff";
+    ctx.fillText(text,160,45,260);
+    ctx.beginPath();
+    ctx.moveTo(136,93);
+    ctx.lineTo(184,93);
+    ctx.lineTo(160,122);
+    ctx.closePath();
+    ctx.fillStyle=accent;
+    ctx.fill();
+    texture.needsUpdate=true;
+   };
+   if(snapshot.id==="planetstrike"){
+    PG_OBJECTIVES.strike.forEach((site,i)=>{
+     const planted=snapshot.charge.site===site.id;
+     marker(i,site,"charge",planted?0xff705d:0xffc265,planted?"LIVE "+site.id:"SITE "+site.id);
+     markers[i].root.visible=!snapshot.charge.site||planted;
+    });
+    if(snapshot.charge.position){charge.visible=true;charge.position.copy(snapshot.charge.position);charge.position.y+=.18;}
+   }
+   if(snapshot.id==="planetwatch"){
+    const {point,contested,owner}=snapshot.control;
+    const color=contested?0xff705d:owner==="solar"?0xffb45c:owner==="void"?0xba9aff:0x5ae1f0;
+    const title=contested?"CONTESTED":owner?owner.toUpperCase()+" · "+(point+1):"RELAY "+(point+1);
+    marker(0,PG_OBJECTIVES.relay[point%3],"relay",color,title);
+   }
+   if(snapshot.id==="planetsiege"){
+    marker(0,PG_OBJECTIVES.uplink[snapshot.site%2],"uplink",snapshot.capture>0?0xffb45c:0x65d8f2,"UPLINK "+(snapshot.site+1));
+    snapshot.drones.slice(0,drones.length).forEach((d,i)=>{drones[i].visible=d.hp>0;drones[i].position.copy(d.position);drones[i].rotation.y=d.yaw;});
+   }
    if(snapshot.id==="planetzombies"){
-    marker(0,PG_OBJECTIVES.power,.65,snapshot.power?0x65d8f2:0xffbf65,"power");marker(1,PG_ZOMBIE_FORGE_SITE.interaction,.8,0x65d8f2,"overcharge forge");
     const count=Math.min(32,snapshot.zombies.length);
     for(const state of motion){if(!state.id)continue;let present=false;for(let i=0;i<count;i++)if(snapshot.zombies[i].id===state.id&&snapshot.zombies[i].hp>0){present=true;break;}if(!present)state.id="";}
     for(let i=0;i<count;i++){const z=snapshot.zombies[i],parts=infected.get(z.kind)!;if(z.hp<=0)continue;const warning=z.windupUntil>serverTime;
@@ -147,6 +242,17 @@ export function createPgModeArt(){
     for(const parts of infected.values())for(const p of parts){p.mesh.visible=true;p.mesh.instanceMatrix.needsUpdate=true;}windup.visible=true;windup.instanceMatrix.needsUpdate=true;
    }
   },
-  dispose(){if(disposed)return;disposed=true;barricades.dispose();wallBuys.dispose();forge.dispose();tonics.dispose();arsenal.dispose();securityCameras.dispose();drops.dispose();group.removeFromParent();group.clear();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());for(const parts of infected.values())for(const p of parts)p.mesh.dispose();windup.dispose();}
+  dispose(){if(disposed)return;disposed=true;barricades.dispose();wallBuys.dispose();forge.dispose();power.dispose();tonics.dispose();arsenal.dispose();securityCameras.dispose();drops.dispose();group.removeFromParent();group.clear();geometries.forEach(g=>g.dispose());markings.clear();materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());for(const parts of infected.values())for(const p of parts)p.mesh.dispose();windup.dispose();}
  };
+}
+
+// Fade over the last two metres of approach and before the projected sprite
+// reaches either HUD corner. Neither the ground marking nor eligibility changes.
+export function pgObjectiveLabelOpacity(width:number,height:number,x:number,bottom:number,halfWidth:number,depth:number):number{
+ const compact=width<=700;
+ const margin=compact?12:THREE.MathUtils.clamp(width*.03,20,48);
+ const left=margin+(compact?136:232),right=margin+(compact?145:215);
+ const horizontal=Math.min(x-halfWidth-left,width-right-x-halfWidth);
+ const vertical=height-(compact?110:146)-bottom;
+ return THREE.MathUtils.smoothstep(depth,1.65,3.65)*THREE.MathUtils.smoothstep(Math.max(horizontal,vertical),0,36);
 }

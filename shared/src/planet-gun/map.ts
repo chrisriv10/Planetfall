@@ -1,3 +1,5 @@
+import {buildStationRooms} from "./interiors.js";
+import {furnitureHulls} from "../interior-kit.js";
 import {PG_BALANCE as B} from "./balance.js";
 import type {PgMap,PgSolid,PgSpawn,PgNavNode} from "./types.js";
 import type {Vec3} from "../index.js";
@@ -98,6 +100,12 @@ box("deck-rail-west","rail",-45.5,.65,0,.25,.65,37.5);
 box("deck-rail-east","rail",45.5,.65,0,.25,.65,37.5);
 box("deck-rail-north","rail",0,.65,-37.5,45.75,.65,.25);
 box("deck-rail-south","rail",0,.65,37.5,45.75,.65,.25);
+export const PG_INTERIORS=buildStationRooms(solids);
+for(const room of PG_INTERIORS)for(const [i,item] of room.items.entries()){
+  for(const [k,{position:p,size:d}] of furnitureHulls(item,room.y).entries()){
+    box("installed/"+room.id+"/"+item.kind+"-"+i+"-"+k,"structure",p.x,p.y,p.z,d.x/2,d.y/2,d.z/2);
+  }
+}
 const spawns:PgSpawn[]=[];for(const team of ["solar","void"] as const)for(let i=0;i<6;i++)spawns.push({id:`${team}-${i}`,team,position:v((team==="solar"?-1:1)*(i<3?40:36),0,[-27,0,29][i%3]),yaw:team==="solar"?-Math.PI/2:Math.PI/2});
 // Ground waypoints are visibility-linked once at map construction, not searched in 3D each frame.
 const ground:Vec3[]=[];
@@ -108,11 +116,16 @@ for(const [x,z]of [[-38,-11],[-32,-11],[-25,-3],[-25,3],[38,17.5],[28,17.5],[16,
 // ground anchors follow the existing corridor and the walkable first tread.
 // Keep the south corner inside the habitat; linking it to the exterior cuts a wall.
 for(const [x,z]of [[-33.8,-11],[-33.8,-1.9],[-31,-1.9],[-27.8,-1.9]]){const p=v(x,0,z);if(free(p))ground.push(p);}
+// Inside turns at the common room, repair bench, lab and service aisle.
+for(const [x,z] of [[-30.5,-14],[-30.5,-18.4],[-25,-15],[-22,-6.8],[-19,-4.6],
+  [-22,8.15],[-25,6.8],[24,9.8],[30.8,10],[27,19],[32,19],[30,24],[0,24],[-4,25.5]]){
+  const p=v(x,0,z);if(free(p))ground.push(p);
+}
 const navigation:PgNavNode[]=ground.map((position,id)=>({id,position,links:[]}));
 for(let a=0;a<navigation.length;a++)for(let b=a+1;b<navigation.length;b++){
  const from=navigation[a].position,to=navigation[b].position,dx=to.x-from.x,dz=to.z-from.z,d=Math.hypot(dx,dz);if(d>12||d<.1)continue;
  const origin=v(from.x,1,from.z),direction=v(dx/d,0,dz/d);
- if(solids.some(box=>{const hit=pgRayBox(origin,direction,{...box,half:{x:box.half.x+.46,y:box.half.y,z:box.half.z+.46}});return hit!==null&&hit<d;}))continue;
+ if(solids.some(box=>{const hit=pgRayBox(origin,direction,{...box,half:{x:box.half.x+.46,y:box.half.y+(box.id.startsWith("installed/")?1:0),z:box.half.z+.46}});return hit!==null&&hit<d;}))continue;
  navigation[a].links.push({to:b,kind:"walk"});navigation[b].links.push({to:a,kind:"walk"});
 }
 const nearest=(p:Vec3)=>navigation.filter(n=>n.position.y===0).sort((a,b)=>Math.hypot(a.position.x-p.x,a.position.z-p.z)-Math.hypot(b.position.x-p.x,b.position.z-p.z))[0].id;

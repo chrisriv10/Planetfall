@@ -9,54 +9,34 @@ export interface ReactorInteriorBounds { readonly min:Readonly<Vec3>; readonly m
  * The source structure must retain world Y; output/forbidden use local Y. */
 export function buildReactorInterior(structure: BrStructure, forbidden:readonly ReactorInteriorBounds[]=[], blocks:readonly BrMapBlock[]=BR_MAP_BLOCKS): ReactorInteriorPart[] {
   if (structure.id !== "helios-core" || structure.districtId !== "helios-reactor" || !structure.enterable) return [];
-  const dividerZ = structure.position.z + structure.size.z * .18;
-  const faceZ = dividerZ - .29;
-  const parts: ReactorInteriorPart[] = [];
-  const add = (finish: ReactorInteriorFinish, x: number, y: number, width: number, height: number, depth = .08) => {
-    const layer = finish === "energy" || finish === "warning" ? .14 : finish === "frame" ? .08 : .02;
-    parts.push({ finish, position: { x, y, z: faceZ - layer }, scale: { x: width, y: height, z: depth } });
-  };
-
-  // Legacy mirrored bay descriptors supply the retained control-panel shapes.
-  // Below, only the left bay is fitted to the literal authoritative back wall.
-  for (const side of [-1, 1]) {
-    const center = structure.position.x + side * 9.2;
-    add("frame", center, 4.72, 8.2, .18, .18);
-    add("frame", center, 1.38, 8.2, .18, .18);
-    add("frame", center - 4.01, 3.05, .18, 3.52, .18);
-    add("frame", center + 4.01, 3.05, .18, 3.52, .18);
-    add("panel", center, 3.05, 7.65, 2.92, .11);
-    add("energy", center, 4.25, 6.85, .12, .04);
-    add("warning", center, 1.88, 6.85, .09, .04);
-    for (let column = -1; column <= 1; column++) {
-      add("frame", center + column * 2.05, 3.12, 1.52, 1.72, .14);
-      add(column === 0 ? "energy" : "warning", center + column * 2.05, 3.3, 1.15, .72, .035);
-      for (let row = 0; row < 2; row++) add("energy", center + column * 2.05, 2.7 - row * .25, .82, .055, .035);
-    }
-  }
-  // Narrow vertical bus bars visually connect the controls to the reactor's
-  // overhead systems without appearing to be extra cover.
-  for (const x of [-14.7, -3.25, 3.25, 14.7]) {
-    add("frame", structure.position.x + x, 5.45, .28, 2.25, .12);
-    add("energy", structure.position.x + x, 5.45, .09, 1.88, .035);
-  }
-  // The old divider was removed from the authoritative tower plan. Mount a
-  // compact left control bay on its literal back wall instead. Inputs use
-  // world structure/block elevations; forbidden bounds and output use local Y.
   const wall=blocks.find(b=>b.id===`${structure.id}-back`&&b.kind==="wall"&&!b.rotation);
   if(!wall)return [];
   const wallFace=wall.position.z-wall.size.z/2;
   const center=structure.position.x-9.2;
-  const candidate=parts.slice(0,19).map(p=>({ ...p,
-    position:{x:center+(p.position.x-center)*.8,y:p.position.y+4,
-      z:wallFace-(p.finish==="panel"?.057:p.finish==="frame"?.102:.2)},
-    scale:{...p.scale,x:p.scale.x*.8}
-  }));
-  // Two existing bus pairs accompany this bay only; all right-bay hardware is
-  // omitted. No extra parts, materials, lights or authoritative cover.
-  for(const dx of [-3.55,3.55]){
-    candidate.push({finish:"frame",position:{x:center+dx,y:9.45,z:wallFace-.062},scale:{x:.28,y:2.25,z:.12}});
-    candidate.push({finish:"energy",position:{x:center+dx,y:9.45,z:wallFace-.135},scale:{x:.09,y:1.88,z:.025}});
+  const candidate:ReactorInteriorPart[]=[];
+  const add=(finish:ReactorInteriorFinish,x:number,y:number,width:number,height:number,depth:number,offset:number)=>
+    candidate.push({finish,position:{x:center+x,y,z:wallFace-offset},scale:{x:width,y:height,z:depth}});
+
+  // Two pressure cartridges flank a compact process display. The casing and
+  // manifolds share the old 23-piece wall bay and stay behind its outer face.
+  add("frame",0,8.72,6.56,.18,.18,.102);
+  add("frame",0,5.38,6.56,.18,.18,.102);
+  for(const side of [-1,1])add("frame",side*3.208,7.05,.144,3.52,.18,.102);
+  add("panel",0,7.05,6.12,2.92,.11,.057);
+  for(const side of [-1,1]) {
+    const x=side*2.02;
+    add("frame",x,7.04,1.04,2.48,.14,.102);
+    add("panel",x,7.04,.7,1.93,.025,.18);
+    add("energy",x,7.04,.12,1.52,.035,.2);
+    for(const y of [6.03,8.05])add("warning",x,y,1.12,.18,.035,.2);
+  }
+  add("frame",0,7.13,1.66,1.55,.14,.102);
+  add("energy",0,7.48,1.24,.48,.035,.2);
+  add("panel",-.2,6.98,.82,.09,.035,.2);
+  add("panel",.19,6.71,.82,.09,.035,.2);
+  for(const side of [-1,1]) {
+    add("frame",side*3.55,9.45,.28,2.25,.12,.062);
+    add("panel",side*3.55,9.45,.09,1.88,.025,.135);
   }
   const bounds=(p:ReactorInteriorPart):ReactorInteriorBounds=>({min:{x:p.position.x-p.scale.x/2,y:p.position.y-p.scale.y/2,z:p.position.z-p.scale.z/2},max:{x:p.position.x+p.scale.x/2,y:p.position.y+p.scale.y/2,z:p.position.z+p.scale.z/2}});
   const overlap=(a:ReactorInteriorBounds,b:ReactorInteriorBounds)=> (["x","y","z"] as const).every(k=>a.max[k]>b.min[k]-.08&&a.min[k]<b.max[k]+.08);

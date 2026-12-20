@@ -24,13 +24,15 @@
 }
 .lobby-hub-nav > button[id^="invite-"] { grid-column: 1 / -1; min-width: 0; min-height: 36px; padding: 8px 12px; font-size: .66rem; white-space: normal; }
 .result-actions > button[id^="career-"] { grid-column: 1 / -1; min-height: 38px; font-size: .73rem; }
-#results-screen .result-actions:has(> #find-another-match:not([hidden])) > :is(button[id^="career-"], #find-another-match) { grid-column: span 2; min-height: 42px; padding: 8px 12px; font-size: .73rem; }
-@media (max-width: 760px) {
-  #results-screen .result-actions:has(> #find-another-match:not([hidden])) > :is(button[id^="career-"], #find-another-match) { grid-column: span 1; }
-}
-@media (max-width: 420px) {
-  #results-screen .result-actions:has(> #find-another-match:not([hidden])) > :is(button[id^="career-"], #find-another-match) { grid-column: 1 / -1; }
-}
+#results-screen .result-actions { margin-top: 12px; }
+#results-screen .result-rematch { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding-bottom: 4px; }
+#results-screen .result-rematch .button { flex: 1; min-width: 0; min-height: 46px; }
+#results-screen #rematch-count { flex: 0 0 auto; max-width: 42%; color: #b8c7eb; font-size: .73rem; line-height: 1.4; }
+#results-screen .result-actions > .button { order: 2; min-height: 40px; padding: 9px 10px; font-size: .73rem; }
+#results-screen .result-actions > button[id^="career-"] { grid-column: auto; }
+#results-screen .result-actions > #find-another-match { order: 1; grid-column: 1 / -1; min-height: 42px; }
+[data-results-confirmation] { margin: 16px 0 10px; padding: 10px 12px; border-top: 1px solid #70f5ff33; color: #c9dbef; }
+[data-results-confirmation]:empty { display: none; }
 :is(#pr-results-screen, #pg-results-screen) :is(.pr-actions, .pg-actions) > button[id^="career-"] { flex: 1 1 100%; min-width: 0; font-size: .73rem; }
 :is(#results-screen, #br-results-screen, #pr-results-screen, #pg-results-screen) .experience-muted { overflow-wrap: anywhere; }
 @media (max-width: 420px) {
@@ -67,6 +69,54 @@
 .experience-hint p { margin: 6px 0 9px; font-size: .76rem; line-height: 1.5; }
 .experience-hint .button { pointer-events: auto; min-height: 32px; font-size: .7rem; }
 .experience-hint.is-inline { position: static; transform: none; width: 100%; margin: 12px 0; pointer-events: auto; }
+.experience-first-action {
+  position: fixed;
+  z-index: 70;
+  top: 142px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(360px, calc(100vw - 480px));
+  box-sizing: border-box;
+  padding: 10px 14px;
+  border: 1px solid #70f5ff40;
+  border-left: 3px solid #ffdc4f;
+  border-radius: 5px 12px 12px 5px;
+  background: #0c1435ed;
+  color: #f4f7ff;
+  font-size: .8rem;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: left;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.experience-first-action[hidden] { display: none; }
+body:has(.major-callout.visible, .modifier-reveal.visible, .br-event-banner.visible, .br-poi-arrival, .br-hud.active .br-loot-card:not([hidden])) .experience-first-action { visibility: hidden; }
+@media (min-width: 761px) and (min-height: 501px) {
+  body[data-game-family="planetfall"]:has(#hud.active) .experience-first-action { top: 85px; }
+  body:has(#results-screen.active) .toast-region {
+    top: 12px;
+    bottom: auto;
+    left: 50%;
+    right: auto;
+    width: min(600px, calc(100vw - 40px));
+    transform: translateX(-50%);
+  }
+}
+@media (max-width: 760px) {
+  .experience-first-action { top: 220px; width: min(360px, calc(100vw - 32px)); font-size: .75rem; }
+}
+@media (max-height: 500px) and (min-width: 541px) {
+  .experience-first-action { left: 12px; top: 132px; transform: none; width: min(220px, calc(50vw - 48px)); font-size: .72rem; padding: 8px 10px; }
+}
+/* Keep Royale guidance above the vitals and outside the pilot/reticle lane. */
+body[data-game-family="battle-royale"]:has(.br-hud.active) .experience-first-action {
+  top: auto;
+  bottom: clamp(202px, 26vh, 250px);
+  left: 12px;
+  transform: none;
+  width: min(280px, calc(50vw - 80px));
+}
 .experience-kicker { color: #70f5ff; font-weight: 800; overflow-wrap: anywhere; }
 .experience-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin: 18px 0; }
 .experience-summary > div, .experience-family-stat { padding: 12px; border: 1px solid #7a96cf33; border-radius: 10px; background: #050c254d; }

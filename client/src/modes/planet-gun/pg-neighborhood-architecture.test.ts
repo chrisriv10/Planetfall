@@ -9,6 +9,40 @@ type Feature={name:string;primitive:PgArtPrimitive;material:PgArtMaterial;p:PgAr
 function features(){const result:Feature[]=[];buildPgNeighborhoodArchitecture({add(name,primitive,material,p,r=[0,0,0],detail=false,tint){result.push({name,primitive,material,p,r,detail,tint});}});return result;}
 const overlaps=(a:PgArtPlacement,b:PgArtPlacement)=>[0,1,2].every(i=>Math.abs(a[i]-b[i])<(a[i+3]+b[i+3])/2-1e-6);
 describe("collision-backed neighborhood architecture",()=>{
+ it("integrates cool illumination and flush air-return cassettes without additional batch types",()=>{
+   const all=features();
+   expect(all.filter(f=>f.name.endsWith(":ceiling-service-well"))).toHaveLength(5);
+   for(const f of all.filter(f=>f.name.endsWith(":ceiling-lamp")))expect(f.material).toBe("cyan");
+   const rims=all.filter(f=>f.name==="relay-cap-rim");
+   expect(rims).toHaveLength(2);
+   for(const rim of rims)expect(rim.p[4]).toBeLessThan(.15);
+ });
+ it("uses paired domestic windows and slab-backed canopy cassettes without new batch types",()=>{
+   const all=features();
+   const shell=all.filter(f=>f.name.endsWith(":authored-habitat-shell"));
+   expect(shell.length).toBeGreaterThan(0);
+   for(const wall of new Set(shell.map(f=>f.name.split(":")[0]))){
+     expect(all.filter(f=>f.name===`${wall}:authored-glazing`).length).toBe(2*shell.filter(f=>f.name.startsWith(`${wall}:`)).length);
+   }
+   const slab=PG_MAP.solids.find(s=>s.id==="center-relay-canopy")!;
+   const cassettes=all.filter(f=>f.name==="relay-soffit-cassette"||f.name==="relay-roof-cassette"||f.name==="relay-roof-inset");
+   expect(cassettes).toHaveLength(12);
+   for(const f of cassettes){
+     expect(Math.abs(f.p[0]-slab.center.x)+f.p[3]/2).toBeLessThan(slab.half.x);
+     expect(Math.abs(f.p[2]-slab.center.z)+f.p[5]/2).toBeLessThan(slab.half.z);
+     expect(Math.abs(f.p[1]-slab.center.y)+f.p[4]/2).toBeLessThan(slab.half.y+.04);
+     expect(f.detail).toBe(false);
+   }
+ });
+ it("keeps the suite floor finish on its real gallery slab and below two centimetres",()=>{
+   const floor=PG_MAP.solids.find(s=>s.id==="west-upper-gallery")!;
+   for(const f of features().filter(f=>f.name.startsWith("nova-suite-floor:"))){
+     expect(Math.abs(f.p[0]-floor.center.x)+f.p[3]/2).toBeLessThan(floor.half.x);
+     expect(Math.abs(f.p[2]-floor.center.z)+f.p[5]/2).toBeLessThan(floor.half.z);
+     expect(f.p[1]-f.p[4]/2).toBeGreaterThan(floor.center.y+floor.half.y);
+     expect(f.p[1]+f.p[4]/2-(floor.center.y+floor.half.y)).toBeLessThan(.02);
+   }
+ });
  it("carries district colors on broad structural faces at Low while preserving signal hues",()=>{
    const all=features();
    for(const [name,tint] of [
@@ -51,7 +85,7 @@ describe("collision-backed neighborhood architecture",()=>{
    expect(all.some(f=>f.name==="nova-suite-north:window-reading-light")).toBe(true);
    expect(all.some(f=>f.name==="nova-suite-west:window-shade")).toBe(true);
    expect(all.some(f=>f.name==="ion-service-back:service-panel")).toBe(true);
-   const allowed=new Set(["box:dark:false","box:ivory:false","box:amber:false","box:glass:false","box:frame:false","box:cyan:false","box:frame:true","torus:frame:false","sphere:frame:false","box:ivory:true"]);
+   const allowed=new Set(["box:soffit:false","box:dark:false","box:ivory:false","box:amber:false","box:glass:false","box:frame:false","box:cyan:false","box:frame:true","torus:frame:false","sphere:frame:false","box:ivory:true"]);
    for(const f of all)expect(allowed.has(`${f.primitive}:${f.material}:${f.detail}`),f.name).toBe(true);
  });
  it("keeps new upholstered furniture and fixtures within four centimetres of real cover",()=>{
@@ -82,7 +116,7 @@ describe("collision-backed neighborhood architecture",()=>{
  });
  it("keeps meaningful architecture on Low and uses a bounded batch palette",()=>{
    const all=features(),batches=new Set(all.map(f=>`${f.primitive}:${f.material}:${f.detail}`));
-   expect(batches.size).toBeLessThanOrEqual(10);
+   expect(batches.size).toBeLessThanOrEqual(11); // Ten existing batches plus one shared porcelain soffit.
    for(const prefix of["nova-roof","nova-canopy","ion-gallery","ion-control","ion-tower","relay-cap","relay-soffit"])
      expect(all.some(f=>f.name.startsWith(prefix)&&!f.detail)).toBe(true);
    for(const f of all){expect(f.p.every(Number.isFinite)).toBe(true);expect(f.p.slice(3).every(n=>n>0)).toBe(true);}

@@ -42,6 +42,12 @@ export function createPrSolarArt(ctx:PrArtContext):PrRoundArt {
    for(let x=-hx+1;x<hx;x+=1.8)kit.add('energy-arm-vanes','box',high?'dark':'white',[x,hy*.12,face*(hz+.006),high?.14:.42,hy*.85,.004],parent);
   }
   kit.add('energy-arm-hub','cylinder','white',[0,hy+.004,0,hz*.78,.004,hz*.78],parent);
+  // Ceramic end guards and recessed contact faces retain the exact swept box.
+  for(const end of [-1,1]){
+   kit.add('energy-arm-endguard','box',high?'white':'dark',[end*(hx-.19),hy+.002,0,.36,.004,hz*1.9],parent);
+   kit.add('energy-arm-endcontact','box',high?'dark':'white',[end*(hx+.002),0,0,.004,hy*1.4,hz*1.45],parent);
+   kit.add('energy-arm-endbearing','cylinder','white',[end*(hx-.24),hy+.004,0,Math.min(.19,hz*.7),.004,Math.min(.19,hz*.7)],parent);
+  }
  }
  // Suspended turbine is entirely above reach; there is no false solid center post.
  const turbine=kit.group('solar-overhead-turbine');turbine.position.y=16;

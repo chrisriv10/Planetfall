@@ -1,3 +1,5 @@
+export type {Furniture as InteriorFurniture, Rect as InteriorRect} from "./interior-kit.js";
+export { blocks as interiorBlocksPoint, touches as interiorRectsTouch } from "./interior-kit.js";
 import type {PgClientToServerEvents,PgServerToClientEvents} from "./planet-gun/types.js";
 import type {CareerData} from "./career.js";
 export * from "./career.js";

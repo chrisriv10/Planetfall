@@ -14,7 +14,7 @@ function localLoot(structure:BrStructure){
     .map(socket=>({...socket,position:{...socket.position,y:socket.position.y-base}}));
 }
 
-export type ResidentialPart = { finish: "frame" | "panel" | "glass" | "light" | "accent" | "foliage"; position: Vec3; scale: Vec3; rotationX?: number;
+export type ResidentialPart = { finish: "frame" | "panel" | "glass" | "light" | "accent" | "foliage"; position: Vec3; scale: Vec3; rotationX?: number; rotationZ?: number; color?: number; lightColor?: "cyan" | "purple";
   role?: "lounge-chair" | "lounge-table" | "reception-counter" | "lobby-planter" | "wall-trim" };
 export type ResidentialSign = { text: string; position: Vec3; width: number };
 
@@ -124,6 +124,13 @@ export function buildResidentialEntranceWall(structure: BrStructure): Residentia
     add("glass",lateral,2.45,bayWidth-.55,1.45,.025);
     add("accent",lateral-side*(bayWidth*.28),1.15,.09,.58,.018);
     add("light",lateral,3.68,bayWidth-.42,.055,.018);
+    if(structure.archetype==="hotel") {
+      // Built-in dado panels give the blank entrance corners the same layered
+      // hotel vocabulary as the lounge. Everything stays on the solid wall.
+      add("accent",lateral,.68,bayWidth-.28,.28,.025);
+      for(const end of [-1,1])add("panel",lateral+end*(bayWidth*.37),1.19,.075,.64,.025);
+      add("frame",lateral,1.58,bayWidth-.38,.065,.12);
+    }
   }
   return parts;
 }
@@ -153,6 +160,44 @@ export function buildResidentialRampSkins(structure: BrStructure): ResidentialPa
   return parts;
 }
 
+/** Use the real ground slab and west alcove, up to the suite partition.
+ * The flush pile and contrasting woven edge sit just above the floor seams. */
+export function buildHotelLobbyFinishes(structure: BrStructure, roomStudy = false): ResidentialPart[] {
+  if (structure.id !== "comet-hotel-1" || !structure.enterable || structure.entrance !== "east") return [];
+  const blocks = localBlocks(structure);
+  const floor = blocks.find(block => block.id === structure.id + "-floor" && !block.rotation);
+  const wall = blocks.find(block => block.id === structure.id + "-south" && !block.rotation);
+  const divider = blocks.find(block => block.id === structure.id + "-room-lobby-left-level-1");
+  if (!floor || !wall || !divider) return [];
+  const parts: ResidentialPart[] = [];
+  const base = floor.position.y + floor.size.y / 2;
+  const west = floor.position.x - floor.size.x / 2 + .325;
+  const south = wall.position.z + wall.size.z / 2;
+  const add = (finish: ResidentialPart["finish"], x: number, y: number, z: number,
+    sx: number, sy: number, sz: number, color?: number) => parts.push({
+      finish, color, position: { x: west + x, y: base + y, z: south + z }, scale: { x: sx, y: sy, z: sz },
+    });
+  // A pair of inset rugs leaves both the loot socket and the through route clear.
+  if (!roomStudy) for (const [z, width, depth] of [[4.295, 4.4, 4.86], [10.675, 3.92, 5.89]]) {
+    add("panel", .36 + width / 2, .022, z, width, .006, depth, 0xbb8396);
+    add("panel", .36 + width / 2, .029, z, width - .34, .006, depth - .34, 0x82587c);
+  }
+  // A timber wainscot wraps the return to the actual room divider. Three
+  // glass lights run above the dado rather than a row of blank display boards.
+  const span = divider.position.x - divider.size.x / 2 - west - 1.6;
+  if (span < 6 || span > floor.size.x / 2) return [];
+  add("panel", 1.45 + span / 2, .97, .21, span, 1.94, .17, 0x965b6c);
+  add("panel", 1.45 + span / 2, 1.96, .26, span, .13, .21, 0xffc288);
+  add("frame", 1.45 + span / 2, 3.05, .13, span, 2.15, .21);
+  for (let bay = 0; bay < 3; bay++) {
+    const x = 1.45 + span * (bay + .5) / 3;
+    add("glass", x, 3.05, .254, span / 3 - .21, 1.83, .048);
+    add("panel", x, 3.05, .29, .075, 1.83, .044, 0xffbf91);
+    add("light", x, 4.02, .26, span / 3 - .18, .055, .058);
+  }
+  return parts;
+}
+
 /** Shallow lounge furniture against the west wall, away from the east stair.
  * Whole bays are omitted at doorways, dividers or loot, never partially clipped. */
 export function buildResidentialInterior(structure: BrStructure): {parts: ResidentialPart[]; signs: ResidentialSign[]} {
@@ -175,51 +220,55 @@ export function buildResidentialInterior(structure: BrStructure): {parts: Reside
     for(const side of [-1,1]) {
       const center=z+side*depth*.29, bay:ResidentialPart[]=[];
       const add=(finish:ResidentialPart["finish"],distance:number,y:number,dz:number,sx:number,sy:number,sz:number,role?:ResidentialPart["role"])=>
-        bay.push({finish,position:{x:wallFace+distance,y:floorY+y,z:center+dz},scale:{x:sx,y:sy,z:sz},role});
-      const bayHeight=structure.size.y/structure.floors-1;
-      // Broad wall bay and high lintel give these tall rooms human-scale layers.
-      add("panel",.03,bayHeight/2+.1,0,.04,bayHeight,4.25);
-      for(const end of [-1,1])add("frame",.075,bayHeight/2+.1,end*2.13,.09,bayHeight,.065);
-      add("frame",.07,bayHeight+.1,0,.1,.12,4.3);
-      if(structure.archetype==="hotel")for(const height of [1.22,3.72])
-        add("frame",.063,height,0,.025,.045,4.08,"wall-trim");
-      // Framed wall textile/artwork with an asymmetric orbital city motif.
-      add("frame",.085,2.42,0,.14,2.24,3.65);
-      add("glass",.17,2.42,0,.035,1.94,3.34);
-      for(let stripe=0;stripe<3;stripe++) {
-        add(stripe===1?"accent":"panel",.2,2.14+stripe*.25,-.88+stripe*.78,.025,.16,1.04);
-        add("panel",.21,2.68-stripe*.16,-.96+stripe*.65,.025,.4,.065);
-      }
-      if(structure.archetype==="hotel"){
-        // Two visibly independent lounge chairs and a small intervening table,
-        // not a continuous 3.6m seat slab. All remain in the old shallow bay.
-        for(const seat of [-1.16,1.16]){
-          add("frame",.44,.35,seat,.67,.1,1.04,"lounge-chair");
-          add("panel",.46,.47,seat,.64,.14,.96,"lounge-chair");
-          add("panel",.16,.82,seat,.2,.58,.96,"lounge-chair");
-          for(const end of [-1,1]){
-            add("frame",.44,.15,seat+end*.36,.42,.3,.09,"lounge-chair");
-            add("panel",.45,.66,seat+end*.54,.73,.12,.12,"lounge-chair");
+        bay.push({finish,position:{x:wallFace+distance,y:floorY+y,z:center+dz},scale:{x:sx,y:sy,z:sz},role,lightColor:finish==="light"?(structure.archetype==="hotel"?"purple":"cyan"):undefined});
+      const bayHeight=structure.archetype==="hotel"?Math.min(3.6,structure.size.y/structure.floors-1):structure.size.y/structure.floors-1;
+      if (structure.archetype === "hotel") {
+        const finish = (color: number) => { bay[bay.length - 1].color = color; };
+        for (const seat of [-1.08, 1.08]) {
+          add("frame", .46, .17, seat, .58, .34, .87, "lounge-chair");
+          add("panel", .47, .44, seat, .79, .18, 1.04, "lounge-chair");
+          finish(0xffbbc5);
+          add("accent", .226, .91, seat, .245, .99, 1.04, "lounge-chair");
+          bay[bay.length - 1].rotationZ = .12;
+          for (const end of [-1, 1]) {
+            add("accent", .47, .525, seat + end * .566, .79, .52, .18, "lounge-chair");
+            add("panel", .47, .817, seat + end * .566, .79, .075, .18, "lounge-chair");
+            finish(0xffb779);
           }
+          add("panel", .4, .775, seat, .18, .39, .79, "lounge-chair");
+          finish(0xffc68d);
         }
-        add("frame",.47,.19,0,.14,.34,.36,"lounge-table");
-        add("panel",.47,.4,0,.62,.08,.62,"lounge-table");
+        add("frame", .465, .245, 0, .25, .49, .31, "lounge-table");
+        add("panel", .465, .53, 0, .76, .1, .73, "lounge-table");
+        finish(0xffc78b);
+        add("panel", .45, .72, 0, .2, .29, .2, "lounge-table");
+        finish(0x58c0bd);
+        add("foliage", .45, .94, 0, .16, .2, .22, "lounge-table");
       }else{
+        add("panel",.03,bayHeight/2+.1,0,.04,bayHeight,4.25);
+        for(const end of [-1,1])add("frame",.075,bayHeight/2+.1,end*2.13,.09,bayHeight,.065);
+        add("frame",.07,bayHeight+.1,0,.1,.12,4.3);
+        add("frame",.085,2.42,0,.14,2.24,3.65);
+        add("glass",.17,2.42,0,.035,1.94,3.34);
+        for(let stripe=0;stripe<3;stripe++) {
+          add(stripe===1?"light":"panel",.2,2.14+stripe*.25,-.88+stripe*.78,.025,.16,1.04);
+          add("panel",.21,2.68-stripe*.16,-.96+stripe*.65,.025,.4,.065);
+        }
         // Housing retains its communal bench vocabulary, scaled against the
         // shared ~2m astronaut: .53m seat top and 1.07m back top rather than
         // the former .62m / 1.23m oversized arrangement.
         add("frame",.43,.36,0,.7,.12,3.6);
         for(const end of [-1,1]) {
           add("frame",.43,.14,end*1.4,.46,.28,.16);
-          add("panel",.45,.62,end*1.72,.78,.14,.2);
+          add("accent",.45,.62,end*1.72,.78,.14,.2);
           add("frame",.45,.48,end*1.72,.58,.2,.13);
         }
         for(const seat of [-1,0,1]) {
           add("panel",.46,.45,seat*1.07,.64,.16,1.01);
-          add("panel",.16,.82,seat*1.07,.2,.5,1.01);
+          add("accent",.16,.82,seat*1.07,.2,.5,1.01);
         }
       }
-      for(const end of [-1,1]) {
+      if (structure.archetype !== "hotel") for(const end of [-1,1]) {
         add("frame",.16,2.56,end*2.04,.22,.74,.19);
         add("light",.285,2.56,end*2.04,.025,.46,.08);
       }
@@ -228,25 +277,38 @@ export function buildResidentialInterior(structure: BrStructure): {parts: Reside
     }
     if(floor===0&&clearBay(z,1.75,floorY)) {
       const add=(finish:ResidentialPart["finish"],distance:number,y:number,dz:number,sx:number,sy:number,sz:number,role?:ResidentialPart["role"])=>
-        parts.push({finish,position:{x:wallFace+distance,y:floorY+y,z:z+dz},scale:{x:sx,y:sy,z:sz},role});
+        parts.push({finish,position:{x:wallFace+distance,y:floorY+y,z:z+dz},scale:{x:sx,y:sy,z:sz},role,lightColor:finish==="light"?(structure.archetype==="hotel"?"purple":"cyan"):undefined});
       add("frame",.13,1.62,0,.22,2.8,3.35);
       add("panel",.265,1.62,0,.08,2.58,3.1);
       if(structure.archetype==="hotel") {
-        add("frame",.34,2.01,0,.1,1.35,2.62);
-        add("glass",.4,2.01,0,.025,1.13,2.38);
-        for(let row=0;row<3;row++) {
-          add(row===0?"accent":"panel",.42,2.35-row*.32,-.2,.018,.09,1.35);
-          add("light",.43,2.35-row*.32,.9,.018,.09,.11);
+        const paint = (color: number) => { parts[parts.length - 1].color = color; };
+        paint(0x684971);
+        // Keep the key fittings compact, with no proscenium around the desk.
+        for (const end of [-1, 1]) {
+          add("panel", .33, 1.23, end * 1.52, .085, 2.1, .085, "wall-trim");
+          paint(0xe79e68);
         }
-        // Leg-supported reception counter; open underneath, wall backed, and
-        // shorter than the former floating shelf. No new floor island/collider.
-        add("frame",.46,1.07,0,.62,.15,2.72,"reception-counter");
-        add("panel",.48,1.165,0,.56,.04,2.56,"reception-counter");
-        for(const end of [-1,1]){
-          add("frame",.46,.535,end*1.16,.45,1.07,.12,"reception-counter");
-          add("panel",.7,.61,end*1.16,.035,.72,.085,"reception-counter");
+        for (const row of [2.075, 2.59]) {
+          add("frame", .365, row, 0, .14, .4, 2.77);
+          for (let column = -2; column <= 2; column++) {
+            add("panel", .46, row, column * .547, .069, .29, .452);
+            paint((column === 1) === (row > 2.3) ? 0xfccc89 : 0xb18389);
+          }
         }
-        add("light",.785,.96,0,.025,.045,1.35,"reception-counter");
+        add("frame", .475, 1.07, 0, .78, .15, 2.72, "reception-counter");
+        add("panel", .48, 1.165, 0, .76, .04, 2.56, "reception-counter");
+        paint(0xffeab7);
+        for (const end of [-1,1]) {
+          add("frame", .46, .535, end * 1.16, .63, 1.07, .21, "reception-counter");
+          add("panel", .787, .55, end * 1.16, .055, .89, .16, "reception-counter");
+          paint(0xffc483);
+        }
+        add("panel", .69, .56, 0, .14, .88, 2.16, "reception-counter");
+        paint(0x9e6076);
+        add("frame", .59, 1.29, -.66, .14, .21, .25);
+        add("frame", .59, 1.54, -.66, .165, .43, .76);
+        add("glass", .685, 1.54, -.66, .032, .35, .675);
+        add("light", .705, 1.53, -.66, .019, .04, .36);
       } else {
         // Housing gets parcel compartments, not another hotel kiosk.
         for(let row=0;row<3;row++)for(const col of [-1,1]) {
@@ -255,7 +317,7 @@ export function buildResidentialInterior(structure: BrStructure): {parts: Reside
           add("accent",.4,.75+row*.78,col*.73+.4,.025,.08,.18);
         }
       }
-      signs.push({text:structure.archetype==="hotel"?"CHECK IN":"PARCELS",position:{x:wallFace+.28,y:floorY+3.32,z},width:2.7});
+      signs.push({text:structure.archetype==="hotel"?"CHECK IN":"PARCELS",position:{x:wallFace+(structure.archetype==="hotel"?.32:.28),y:floorY+2.96,z},width:1.72});
     }
     // Paired planted light-wells give the ground-floor service wall a real
     // lobby composition instead of leaving the check-in/parcel bay floating
@@ -263,7 +325,7 @@ export function buildResidentialInterior(structure: BrStructure): {parts: Reside
     // counter, central combat route, authored dividers and loot sockets.
     if(floor===0&&clearBay(z,3.05,floorY)) {
       const add=(finish:ResidentialPart["finish"],distance:number,y:number,dz:number,sx:number,sy:number,sz:number)=>
-        parts.push({finish,position:{x:wallFace+distance,y:floorY+y,z:z+dz},scale:{x:sx,y:sy,z:sz},role:"lobby-planter"});
+        parts.push({finish,position:{x:wallFace+distance,y:floorY+y,z:z+dz},scale:{x:sx,y:sy,z:sz},role:"lobby-planter",lightColor:finish==="light"?"cyan":undefined});
       for(const side of [-1,1]) {
         const center=side*2.48;
         add("frame",.42,.25,center,.72,.5,.82);
@@ -279,8 +341,8 @@ export function buildResidentialInterior(structure: BrStructure): {parts: Reside
     }
     // High mounted wayfinding is readable from the stair landing, not a false door.
     const signZ=z-depth*.29;
-    signs.push({text:floor===0?(structure.archetype==="hotel"?"HOTEL LOUNGE":"RESIDENT LOUNGE"):`LEVEL ${String(floor+1).padStart(2,"0")}`,
-      position:{x:wallFace+.25,y:floorY+Math.min(4,structure.size.y/structure.floors-.85),z:signZ},width:3.1});
+    if (floor > 0) signs.push({text:`LEVEL ${String(floor+1).padStart(2,"0")}`,
+      position:{x:wallFace+(structure.archetype==="hotel"?.02:.25),y:floorY+Math.min(structure.archetype==="hotel"?3.4:4,structure.size.y/structure.floors-.85),z:signZ},width:structure.archetype==="hotel"?2.1:3.1});
   }
   return {parts,signs};
 }

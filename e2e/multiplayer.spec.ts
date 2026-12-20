@@ -244,7 +244,7 @@ test("Battle Royale lobby stays usable while its renderer module loads", async (
     await page.goto("/play/");
     await page.getByLabel("Name",{exact:true}).fill("Loading Pilot");
     await selectExperimentalFamily(page,"battle-royale");
-    await page.getByRole("button", { name: "Create PlanetRoyale Room" }).click();
+    await page.locator("#home-screen").getByRole("button", { name: "Create Room", exact: true }).click();
     await expect(page.locator("#br-lobby-screen")).toBeVisible();
     await expect.poll(() => moduleRequested).toBe(true);
     // Deliberately keep the renderer unavailable until these real room/UI
@@ -271,7 +271,7 @@ test("Battle Royale creates an isolated room and enters the Starliner drop", asy
   await page.reload();
   await page.getByLabel("Name",{exact:true}).fill("Star Pilot");
   await selectExperimentalFamily(page,"battle-royale");
-  await page.getByRole("button", { name: "Create PlanetRoyale Room" }).click();
+  await page.locator("#home-screen").getByRole("button", { name: "Create Room", exact: true }).click();
   await expect(page.locator("#br-lobby-screen")).toBeVisible();
   await expect(page.locator("#br-team-list")).toContainText("Star Pilot");
   await expect(page.locator("#br-player-target")).toHaveValue("40");
@@ -285,6 +285,9 @@ test("Battle Royale creates an isolated room and enters the Starliner drop", asy
   await expect.poll(() => page.evaluate(() => (window as unknown as { __PLANETFALL_BR_DEBUG__?: () => { phase: string; players: unknown[]; crateCount: number } }).__PLANETFALL_BR_DEBUG__?.().phase), { timeout: 9000 }).toBe("ship");
   await expect(page.locator("#br-storm-copy")).toHaveText("DROP PHASE");
   await expect(page.locator("#br-storm-timer")).toHaveText("—");
+  const firstAction = page.locator(".experience-first-action");
+  await expect(firstAction).toContainText("jump from the Starliner");
+  await expect(firstAction).toBeVisible();
   const state = await page.evaluate(() => (window as unknown as { __PLANETFALL_BR_DEBUG__: () => { players: unknown[]; crateCount: number; world:{shipVisible:boolean;islandObjects:number} } }).__PLANETFALL_BR_DEBUG__());
   expect(state.players).toHaveLength(10);
   expect(state.crateCount).toBeGreaterThanOrEqual(19);
@@ -332,9 +335,11 @@ test("Battle Royale creates an isolated room and enters the Starliner drop", asy
   }, { timeout: 4_000 }).toBe(true);
   const landed = await pilot();
   expect(landed.alive).toBe(true);
+  await expect(firstAction).toContainText("Look for a weapon");
 
   await page.keyboard.press("m");
   await expect(page.getByRole("img", { name: "Orbital Isle terrain, roads, building footprints and entrances" })).toBeVisible();
+  await expect(firstAction).toBeHidden();
   await expect(page.locator("#br-map-canvas .br-map-poi")).toHaveCount(9);
   await page.keyboard.press("m");
   await expect(page.getByRole("img", { name: "Orbital Isle terrain, roads, building footprints and entrances" })).toBeHidden();
@@ -454,6 +459,11 @@ test("the cannon guide marks its predicted planet impact", async ({ page }) => {
   await moveTo(page, (state) => state.cannons.find((cannon) => cannon.planetId === local.planetId)!.position, 3.7);
   await aimAt(page, () => target.position);
   await expect.poll(async () => (await debugState(page)).trajectoryMarkerVisible).toBe(true);
+  const firstAction = page.locator(".experience-first-action");
+  await expect(firstAction).toContainText("Aim at a rival planet");
+  await fireCannon(page);
+  await expect(firstAction).toBeHidden();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("planetfall.player-guide.v1") ?? "{}").firstActions?.planetfall)).toBe(true);
   expect(browserErrors).toEqual([]);
 });
 
@@ -469,7 +479,7 @@ test("two players can create, join, ready, and start", async ({ browser }) => {
   await expect(host.getByRole("button", { name: "Create Room" })).toBeEnabled();
   await expect(host.getByLabel("Name",{exact:true})).toHaveValue("Nova");
   await host.getByRole("button", { name: "Create Room" }).click();
-  await expect(host.getByRole("heading", { name: "Crew" })).toBeVisible();
+  await expect(host.locator("#lobby-screen").getByRole("heading", { name: "PLANETFALL", exact: true })).toBeVisible();
   await expect.poll(async () => (await debugState(host)).lobbyAvatarCount).toBe(1);
   await host.getByRole("button", { name: /PLANET PASS/ }).click();
   await expect(host.getByRole("heading", { name: "Planet Pass" })).toBeVisible();
@@ -511,7 +521,7 @@ test("a human can raid, steal, shove, sabotage, and resume cannon play", async (
   await Promise.all([host.goto("/play/"), guest.goto("/play/")]);
   await host.getByLabel("Name",{exact:true}).fill("Chris");
   await host.getByRole("button", { name: "Create Room" }).click();
-  await expect(host.getByRole("heading", { name: "Crew" })).toBeVisible();
+  await expect(host.locator("#lobby-screen").getByRole("heading", { name: "PLANETFALL", exact: true })).toBeVisible();
   await expect(host.locator("#lobby-code")).not.toHaveText("------");
   const code = (await host.locator("#lobby-code").textContent())!;
   await guest.getByLabel("Name",{exact:true}).fill("Nova");
@@ -814,7 +824,7 @@ test("the host can start one clearly revealed Chaos modifier", async ({ browser 
   await guest.getByLabel("Name",{exact:true}).fill("Luna");
   await guest.getByLabel("Room code").fill(code);
   await guest.getByRole("button", { name: "Join Room" }).click();
-  await expect(guest.getByRole("heading", { name: "Crew" })).toBeVisible();
+  await expect(guest.locator("#lobby-screen").getByRole("heading", { name: "PLANETFALL", exact: true })).toBeVisible();
   await expect(guest.getByText("Vega")).toBeVisible();
   await host.locator("#mode-chaos").click();
   await expect(host.locator("#mode-chaos")).toHaveClass(/selected/);

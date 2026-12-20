@@ -1,3 +1,4 @@
+import { createColonyInteriors } from "../../interiors/colony-interiors";
 import * as THREE from "three";
 import { brAuthoredDeckHeight } from "@planetfall/shared";
 import { buildBrRoofMassing } from "@planetfall/shared";
@@ -33,11 +34,12 @@ import { buildBrWreckEngineMounts } from "./br-wreck-engines";
 import { buildBrDoorwayParts, buildBrFreightPilasters } from "./br-facade-attachments";
 import { brPlazaUvScale } from "./br-plaza-finish";
 import { BR_COLONY_DECK_COLOR } from "./br-district-palette";
-import { buildBrLandformColors, buildBrLandformBlend, configureBrLandformMaterial } from "./br-landform-finish";
+import { brColonyFinish, buildBrColonySurfaces, type BrColonySurfaceFinish } from "./br-colony-art";
+import { buildBrLandformPlantingColors, buildBrLandformBlend, configureBrLandformMaterial } from "./br-landform-finish";
 import { brAuthoredWallFinish } from "./br-authored-wall-finish";
 import { buildBrUtilityCoverBatches } from "./br-utility-cover-finish";
 import { buildBrConnectiveGreens } from "./br-connective-greens";
-import { buildBrFacadeLeds } from "./br-facade-leds";
+import { brRestoredFacadeLedColor, buildBrEntranceLeds, buildBrFacadeLeds } from "./br-facade-leds";
 import { buildBrFacadeSign, getBrFacadeSignText } from "./br-facade-signs";
 import { buildBrRoadBends } from "./br-road-bends";
 import { buildNovaEntrancePaving } from "./br-entrance-paving";
@@ -47,12 +49,13 @@ import { buildReactorFloorChannels } from "./br-reactor-floor";
 import { buildNexusPlaza } from "./br-nexus-plaza";
 import { buildBrRoadMarkings } from "./br-road-markings";
 import { spinBrMachinery } from "./br-machinery";
+import { createBrTransitOrbit } from "./br-transit-craft";
 import { freezeBrStaticTransforms } from "./br-static-transforms";
 import { buildGrowhouseRoof } from "./br-growhouse";
 import { buildRetailInterior } from "./br-retail-interiors";
 import { buildInteriorSurfaces } from "./br-interior-surfaces";
 import { buildFunctionalInterior } from "./br-functional-interiors";
-import { buildResidentialInterior, buildResidentialCeiling, buildResidentialLandingMarkers, buildResidentialServiceWall, buildResidentialEntranceWall, buildResidentialRampSkins } from "./br-residential-interiors";
+import { buildHotelLobbyFinishes, buildResidentialInterior, buildResidentialCeiling, buildResidentialLandingMarkers, buildResidentialServiceWall, buildResidentialEntranceWall, buildResidentialRampSkins } from "./br-residential-interiors";
 import { buildCargoCrane, buildIndustrialRoof } from "./br-industrial";
 import { buildWreckRoof, buildWreckInterior } from "./br-wreck";
 import { buildBrWreckPanelIdentity } from "./br-wreck-panel-identity";
@@ -81,7 +84,9 @@ import { buildPerimeterArmor } from "./br-perimeter-armor";
 import { buildDeckTransitions, type DeckTransitionPart } from "./br-deck-transitions";
 import { buildBrSectorFields, type BrSectorFieldPart } from "./br-sector-fields";
 import { buildBrLandingZoneMarkings, type BrLandingMarkingFinish } from "./br-landing-zone-markings";
-import { buildMallAtriumWalls } from "./br-mall-atrium-walls";
+import { buildMallArcade, buildMallShopfrontSigns } from "./br-mall-atrium-walls";
+import { buildBrRoofServiceUnits, createBrRoofServiceGeometry, type BrRoofServiceFamily } from "./br-building-architecture";
+import { buildFoundryInterior } from "./br-foundry-interior";
 import { buildConnectiveClusters, type ConnectiveClusterPart } from "./br-connective-clusters";
 import { buildBrCorridorGroves, type BrCorridorGrovePart } from "./br-corridor-groves";
 import { buildBrIslandDeckGeometry } from "./br-island-deck";
@@ -91,7 +96,7 @@ import { buildBrAuthoredDistrictProps, type BrDistrictPropPart } from "./br-auth
 import { buildBrContextVehiclePlacements } from "./br-context-placements";
 import { buildBrNovaStreetscape } from "./br-nova-streetscape";
 import { buildBrEastRimStreetscape } from "./br-east-rim-streetscape";
-import { buildBrAcademyStreetscape } from "./br-academy-streetscape";
+import { buildBrAcademyPromenade } from "./br-academy-streetscape";
 import { createBrAcademyLowerFrontage } from "./br-academy-lower-frontage";
 import { buildBrSolarServiceFrontage, type SolarServicePart } from "./br-solar-service-frontage";
 import { buildBrShipworksStreetscape } from "./br-shipworks-streetscape";
@@ -103,7 +108,7 @@ import {
   type BrAuthoredSecondaryPart
 } from "./br-authored-secondary-dressing";
 import { buildBrSouthShipworksDressing, type BrSouthShipworksPart } from "./br-south-shipworks-dressing";
-import { buildBrSouthTerminalDressing, type BrSouthTerminalPart } from "./br-south-terminal-dressing";
+import { buildBrTerminalCrown, buildBrSouthTerminalBoardingSigns, buildBrSouthTerminalDressing, type BrSouthTerminalPart } from "./br-south-terminal-dressing";
 
 export type BrPoiLabel = { sprite: THREE.Sprite; position: THREE.Vector3 };
 
@@ -122,9 +127,17 @@ type MatrixSpec = {
   rotationY?: number;
   rotationX?: number;
   rotationZ?: number;
+  color?: THREE.Color;
 };
 
 const position = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
+// Selected facade fields retain the original low-light saturation beneath
+// the bright fixtures while using the same pane and structural batches.
+const restoredFacadePaint=new Map([
+  ["#65c9ff",new THREE.Color(0x7a9de8)],
+  ["#ff6bba",new THREE.Color(0xc895b4)],
+  ["#ee7ac4",new THREE.Color(0xb48cce)],
+]);
 
 export class BrWorldRenderer {
   readonly root = new THREE.Group();
@@ -133,6 +146,7 @@ export class BrWorldRenderer {
   readonly materials = new BrMaterialLibrary();
 
   private readonly geometries = new Set<THREE.BufferGeometry>();
+  private readonly roofServiceGeometries = new Map<BrRoofServiceFamily, THREE.BufferGeometry>();
   private readonly districtDetails: DistrictDetail[] = [];
   private readonly animated: THREE.Object3D[] = [];
   private readonly presentationDisposers: Array<() => void> = [];
@@ -151,8 +165,9 @@ export class BrWorldRenderer {
   private readonly qualityStreetscapes: Array<Record<GraphicsQuality, THREE.Group>> = [];
   private quality: GraphicsQuality;
   private disposed = false;
+  private interiors?: ReturnType<typeof createColonyInteriors>;
 
-  constructor(quality: GraphicsQuality, fixedWorld = false, overview = false) {
+  constructor(quality: GraphicsQuality, fixedWorld = false, overview = false, private readonly installed = true) {
     this.quality = quality;
     this.root.name = "orbital-isle";
     this.buildSurface();
@@ -172,6 +187,10 @@ export class BrWorldRenderer {
     }
     this.buildTerraceDetails();
     this.buildArchitecture();
+    if (this.installed) {
+      this.interiors = createColonyInteriors();
+      this.root.add(this.interiors.root);
+    }
     this.buildDistricts();
     this.buildGreenways();
     this.buildSecondaryLocations();
@@ -180,6 +199,11 @@ export class BrWorldRenderer {
     this.buildConnectiveDressing();
     this.buildSouthShipworksDressing();
     this.buildSouthTerminalDressing();
+    const transit = createBrTransitOrbit();
+    this.root.add(transit.pivot);
+    this.animated.push(transit.pivot);
+    this.presentationDisposers.push(transit.dispose);
+    transit.pivot.visible=this.quality!=="low";
     this.buildConnectiveClusters();
     this.buildSectorFields();
     this.buildRoadsideInfrastructure();
@@ -202,6 +226,9 @@ export class BrWorldRenderer {
     if (this.roadsideDetail) this.roadsideDetail.visible = quality !== "low";
     if (this.southShipworksDetail) this.southShipworksDetail.visible = quality !== "low";
     if (this.southTerminalEnhancedDetail) this.southTerminalEnhancedDetail.visible = quality !== "low";
+    for (const object of this.animated) {
+      if (object.name === "south-terminal-orbit") object.visible = quality !== "low";
+    }
     for (const tiers of this.qualityStreetscapes) for (const tier of ["low", "medium", "high"] as const) {
       tiers[tier].visible = tier === quality;
     }
@@ -232,7 +259,7 @@ export class BrWorldRenderer {
       geometry.setIndex(new THREE.BufferAttribute(h.indices.slice(),1));
       geometry.setAttribute("uv",new THREE.Float32BufferAttribute(Array.from(h.vertices).flatMap((value,index)=>index%3===0?[value/8,h.vertices[index+2]/8]:[]),2));
       geometry.computeVertexNormals();
-      const colors=buildBrLandformColors(h,deckTint);
+      const colors=buildBrLandformPlantingColors(h,deckTint);
       geometry.setAttribute("color",new THREE.BufferAttribute(colors,3));
       geometry.setAttribute("landformBlend",new THREE.BufferAttribute(buildBrLandformBlend(h),1));
       const mesh=new THREE.Mesh(geometry,material);
@@ -262,6 +289,7 @@ export class BrWorldRenderer {
     // High keeps a full nearby neighborhood rather than activating most of the
     // 1 km island at once. Distant shells still preserve skyline and landmark
     // silhouettes; only facade/interior/prop layers use this tighter budget.
+    this.interiors?.update(camera);
     const maxDetailDistance = QUALITY_PRESETS[this.quality].worldDetailDistance;
     for (const detail of this.districtDetails) {
       const distance = camera.position.distanceTo(detail.center);
@@ -275,6 +303,7 @@ export class BrWorldRenderer {
     }
     for (let index = 0; index < this.animated.length; index++) {
       const object = this.animated[index];
+      if (!object.visible || (this.quality === "low" && object.name === "foundry-turbopump")) continue;
       const speed = Number(object.userData.rotationSpeed ?? .0002);
       spinBrMachinery(object, now * speed + Number(object.userData.rotationOffset ?? 0), object.userData.rotationAxis ?? "y");
       if (object.userData.pulse) {
@@ -303,6 +332,9 @@ export class BrWorldRenderer {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.interiors?.root.removeFromParent();
+    this.interiors?.dispose();
+    this.interiors=undefined;
     for (const dispose of this.presentationDisposers) dispose();
     this.presentationDisposers.length = 0;
     // Geometry/material disposal does not release per-object instance buffers.
@@ -475,15 +507,15 @@ export class BrWorldRenderer {
     roadGeometry.setAttribute("uv",new THREE.Float32BufferAttribute(roadUvs,2));roadGeometry.computeVertexNormals();
     const pavement=new THREE.Mesh(roadGeometry,this.materials.surface("road",4));pavement.name="continuous-road-network";pavement.receiveShadow=true;this.root.add(pavement);
     this.addInstances(this.root, this.materials.unitBox, this.materials.get("sidewalk"), curbs, false);
-    this.addInstances(this.root, this.materials.unitBox, this.materials.get("energyCyan"), edgeLights, false);
+    this.addInstances(this.root, this.materials.unitBox, this.materials.get("brushedMetal"), edgeLights, false);
     this.addInstances(this.root, this.materials.unitBox, this.materials.surface("sidewalk",5), dashMatrices, false);
     this.addInstances(this.root, this.materials.unitBox, this.materials.surface("structuralWhite",5), crossings, false);
     this.addInstances(this.root, this.materials.unitChamferedBox, this.materials.get("industrialOrange"), medians, false);
     this.addInstances(this.root, this.materials.unitBox, this.materials.get("structuralDark"), lampPosts, false);
-    this.addInstances(this.root, this.materials.unitBox, this.materials.get("energyCyan"), lampBulbs, false);
+    this.addInstances(this.root, this.materials.unitBox, this.materials.get("windowLit"), lampBulbs, false);
     this.addInstances(this.root,this.materials.unitBox,this.materials.get("brushedMetal"),gradeEdges,false);
     this.addInstances(this.root,this.materials.unitBox,this.materials.get("structuralDark"),gradeSupports,false);
-    this.addInstances(this.root,this.materials.unitBox,this.materials.get("energyCyan"),gradeLights,false);
+    this.addInstances(this.root,this.materials.unitBox,this.materials.get("windowLit"),gradeLights,false);
   }
 
   private buildGameplayGeometry(overview=false): void {
@@ -492,6 +524,7 @@ export class BrWorldRenderer {
     const slabGeometries=new Map<string,THREE.BufferGeometry>();
     const batches=new Map<string,{geometry:THREE.BufferGeometry;material:THREE.Material;blocks:typeof BR_MAP_BLOCKS[number][]}>();
     for (const block of BR_MAP_BLOCKS) {
+      if(block.id.startsWith("installed/"))continue;
       const bridgePier=block.id.startsWith("bridge-pier-");
       const greenwayTrunk=(block.id.startsWith("greenway-")||block.id.startsWith("landform-"))&&block.id.endsWith("-trunk");
       const authoredVisible=bridgePier||greenwayTrunk||block.kind==="platform"||block.kind==="ramp"||block.kind==="cover"||(block.kind==="wall"&&(overview||block.id.includes("-room-")||block.id.includes("-retaining-")))||(overview&&block.kind==="building");
@@ -567,6 +600,7 @@ export class BrWorldRenderer {
   }
 
   private buildArchitecture(): void {
+    const finishes = new Map<string, THREE.MeshStandardMaterial>();
     for (const poi of [...BR_POIS,...BR_SECONDARY_LOCATIONS]) {
       const group = new THREE.Group();
       group.name = `detail-${poi.id}`;
@@ -588,11 +622,13 @@ export class BrWorldRenderer {
       const windowsLit: MatrixSpec[] = [];
       const facadePlants: MatrixSpec[] = [];
       const roofUnits: MatrixSpec[] = [];
+      const roofServices = new Map<BrRoofServiceFamily, MatrixSpec[]>();
       const roofEdges: MatrixSpec[] = [], roofAccents: MatrixSpec[] = [], roofSolar: MatrixSpec[] = [], roofVents: MatrixSpec[] = [];
       const doorFrames: MatrixSpec[] = [];
       const interiorProps: MatrixSpec[] = [];
       const facadePanels: MatrixSpec[] = [];
       const facadeLeds: MatrixSpec[] = [];
+      const restoredFacadeLeds=new Map<string,MatrixSpec[]>();
       const interiorDark: MatrixSpec[] = [];
       const interiorLights: MatrixSpec[] = [];
       const railings: MatrixSpec[] = [];
@@ -604,6 +640,7 @@ export class BrWorldRenderer {
       const displayGlass: MatrixSpec[] = [];
       const mallEnergyPurple: MatrixSpec[] = [], mallEnergyCyan: MatrixSpec[] = [];
       const floorSeams: MatrixSpec[] = [], floorTrim: MatrixSpec[] = [];
+      const interiorSurfaces: Record<BrColonySurfaceFinish, MatrixSpec[]> = {floor:[],ceiling:[],inlay:[]};
       const entrancePavers: MatrixSpec[] = [], entranceInsets: MatrixSpec[] = [], entranceDrains: MatrixSpec[] = [];
       const reactorFrames: MatrixSpec[] = [], reactorPanels: MatrixSpec[] = [], reactorEnergy: MatrixSpec[] = [], reactorWarnings: MatrixSpec[] = [];
       const growFrames: MatrixSpec[] = [], growGlass: MatrixSpec[] = [], growBases: MatrixSpec[] = [];
@@ -618,6 +655,14 @@ export class BrWorldRenderer {
         // the district group supplies its fixed world elevation. Gameplay,
         // collision and loot continue using the real elevated structure.
         const visualStructure:BrStructure={...structure,position:{...structure.position,y:0}};
+        for (const part of buildBrRoofServiceUnits(visualStructure)) {
+          const batch = roofServices.get(part.family) ?? [];
+          batch.push({
+            position: position(part.position.x, part.position.y + structure.position.y - poi.position.y, part.position.z),
+            scale: position(part.scale.x, part.scale.y, part.scale.z),
+          });
+          roofServices.set(part.family, batch);
+        }
         const roofLoot=BR_LOOT_SOCKETS.find(socket=>socket.structureId===structure.id&&socket.kind==="roof");
         const visualRoofLoot=roofLoot?{...roofLoot,position:{...roofLoot.position,y:roofLoot.position.y-structure.position.y}}:undefined;
         const roofTargets:Record<BrRoofPart["finish"],MatrixSpec[]>={edge:roofEdges,accent:roofAccents,solar:roofSolar,vent:roofVents};
@@ -640,9 +685,15 @@ export class BrWorldRenderer {
           position: position(part.position.x, part.position.y, part.position.z),
           scale: position(part.scale.x, part.scale.y, part.scale.z)
         });
-        for(const part of buildInteriorSurfaces(structure)) (part.finish==="seam"?floorSeams:floorTrim).push({
+        for(const part of buildInteriorSurfaces(structure)) if(!this.installed || part.rotationX===undefined) (part.finish==="seam"?floorSeams:floorTrim).push({
           position:position(part.position.x,part.position.y-structure.position.y,part.position.z),scale:position(part.scale.x,part.scale.y,part.scale.z),rotationX:part.rotationX
         });
+        for (const part of buildBrColonySurfaces(structure, BR_MAP_BLOCKS)) {
+          interiorSurfaces[part.finish].push({
+            position: position(part.position.x, part.position.y - poi.position.y, part.position.z),
+            scale: position(part.scale.x, part.scale.y, part.scale.z),
+          });
+        }
         const civicIdentity=buildBrNorthCivicIdentity(structure);
         const identityTargets={structuralDark:roofEdges,interiorWall:interiorProps,windowDark:displayGlass,
           brushedMetal:roofUnits,energyCyan:mallEnergyCyan,energyPurple:mallEnergyPurple,
@@ -658,7 +709,8 @@ export class BrWorldRenderer {
           // Retail helpers already return height relative to the structure's
           // deck. The district group supplies world elevation once.
           position:position(part.position.x,part.position.y,part.position.z),
-          scale:position(part.scale.x,part.scale.y,part.scale.z)
+          scale:position(part.scale.x,part.scale.y,part.scale.z),
+          color:part.color === undefined ? undefined : new THREE.Color(part.color)
         });
         for(const label of retail.signs) {
           const sign=this.materials.createMountedSign(label.text,{border:poi.color});
@@ -689,16 +741,25 @@ export class BrWorldRenderer {
             else retailTargets[part.finish].push(spec);
           }
         }
-        for (const part of buildMallAtriumWalls(visualStructure)) {
+        for (const part of buildMallArcade(visualStructure)) {
           const spec = {
             position: position(part.position.x, part.position.y, part.position.z),
-            scale: position(part.scale.x, part.scale.y, part.scale.z)
+            scale: position(part.scale.x, part.scale.y, part.scale.z),
+            rotationX: part.rotationX, rotationZ: part.rotationZ,
+            color: part.color === undefined ? undefined : new THREE.Color(part.color)
           };
           if (part.finish === "energyPurple") mallEnergyPurple.push(spec);
           else if (part.finish === "energyCyan") mallEnergyCyan.push(spec);
           else retailTargets[part.finish].push(spec);
         }
-        for (const skin of buildMallRampSkins(visualStructure)) {
+        for (const label of buildMallShopfrontSigns(visualStructure)) {
+          const sign=this.materials.createMountedSign(label.text,{border:label.text==="LUNAR GOODS"?"#71e6ff":"#bf8dff"});
+          sign.position.set(label.position.x,label.position.y,label.position.z);
+          sign.rotation.y=label.rotationY;
+          sign.scale.set(label.width,label.height,1);
+          group.add(sign);
+        }
+        for (const skin of this.installed ? [] : buildMallRampSkins(visualStructure)) {
           for (const part of skin.parts) {
             const spec = {
               position: position(part.position.x, part.position.y, part.position.z),
@@ -723,7 +784,7 @@ export class BrWorldRenderer {
             else railings.push(spec);
           }
         }
-        const residential=buildResidentialInterior(visualStructure);
+        const residential=this.installed ? { parts: [], signs: [] } : buildResidentialInterior(visualStructure);
         const landingMarkers=buildResidentialLandingMarkers(visualStructure);
         for(const part of landingMarkers.parts) retailTargets[part.finish].push({position:position(part.position.x,part.position.y,part.position.z),scale:position(part.scale.x,part.scale.y,part.scale.z)});
         for(const label of landingMarkers.signs) {
@@ -731,8 +792,14 @@ export class BrWorldRenderer {
           sign.position.set(label.position.x,label.position.y,label.position.z);
           sign.scale.set(label.width,.55,1);group.add(sign);
         }
-        for(const part of [...buildResidentialCeiling(visualStructure),...buildResidentialServiceWall(visualStructure),...buildResidentialEntranceWall(visualStructure),...buildResidentialRampSkins(visualStructure),...residential.parts])
-          retailTargets[part.finish].push({position:position(part.position.x,part.position.y,part.position.z),scale:position(part.scale.x,part.scale.y,part.scale.z),rotationX:part.rotationX});
+        for(const part of [...buildResidentialCeiling(visualStructure),...buildResidentialServiceWall(visualStructure),...buildResidentialEntranceWall(visualStructure),...(this.installed ? [] : buildResidentialRampSkins(visualStructure)),...buildHotelLobbyFinishes(visualStructure, this.installed),...residential.parts])
+          (part.lightColor==="cyan"?mallEnergyCyan:part.lightColor==="purple"?mallEnergyPurple:retailTargets[part.finish])
+            .push({
+              position:position(part.position.x,part.position.y,part.position.z),
+              scale:position(part.scale.x,part.scale.y,part.scale.z),
+              rotationX:part.rotationX, rotationZ:part.rotationZ,
+              color:part.color === undefined ? undefined : new THREE.Color(part.color)
+            });
         for(const label of residential.signs) {
           const sign=this.materials.createMountedSign(label.text,{border:"#8ca6b8"});
           sign.position.set(label.position.x,label.position.y,label.position.z);sign.rotation.y=Math.PI/2;
@@ -747,9 +814,10 @@ export class BrWorldRenderer {
         for (const part of buildDistantFacadeParts(visualStructure)) {
           distantWindows.push({ position: position(part.position.x,part.position.y,part.position.z), scale: position(part.scale.x,part.scale.y,part.scale.z) });
         }
+        const facadeLedStart=facadeLeds.length, facadePanelStart=facadePanels.length;
         this.architectureMatrices(
-          visualStructure, shells, columns, trims, windowsDark, windowsLit, roofUnits, doorFrames,
-          interiorProps, interiorDark, interiorLights, railings, massing, glassVolumes, accentVolumes, machinery, facadePlants, structure, solarCorners, solarShells, solarBacking, facadePanels, facadeLeds
+          group, visualStructure, shells, columns, trims, windowsDark, windowsLit, roofUnits, doorFrames,
+          interiorProps, interiorDark, interiorLights, railings, massing, glassVolumes, accentVolumes, machinery, facadePlants, structure, solarCorners, solarShells, solarBacking, facadePanels, facadeLeds, mallEnergyCyan
         );
         // Control hardware must mount to the real wall and clear the complete
         // existing interior kit. Both helper output and exclusions use local Y.
@@ -768,10 +836,24 @@ export class BrWorldRenderer {
             });
           }
         }
-        for(const part of buildBrFacadeLeds(visualStructure))facadeLeds.push({
-          position:position(part.position.x,part.position.y,part.position.z),
-          scale:position(part.scale.x,part.scale.y,part.scale.z)
-        });
+        const restoredColor=brRestoredFacadeLedColor(visualStructure);
+        const hotelReference=visualStructure.id==="comet-hotel-1";
+        const restored:MatrixSpec[]=hotelReference?facadeLeds.splice(facadeLedStart):[];
+        const paint=restoredColor&&restoredFacadePaint.get(restoredColor);
+        if(paint)for(let part=facadePanelStart;part<facadePanels.length;part++)facadePanels[part].color=paint;
+        for(const part of buildBrFacadeLeds(visualStructure)){
+          const spec={
+            position:position(part.position.x,part.position.y,part.position.z),
+            scale:position(part.scale.x,part.scale.y,part.scale.z)
+          };
+          (restoredColor&&!hotelReference?restored:facadeLeds).push(spec);
+        }
+        if(!hotelReference||!restored.length)for(const part of buildBrEntranceLeds(visualStructure)){
+          (restoredColor?restored:facadeLeds).push({
+            position:position(part.position.x,part.position.y,part.position.z),
+            scale:position(part.scale.x,part.scale.y,part.scale.z)
+          });
+        }
         const signText = getBrFacadeSignText(structure);
         const signLayout = signText ? buildBrFacadeSign(structure, signText) : null;
         if (signLayout) {
@@ -798,16 +880,34 @@ export class BrWorldRenderer {
           for(let batch=0;batch<structureBatches.length;batch++)for(let part=batchStarts[batch];part<structureBatches[batch].length;part++)structureBatches[batch][part].position.y+=relativeHeight;
           for(let child=childStart;child<group.children.length;child++)group.children[child].position.y+=relativeHeight;
         }
+        if(restoredColor&&restored.length){
+          const batch=restoredFacadeLeds.get(restoredColor)??[];
+          for(const part of restored){
+            part.position.y+=relativeHeight;
+            batch.push(part);
+          }
+          restoredFacadeLeds.set(restoredColor,batch);
+        }
       }
       this.addInstances(silhouette, this.materials.unitBox, this.materials.districtShell(poi.color), shells, true);
       this.addInstances(group, this.materials.unitBox, this.materials.districtFacade(poi.color), facadePanels, false);
       this.addInstances(group, this.materials.unitBox, this.materials.led(poi.color), facadeLeds, false);
+      for(const [color,parts] of restoredFacadeLeds)
+        this.addInstances(group,this.materials.unitBox,this.materials.led(color,true),parts,false);
       this.addInstances(group, this.materials.unitChamferedBox, this.materials.get("structuralDark"), columns, false);
       this.addInstances(group, this.materials.unitBox, this.materials.accent(poi.color, .12), trims, false);
       this.addInstances(group, this.materials.unitBox, this.materials.get(poi.style === "farm" ? "growGlass" : "windowDark"), windowsDark, false);
       this.addInstances(group, this.materials.unitBox, this.materials.get(poi.style === "farm" ? "growGlass" : "facadeWindowLit"), windowsLit, false);
       this.addInstances(group, this.materials.unitOctahedron, this.materials.get("grass"), facadePlants, false);
       this.addInstances(group, this.materials.unitBox, this.materials.get("brushedMetal"), roofUnits, false);
+      for (const [family, parts] of roofServices) {
+        let geometry = this.roofServiceGeometries.get(family);
+        if (!geometry) {
+          geometry = this.geometry(createBrRoofServiceGeometry(family));
+          this.roofServiceGeometries.set(family, geometry);
+        }
+        this.addInstances(group, geometry, this.materials.get("brushedMetal"), parts, false);
+      }
       this.addInstances(group, this.materials.unitBox, this.materials.get("structuralDark"), roofEdges, false);
       this.addInstances(group, this.materials.unitBox, this.materials.accent(poi.color,.06), roofAccents, false);
       this.addInstances(group, this.materials.unitBox, this.materials.get("solarPanel"), roofSolar, false);
@@ -821,6 +921,21 @@ export class BrWorldRenderer {
       this.addInstances(group, this.materials.unitBox, this.materials.get("energyCyan"), mallEnergyCyan, false);
       this.addInstances(group, this.materials.unitBox, this.materials.surface("paintedMetal",2), floorSeams, false);
       this.addInstances(group, this.materials.unitBox, this.materials.surface("sidewalk",2), floorTrim, false);
+      const roomPalette = brColonyFinish(poi.style);
+      for (const finish of Object.keys(interiorSurfaces) as BrColonySurfaceFinish[]) {
+        if (!interiorSurfaces[finish].length) continue;
+        const color = roomPalette[finish];
+        const key = finish + color;
+        let material = finishes.get(key);
+        if (!material) {
+          material = this.materials.own(new THREE.MeshStandardMaterial({
+            color, roughness:.91, metalness:.02, emissive:finish==="ceiling"?color:0x000000, emissiveIntensity:.16,
+            polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-1,
+          }));
+          finishes.set(key,material);
+        }
+        this.addInstances(group,this.materials.unitBox,material,interiorSurfaces[finish],false);
+      }
       this.addInstances(group, this.materials.unitBox, this.materials.surface("sidewalk",6), entrancePavers, false);
       this.addInstances(group, this.materials.unitBox, this.materials.surface("concrete",6), entranceInsets, false);
       this.addInstances(group, this.materials.unitBox, this.materials.surface("paintedMetal",7), entranceDrains, false);
@@ -859,6 +974,7 @@ export class BrWorldRenderer {
   }
 
   private architectureMatrices(
+    group: THREE.Group,
     structure: BrStructure,
     shells: MatrixSpec[],
     columns: MatrixSpec[], trims: MatrixSpec[], darkWindows: MatrixSpec[], litWindows: MatrixSpec[],
@@ -867,7 +983,7 @@ export class BrWorldRenderer {
     accentVolumes: MatrixSpec[], machinery: MatrixSpec[], facadePlants: MatrixSpec[], sourceStructure: BrStructure,
     solarCorners:Record<SolarServicePart["finish"],MatrixSpec[]>,
     solarShells:Record<SolarServicePart["finish"],MatrixSpec[]>,
-    solarBacking:MatrixSpec[], facadePanels:MatrixSpec[], facadeLeds:MatrixSpec[]
+    solarBacking:MatrixSpec[], facadePanels:MatrixSpec[], facadeLeds:MatrixSpec[], cyanFixtureLights:MatrixSpec[]
   ): void {
     const { x, z } = structure.position;
     const { x: width, y: height, z: depth } = structure.size;
@@ -906,22 +1022,18 @@ export class BrWorldRenderer {
     for (const part of buildBrFacadeSkin(structure,solarFrontage)) {
       (part.identityLed ? facadeLeds : facadeTargets[part.finish]).push({position: position(part.position.x, part.position.y, part.position.z), scale: position(part.scale.x, part.scale.y, part.scale.z)});
     }
+    for(const part of buildBrTerminalCrown(structure)) {
+      const batch = { frame: columns, glass: darkWindows, metal: roofUnits, led: facadeLeds }[part.finish];
+      batch.push({position: new THREE.Vector3().copy(part.position), scale: new THREE.Vector3().copy(part.scale)});
+    }
     // The facade helper owns clear solid-wall accent intervals. Legacy bars at
     // fixed fractions of the shell crossed those panels and display glazing.
-    if (!["crash-fuselage", "thruster-foundry", "zero-spire"].includes(structure.id) && (structure.archetype !== "greenhouse" || structure.roofAccess) && !["warehouse", "hangar"].includes(structure.archetype)) {
-    roofUnits.push({ position: position(x - width * .2, height + .7, z + depth * .18), scale: position(Math.min(6, width * .22), 1.4, Math.min(4.5, depth * .2)) });
-    roofUnits.push({ position: position(x + width * .22, height + .42, z - depth * .16), scale: position(Math.min(3.5, width * .16), .8, Math.min(5, depth * .24)) });
-    roofUnits.push({ position: position(x, height + .32, z), scale: position(width * .58, .58, depth * .36) });
-    }
     // Keep the authored roof exposed instead of covering it with a bright slab.
     for (const side of [-1, 1]) {
       columns.push({position:position(x, height + .25, z + side * depth / 2),scale:position(width,.28,.6)});
       columns.push({position:position(x + side * width / 2, height + .25,z),scale:position(.6,.28,depth)});
     }
     if (height > 15 && !["thruster-foundry","zero-spire"].includes(structure.id)) {
-      roofUnits.push({ position: position(x, height + 1.15, z), scale: position(width * .36, 1.65, depth * .42) });
-      const crownWidth = structure.style === "city" ? width * .5 : width * .38;
-      roofUnits.push({ position: position(x - width * .12, height + 2.25, z + depth * .06), scale: position(crownWidth, .58, depth * .28) });
       trims.push({ position: position(x + width * .19, height + 2.62, z - depth * .08), scale: position(width * .22, .2, depth * .2) });
     }
     // The facade helper supplies measured bay fins and belt courses. Generic
@@ -949,11 +1061,10 @@ export class BrWorldRenderer {
       trims.push({position:position(x,height+5.9,z),scale:position(3.5,.18,.18)});
     }else if(structure.archetype==="greenhouse"){
       trims.push({position:position(x,height+1.2,z),scale:position(width*.72,.28,depth*.72)});
-    }else if(!["thruster-foundry","zero-spire"].includes(structure.id)&&(structure.archetype==="tower"||structure.archetype==="hotel")){
-      roofUnits.push({position:position(x,height+3.1,z),scale:position(width*.42,3.8,depth*.4)});
+
     }
     this.addArchetypeMassing(structure, massing, glassVolumes, accentVolumes, machinery, roofUnits, railings);
-    this.addInteriorKit(structure, interiorProps, interiorDark, interiorLights, sourceStructure);
+    this.addInteriorKit(group, structure, interiorProps, interiorDark, interiorLights, cyanFixtureLights, sourceStructure);
   }
 
   private addArchetypeMassing(
@@ -984,7 +1095,7 @@ export class BrWorldRenderer {
       // Service ribs are mounted outside the back wall by buildExteriorServiceParts.
       // The old solid annex occupied an entire strip of the playable interior.
     } else if (structure.archetype === "apartment" || structure.archetype === "hotel" || structure.archetype === "tower") {
-      const targets = { massing, machinery, accent: accents };
+      const targets = { massing, machinery: massing, accent: accents };
       for (const part of buildBrRoofMassing(structure)) targets[part.finish].push({
         position: position(part.position.x, part.position.y, part.position.z),
         scale: position(part.size.x, part.size.y, part.size.z)
@@ -1021,11 +1132,49 @@ export class BrWorldRenderer {
     }
   }
 
-  private addInteriorKit(structure: BrStructure, light: MatrixSpec[], dark: MatrixSpec[], emissive: MatrixSpec[], sourceStructure: BrStructure): void {
+  private addInteriorKit(group: THREE.Group, structure: BrStructure, light: MatrixSpec[], dark: MatrixSpec[], emissive: MatrixSpec[], cyanFixtureLights: MatrixSpec[], sourceStructure: BrStructure): void {
     if (!structure.enterable) return;
     // Complete, geometry-supported replacements own these two interiors.
     // Declined layouts keep the established kit rather than becoming bare.
     if(buildBrNorthCivicIdentity(sourceStructure).supported)return;
+    const foundry = buildFoundryInterior(sourceStructure);
+    if (foundry.supported) {
+      const finishes = { panel: light, frame: dark, light: emissive };
+      // Each wall pump has one pivot. Keep the eight blades in a single batch
+      // and let the district apply the same elevation as the fixed casing.
+      const pumps = new Map<number, { pivot: THREE.Group; blades: MatrixSpec[] }>();
+      for (const part of foundry.parts) {
+        const spec: MatrixSpec = {
+          position: position(part.position.x, part.position.y, part.position.z),
+          scale: position(part.scale.x, part.scale.y, part.scale.z),
+          rotationZ: part.rotationZ,
+          color: part.color === undefined ? undefined : new THREE.Color(part.color),
+        };
+        const center = part.rotorCenter;
+        if (!center) {
+          (part.lightColor === "cyan" ? cyanFixtureLights : finishes[part.finish]).push(spec);
+          continue;
+        }
+        let pump = pumps.get(center.y);
+        if (!pump) {
+          const pivot = new THREE.Group();
+          pivot.position.copy(center);
+          pivot.name = "foundry-turbopump";
+          pivot.userData.rotationSpeed = .00036;
+          pivot.userData.rotationAxis = "z";
+          pump = { pivot, blades: [] };
+          pumps.set(center.y, pump);
+        }
+        spec.position.sub(center);
+        pump.blades.push(spec);
+      }
+      for (const { pivot, blades } of pumps.values()) {
+        this.addInstances(pivot, this.materials.unitBox, this.materials.get("interiorWall"), blades, false);
+        group.add(pivot);
+        this.animated.push(pivot);
+      }
+      return;
+    }
     if (structure.id === "crash-fuselage") {
       const targets={panel:light,frame:dark,light:emissive};
       for(const part of buildBrWreckPanelIdentity(structure, buildWreckInterior(structure))) targets[part.finish].push({
@@ -1057,10 +1206,12 @@ export class BrWorldRenderer {
         // Structural wall bays give tall rooms scale without introducing false
         // cover into the floor plan. All detail stays within .9m of the wall.
         dark.push({position:position(x,ceiling-.65,wallZ),scale:position(width-1.8,.28,.21)});
-        for(const offset of [-.45,-.15,.15,.45]) {
+        if (structure.id !== "void-anchor") for(const offset of [-.45,-.15,.15,.45]) {
           dark.push({position:position(x+width*offset,base+floorHeight/2,wallZ),scale:position(.19,floorHeight-.9,.26)});
         }
-        for(const offset of [-.3,0,.3]) {
+        // Tall mall perimeter bays already provide finished, collider-backed
+        // display walls. The generic boards sit in front of that glazing.
+        if (structure.id !== "comet-hotel-1" && !(archetype === "mall" && structure.size.y >= 10)) for(const offset of [-.3,0,.3]) {
           const board = {position:position(x+width*offset,base+2.1,wallZ-side*.1),scale:position(width*.23,Math.min(2.5,floorHeight-1.5),.12)};
           light.push(board); originalBoards.push(board);
           if(serviceRoom){
@@ -1155,8 +1306,11 @@ export class BrWorldRenderer {
       for(const [key,parts] of batches){
         const [geometry,finish]=key.split(":");
         const mesh=geometry==="octahedron"?this.materials.unitOctahedron:geometry==="cylinder"?this.materials.unitCylinder:this.materials.unitBox;
-        const material=finish==="canopy"?this.materials.canopy():this.materials.get(finish as "soil"|"energyCyan"|"energyPurple"|"grass");
-        this.addInstances(tier,mesh,material,parts.map(p=>({position:position(p.position.x,p.position.y,p.position.z),scale:position(p.scale.x,p.scale.y,p.scale.z),rotationY:p.rotationY})),false);
+        const material=finish==="canopy"?this.materials.greenwayCanopy():this.materials.get(finish as "soil"|"sidewalk"|"grass");
+        this.addInstances(tier,mesh,material,parts.map(p=>({
+          position:position(p.position.x,p.position.y,p.position.z),scale:position(p.scale.x,p.scale.y,p.scale.z),
+          rotationY:p.rotationY,rotationZ:p.rotationZ,color:p.color===undefined?undefined:new THREE.Color(p.color),
+        })),false);
       }
       tiers[quality]=tier;group.add(tier);
     }
@@ -1229,7 +1383,7 @@ export class BrWorldRenderer {
   private buildRaisedStreetscapes(): void {
     this.addRaisedStreetscapeGroup("nova-streetscape", buildBrNovaStreetscape, position(-175, 0, -135));
     this.addRaisedStreetscapeGroup("east-rim-streetscape", buildBrEastRimStreetscape, position(418, 12, 105));
-    this.addRaisedStreetscapeGroup("academy-streetscape", buildBrAcademyStreetscape, position(-272, 12, 235));
+    this.addRaisedStreetscapeGroup("academy-streetscape", buildBrAcademyPromenade, position(-272, 12, 235));
     this.addRaisedStreetscapeGroup("south-shipworks-streetscape", buildBrShipworksStreetscape, position(190, 6, -392));
     // The lower dorm frontage stays at world height. Its shallow skins belong
     // to the existing retaining wall, never a second raised neighborhood.
@@ -1268,7 +1422,7 @@ export class BrWorldRenderer {
     const tiers = {} as Record<GraphicsQuality, THREE.Group>;
     for (const quality of ["low", "medium", "high"] as const) {
       const tierGroup = new THREE.Group(); tierGroup.name = `${name}-${quality}`; tierGroup.visible = quality === this.quality;
-      const batches = new Map<string, BrDistrictPropPart[]>();
+      const batches = new Map<string, (BrDistrictPropPart & {rotationZ?:number; color?:number})[]>();
       for (const composition of build(quality)) for (const part of composition.parts) {
         const key = `${part.geometry}:${part.finish}:${part.surface}`;
         const batch = batches.get(key) ?? []; batch.push(part); batches.set(key, batch);
@@ -1276,11 +1430,14 @@ export class BrWorldRenderer {
       for (const [key, batch] of batches) {
         const [geometryKey, finish, surface] = key.split(":") as [BrDistrictPropPart["geometry"], BrDistrictPropPart["finish"], string];
         const geometry = geometryKey === "cylinder" ? this.materials.unitCylinder : geometryKey === "octahedron" ? this.materials.unitOctahedron : this.materials.unitBox;
-        const material = finish === "canopy" ? this.materials.canopy() : surface === "true" ? this.materials.surface(finish, 1) : this.materials.get(finish);
+        const material = finish === "canopy"
+          ? (batch[0].color === undefined ? this.materials.canopy() : this.materials.greenwayCanopy())
+          : surface === "true" ? this.materials.surface(finish, 1) : this.materials.get(finish);
         this.addInstances(tierGroup, geometry, material, batch.map(part => ({
           position: position(part.position.x, part.position.y, part.position.z),
           scale: position(part.scale.x, part.scale.y, part.scale.z),
-          rotationY: part.rotationY
+          rotationY: part.rotationY, rotationZ: part.rotationZ,
+          color: part.color === undefined ? undefined : new THREE.Color(part.color)
         })), false);
       }
       tiers[quality] = tierGroup; group.add(tierGroup);
@@ -1548,6 +1705,69 @@ export class BrWorldRenderer {
   }
 
   private buildUnderside(): void {
+    const hull = this.geometry(new THREE.BufferGeometry());
+    const hullPositions: number[] = [], hullColors: number[] = [];
+    const hullRings = [[.965,-21],[.96,-32],[.78,-47],[.58,-58],[.12,-61]];
+    const hullColorsByBand = [0x526d86,0x657f91,0x465b72,0x3d4e67].map(color=>new THREE.Color(color));
+    const jointColor = new THREE.Color("#26384c");
+    const ribColor = new THREE.Color("#8da4af");
+    const ribEdge = new THREE.Color("#526c80");
+    const accessColor = new THREE.Color("#ad8f67");
+    const hullLights: number[] = [];
+    for (let ring = 0; ring < hullRings.length - 1; ring++) {
+      const [outerRadius,outerY] = hullRings[ring], [innerRadius,innerY] = hullRings[ring+1];
+      for (let i = 0; i < BR_ISLAND_OUTLINE.length; i++) {
+        const [x,z] = BR_ISLAND_OUTLINE[i], [xx,zz] = BR_ISLAND_OUTLINE[(i+1)%BR_ISLAND_OUTLINE.length];
+        const panel = hullColorsByBand[ring].clone().multiplyScalar(i%4===0?.86:1);
+        const edge = i % 3 === 0 ? .082 : .038;
+        const point = (across: number, down: number, relief = 0) => {
+          const radius=THREE.MathUtils.lerp(outerRadius,innerRadius,down);
+          return [THREE.MathUtils.lerp(x,xx,across)*radius,THREE.MathUtils.lerp(outerY,innerY,down)-relief,
+            THREE.MathUtils.lerp(z,zz,across)*radius];
+        };
+        const addPanel = (from: number, to: number, color: THREE.Color | null,
+          start = 0, end = 1, left = 0, right = left) => {
+          const a=point(from,start,left), b=point(to,start,right);
+          const c=point(from,end,left), d=point(to,end,right);
+          (color ? hullPositions : hullLights).push(...a,...b,...c,...b,...d,...c);
+          if (color) for (let vertex=0;vertex<6;vertex++) hullColors.push(color.r,color.g,color.b);
+        };
+        addPanel(0,edge,jointColor);
+        addPanel(edge,1,panel);
+        if (ring > 0) {
+          // The belt follows the shell joint. Service cartridges are inset
+          // between ribs with only a shallow relief below the original hull.
+          addPanel(edge,.99,jointColor,.095,.147,.16);
+          addPanel(edge,.99,ribEdge,.15,.168,.17);
+          if (i % 2 === 0) {
+            addPanel(.40,.81,jointColor,.44,.73,.22);
+            addPanel(.43,.78,ribEdge,.46,.71,.43);
+            addPanel(.46,.75,panel,.50,.66,.65);
+            addPanel(.48,.58,accessColor,.53,.55,.75);
+            addPanel(.48,.56,null,.595,.62,.75);
+          }
+        }
+        if (i % 3 === 0) {
+          const depth=ring===0?.49:1.05;
+          addPanel(edge,edge+.036,ribEdge,0,1,0,depth);
+          addPanel(edge+.036,edge+.094,ribColor,0,1,depth);
+          addPanel(edge+.094,edge+.124,ribEdge,0,1,depth,0);
+        }
+      }
+    }
+    hull.setAttribute("position",new THREE.Float32BufferAttribute(hullPositions,3));
+    hull.setAttribute("color",new THREE.Float32BufferAttribute(hullColors,3));
+    hull.computeVertexNormals();
+    const plating = new THREE.Mesh(hull,this.materials.own(new THREE.MeshStandardMaterial({
+      vertexColors:true, roughness:.88, metalness:.07, emissive:0x263d59, emissiveIntensity:.26, side:THREE.DoubleSide,
+    })));
+    plating.name = "colony-hull-plating";
+    this.root.add(plating);
+    const indicators = this.geometry(new THREE.BufferGeometry());
+    indicators.setAttribute("position",new THREE.Float32BufferAttribute(hullLights,3));
+    const serviceLights=new THREE.Mesh(indicators,this.materials.own(new THREE.MeshBasicMaterial({color:0x439cdb,side:THREE.DoubleSide})));
+    serviceLights.name="colony-hull-service-indicators";
+    this.root.add(serviceLights);
     const dark = this.materials.get("structuralDark");
     const metal = this.materials.get("brushedMetal");
     const cyan = this.materials.translucent(0x65efff, .7, true);
@@ -1564,12 +1784,24 @@ export class BrWorldRenderer {
     }
     const engineFins: MatrixSpec[] = [];
     const maintenanceDecks: MatrixSpec[] = [];
+    // Shared stepped coupling and engine shells replace the simple box struts
+    // and single tapered cylinders at the same mount and nozzle locations.
+    const mountGeometry=this.geometry(new THREE.LatheGeometry([
+      new THREE.Vector2(6.5,-30.5),new THREE.Vector2(9,-26),new THREE.Vector2(9,-22),
+      new THREE.Vector2(6.7,-20),new THREE.Vector2(6.7,22),new THREE.Vector2(9,24),
+      new THREE.Vector2(9,28),new THREE.Vector2(7,30.5),
+    ],12));
+    const engineGeometry=this.geometry(new THREE.LatheGeometry([
+      new THREE.Vector2(19,-21),new THREE.Vector2(21,-17),new THREE.Vector2(21,-13),
+      new THREE.Vector2(18,-11),new THREE.Vector2(15,9),new THREE.Vector2(16,12),
+      new THREE.Vector2(16,17),new THREE.Vector2(14,21),
+    ],14));
     for (let index = 0; index < 8; index++) {
       const angle = index / 8 * Math.PI * 2;
       const radius = 78;
       const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
-      const mount = new THREE.Mesh(this.geometry(new THREE.BoxGeometry(15, 61, 15)), metal); mount.position.set(x, -105, z); mount.rotation.y = -angle; this.root.add(mount);
-      const engine = new THREE.Mesh(this.geometry(new THREE.CylinderGeometry(14, 21, 42, 14)), dark); engine.position.set(x, -162, z); this.root.add(engine);
+      const mount = new THREE.Mesh(mountGeometry, metal); mount.position.set(x, -105, z); mount.rotation.y = -angle; this.root.add(mount);
+      const engine = new THREE.Mesh(engineGeometry, dark); engine.position.set(x, -162, z); this.root.add(engine);
       const nozzle = new THREE.Mesh(this.geometry(new THREE.ConeGeometry(18, 32, 14, 1, true)), metal); nozzle.position.set(x, -197, z); nozzle.rotation.x = Math.PI; this.root.add(nozzle);
       const flame = new THREE.Mesh(this.geometry(new THREE.ConeGeometry(11, 76, 14, 1, true)), cyan); flame.position.set(x, -249, z); flame.rotation.x = Math.PI; flame.userData.pulse = true; flame.userData.baseScale = 1; this.root.add(flame); this.animated.push(flame);
       for (const offset of [-1, 1]) engineFins.push({ position: position(x + Math.cos(angle + Math.PI / 2) * offset * 13, -146, z + Math.sin(angle + Math.PI / 2) * offset * 13), scale: position(5.2, 32, 1.4), rotationY: -angle });
@@ -1597,7 +1829,7 @@ export class BrWorldRenderer {
     this.addInstances(this.root, this.materials.unitBox, this.materials.get("energyCyan"), lights, false);
     this.addInstances(this.root, this.materials.unitChamferedBox, metal, engineFins, false);
     this.addInstances(this.root, this.materials.unitChamferedBox, metal, maintenanceDecks, false);
-    this.addInstances(this.root, this.materials.unitBox, this.materials.get("energyPurple"), radialConduits, false);
+    this.addInstances(this.root, this.materials.unitBox, metal, radialConduits, false);
     this.addInstances(this.root, this.materials.unitChamferedBox, dark, hangingMachinery, false);
   }
 
@@ -1782,7 +2014,8 @@ export class BrWorldRenderer {
     const group=new THREE.Group();group.name="south-terminal-wayfinding-pocket";
     const enhanced=new THREE.Group();enhanced.name="south-terminal-enhanced-detail";enhanced.visible=this.quality!=="low";
     const batches=new Map<string,MatrixSpec[]>();
-    for(const part of buildBrSouthTerminalDressing().parts){
+    const {parts,bayFields}=buildBrSouthTerminalDressing();
+    for(const part of [...parts,...bayFields]){
       const key=`${part.detail}:${part.finish}:${part.surface}`;const batch=batches.get(key)??[];
       batch.push({position:position(part.position.x,part.position.y,part.position.z),scale:position(part.scale.x,part.scale.y,part.scale.z),rotationY:part.rotationY});
       batches.set(key,batch);
@@ -1790,7 +2023,14 @@ export class BrWorldRenderer {
     for(const [key,parts] of batches){
       const [detail,finish,surface]=key.split(":") as [BrSouthTerminalPart["detail"],BrSouthTerminalPart["finish"],string];
       const target=detail==="enhanced"?enhanced:group;
-      this.addInstances(target,surface==="true"?this.materials.unitBox:this.materials.unitChamferedBox,surface==="true"?this.materials.surface(finish,3):this.materials.get(finish),parts,false);
+      this.addInstances(target,surface==="true"?this.materials.unitBox:this.materials.unitChamferedBox,surface==="true"?this.materials.terminalMarking(finish):this.materials.get(finish),parts,false);
+    }
+    for(const label of buildBrSouthTerminalBoardingSigns(BR_MAP_BLOCKS)){
+      const sign=this.materials.createMountedSign(label.text,{border:"#55dffe",subtitle:label.subtitle});
+      sign.position.copy(label.position);
+      sign.scale.copy(label.scale);
+      sign.rotation.y=label.rotationY;
+      group.add(sign);
     }
     group.add(enhanced);this.root.add(group);this.southTerminalEnhancedDetail=enhanced;
   }
@@ -1854,6 +2094,7 @@ export class BrWorldRenderer {
       quaternion.setFromEuler(euler);
       matrix.compose(spec.position, quaternion, spec.scale);
       instances.setMatrixAt(index, matrix);
+      if (spec.color) instances.setColorAt(index, spec.color);
     }
     instances.instanceMatrix.needsUpdate = true;
     instances.castShadow = this.quality === "high" && cameraCollision;

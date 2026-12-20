@@ -14,8 +14,9 @@ const connection:ProfileDatabaseConnection={
   end:()=>database.close(),
 };
 await migrateProfileSchema(connection);
-const server = await createPlanetfallServer({nodeEnv:"test",testAccounts:{provider,
-  origin:"http://127.0.0.1:25173",connection,
+const origin="http://127.0.0.1:25173";
+const server = await createPlanetfallServer({host:"127.0.0.1",nodeEnv:"test",clientOrigins:[origin],testAccounts:{provider,
+  origin,connection,
 }});
 // This runner is used only by Playwright, and is outside the production build.
 server.app.post("/__test/revoke",(req,res)=>{

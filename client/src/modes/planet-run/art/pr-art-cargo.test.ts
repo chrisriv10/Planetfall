@@ -11,6 +11,14 @@ function fixture():PrArtContext {
  return {round,root,platforms,obstacles,surfaces,hazardVolumes};
 }
 describe('Cargo freight art',()=>{
+ it('keeps drive cartridges and bearing faces within the moving hazard envelope',()=>{
+  const ctx=fixture(),art=createPrCargoArt(ctx),matrix=new THREE.Matrix4();
+  for(const o of ctx.round.obstacles)for(const child of ctx.obstacles.get(o.id)!.children){if(!(child instanceof THREE.InstancedMesh))continue;
+   child.geometry.computeBoundingBox();for(let i=0;i<child.count;i++){child.getMatrixAt(i,matrix);const b=child.geometry.boundingBox!.clone().applyMatrix4(matrix);
+    for(const axis of ['x','y','z'] as const){expect(b.min[axis]).toBeGreaterThanOrEqual(-o.half[axis]-.01);expect(b.max[axis]).toBeLessThanOrEqual(o.half[axis]+.01);}
+   }
+  }art.dispose();
+ });
  it('keeps support geometry/transforms and follows moving deck parents',()=>{
   const ctx=fixture(),before=[...ctx.surfaces.values()].map(m=>({m,geometry:m.geometry,scale:m.scale.clone(),material:m.material})),art=createPrCargoArt(ctx);
   const p=ctx.round.platforms.find(p=>p.motion)!,group=ctx.platforms.get(p.id)!;

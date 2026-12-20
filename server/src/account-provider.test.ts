@@ -1,5 +1,6 @@
 import {afterEach,expect,it,vi} from "vitest";
 import {createNeonAccountProvider} from "./account-provider.js";
+import {AccountRateLimitError} from "./account-rate-limit.js";
 
 const origin="https://planetfall.example";
 const upstream="https://ep-project.neonauth.neon.tech/neondb/auth";
@@ -78,4 +79,15 @@ it("looks up the live provider identity and keeps its private fields out of the 
   expect(verified).toEqual({userId:"provider-stable-id",sessionId:"session-1",expiresAt:expect.any(Number),account:{name:"Stella",avatar:"https://avatar.example/pilot"}});
   fakeFetch.mockResolvedValueOnce(Response.json({session:null,user:null}));
   expect(await auth.verify(sessionCookie)).toBeNull();
+});
+
+it("keeps provider throttling distinct from an expired identity or a failed OAuth start",async()=>{
+  vi.stubGlobal("fetch",vi.fn(async()=>new Response("private upstream diagnostic",{
+    status:429,headers:{"retry-after":"17"}
+  })));
+  const auth=provider();
+  for(const call of [()=>auth.verify(sessionCookie),()=>auth.start("",false),()=>auth.signOut(sessionCookie)]){
+    await expect(call()).rejects.toMatchObject({name:"Error",source:"provider",seconds:17});
+  }
+  expect(new AccountRateLimitError("provider","untrusted text").seconds).toBe(60);
 });

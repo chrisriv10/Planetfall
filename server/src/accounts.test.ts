@@ -6,6 +6,7 @@ import {createPlanetfallServer} from "./app.js";
 import {FixtureAccountProvider} from "../../e2e/fixtures/account-provider.js";
 import type {ProfileDatabaseConnection,ProfileQuery} from "./profile-database.js";
 import {migrateProfileSchema} from "./profile-migrations.js";
+import {AccountRateLimitError} from "./account-rate-limit.js";
 
 type GameSocket=Socket<ServerToClientEvents,ClientToServerEvents>;
 const origin="http://127.0.0.1:5173";
@@ -265,9 +266,22 @@ it("limits sign-in starts and new links independently without blocking an existi
   const limited=await server.post("session","invalid",{choice:"link"});
   expect(limited.status).toBe(429);
   expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
+  expect(await limited.json()).toEqual({state:"rate-limited"});
+  expect(limited.headers.get("x-planetfall-account-request")).toMatch(/^[\da-f-]{36}$/);
   const starts=await Promise.all(Array.from({length:24},()=>server.post("start","")));
   expect(starts.map(response=>response.status)).toEqual(Array(24).fill(200));
   expect((await server.post("start","")).status).toBe(429);
   const returning=await server.post("session",session,{choice:"existing"});
   expect(await returning.json()).toMatchObject({state:"signed-in"});
 },30_000);
+
+it("relays a provider retry window without returning provider details or changing guest access",async()=>{
+  const {boot,provider}=await fixture();
+  const server=await boot();
+  vi.spyOn(provider,"start").mockRejectedValueOnce(new AccountRateLimitError("provider",9));
+  const reply=await server.post("start","");
+  expect(reply.status).toBe(429);
+  expect(reply.headers.get("retry-after")).toBe("9");
+  expect(await reply.json()).toEqual({state:"rate-limited"});
+  expect((await server.connect({profile:true})).ready.token).toHaveLength(64);
+});

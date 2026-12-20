@@ -29,3 +29,16 @@ it("leaves guest play available when the Pages runtime has no account configurat
   expect(await reply.json()).toEqual({state:"disabled"});
   expect(forward).not.toHaveBeenCalled();
 });
+
+it("forwards an account retry window and selected request metadata",async()=>{
+  const id="c405abb9-5717-43bc-ab5a-26db73cc2287";
+  vi.stubGlobal("fetch",vi.fn(async()=>Response.json({state:"rate-limited"},{status:429,
+    headers:{"retry-after":"17","x-planetfall-account-request":id,"x-private-upstream":"diagnostic"}})));
+  const request=new Request(`${origin}/api/account/session`,{method:"POST",headers:{origin}});
+  const reply=await onRequest({request,env,params:{action:"session"}});
+  expect(reply.status).toBe(429);
+  expect(reply.headers.get("retry-after")).toBe("17");
+  expect(reply.headers.get("x-planetfall-account-request")).toBe(id);
+  expect(reply.headers.has("x-private-upstream")).toBe(false);
+  expect(await reply.json()).toEqual({state:"rate-limited"});
+});

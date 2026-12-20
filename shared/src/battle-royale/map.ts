@@ -1,3 +1,4 @@
+import {buildBrRoom,brRoomSolids} from "./interiors.js";
 import type { Vec3 } from "../index.js";
 import { buildBrBridgePiers } from "./orbital-isle-bridge-piers.js";
 import { buildBrEntranceHeader } from "./entrance-headers.js";
@@ -1293,7 +1294,15 @@ export const BR_GREENWAY_TREES = buildBrGreenwayTrees({
 /** Existing map solids retain their exact order; bridge supports append. */
 export const BR_ENTRANCE_HEADERS:readonly BrMapBlock[]=BR_STRUCTURES.flatMap(s=>{const header=buildBrEntranceHeader(s);return header?[header]:[];});
 export const BR_ROOF_MASSES: readonly BrMapBlock[] = BR_STRUCTURES.flatMap(buildBrRoofMassing);
-export const BR_MAP_BLOCKS: readonly BrMapBlock[] = [...baseMapBlocks,...BR_BRIDGE_PIERS,...BR_GREENWAY_TREES.map(brGreenwayTrunk),...BR_LANDFORM_TREES.map(brGreenwayTrunk),...BR_ROOF_MASSES,...BR_ENTRANCE_HEADERS];
+export const BR_INTERIORS = BR_STRUCTURES.filter(s=>s.enterable).map(s=>{
+  const shell=baseMapBlocks.filter(b=>b.id.startsWith(s.id+"-"));
+  return Array.from({length:s.floors},(_,level)=>buildBrRoom(s,level,shell,BR_LOOT_SOCKETS));
+});
+const interiorBlocks=BR_INTERIORS.flatMap(floors=>{
+  const district=BR_STRUCTURES.find(s=>s.id===floors[0].id)!.districtId;
+  return floors.flatMap((floor,level)=>brRoomSolids(floor,district,level));
+});
+export const BR_MAP_BLOCKS: readonly BrMapBlock[] = [...baseMapBlocks,...BR_BRIDGE_PIERS,...BR_GREENWAY_TREES.map(brGreenwayTrunk),...BR_LANDFORM_TREES.map(brGreenwayTrunk),...BR_ROOF_MASSES,...interiorBlocks,...BR_ENTRANCE_HEADERS];
 
 export function isInsideBrIsland(position: Vec3, margin = 0): boolean {
   if (pointInPolygon(position.x,position.z)) return true;

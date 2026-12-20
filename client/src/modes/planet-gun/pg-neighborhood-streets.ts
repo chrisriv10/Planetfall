@@ -1,4 +1,4 @@
-import {PG_MAP} from "@planetfall/shared";
+import {PG_MAP,PG_OBJECTIVES} from "@planetfall/shared";
 import { PG_SURFACE_TINT as paint } from "./pg-district-palette";
 import type {PgArtContext, PgArtMaterial} from "./pg-environment-builder";
 
@@ -40,10 +40,16 @@ export function buildPgNeighborhoodStreets(ctx:PgArtContext):void{
   // than a field of isolated plates. Their entire height stays under 3cm.
   for(const [name,rect]of [
     ["spine-west",[7.1,-20,7.9,35]],["spine-east",[12.1,-20,12.9,35]],
-    ["habitat-south",[-34,7.1,8,8]],["habitat-north",[-34,2.1,8,2.9]],
+    ["habitat-north",[-34,2.1,8,2.9]],
     ["engineering-north",[13,-10,39,-9.1]],["engineering-south",[13,-4.9,39,-4]],
     ["garden-north",[-12,-21,8,-20.1]],
   ] as const)surface(`walk-${name}`,rect,"ivory",.016);
+  // Reserve the service bay in the pavement itself. The same finish is visible
+  // when the Zombies equipment is absent, with no painted interaction cue.
+  const bay=PG_OBJECTIVES.power.x;
+  surface("walk-habitat-south-west",[-34,7.1,bay-1.2,8],"ivory",.016);
+  surface("walk-habitat-south-east",[bay+1.2,7.1,8,8],"ivory",.016);
+  surface("walk-habitat-service",[bay-1.2,7.1,bay+1.2,8],"paving",.016,paint.ionSteel);
   for(const z of [-15,-11,9,13,19,23,27,31])surface(`spine-guide-${z}`,[9.94,z,10.06,z+1.6],"ivory",.023);
   for(const x of [-32,-28,-24,-20,-16,-12,-4,0,4])surface(`habitat-guide-${x}`,[x,4.94,x+1.5,5.06],"amber",.023);
   // Crosswalks stay on the actual four-meter street surface.
@@ -73,12 +79,6 @@ export function buildPgNeighborhoodStreets(ctx:PgArtContext):void{
       const a=length*(i+.5)/4;
       surface(`walk-drain-joint-${x}-${i}`,[x+(alongZ?-.12:a),z+(alongZ?a:-.12),x+(alongZ?.12:a+.045),z+(alongZ?a+.045:.12)],"ivory",.025);
     }
-  }
-  // The relay is a purposeful small civic plaza. Rings are horizontal flush
-  // paving segments, omitted wherever the real console occupies the ground.
-  for(let i=0;i<32;i++){
-    const angle=i*Math.PI/16,x=-2+Math.cos(angle)*5.35,z=-7+Math.sin(angle)*3.35;
-    surface(`relay-plaza-inlay-${i}`,[x-.19,z-.07,x+.19,z+.07],"cyan",.024);
   }
   const terrace=PG_MAP.solids.find(s=>s.id==="habitat-garden-terrace");
   if(terrace){

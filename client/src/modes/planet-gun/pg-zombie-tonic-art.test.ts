@@ -42,6 +42,10 @@ describe("Ion Tonic cabinets",()=>{
       expect(bounds.min.y).toBeGreaterThanOrEqual(-1e-6);expect(bounds.max.y).toBeLessThanOrEqual(2);
       expect(bounds.min.z).toBeGreaterThanOrEqual(-.4);expect(bounds.max.z).toBeLessThanOrEqual(.4);
       expect(sign.userData.status).toContain(String(site.price));expect(sign.userData.status).toContain(site===sites[1]?"PURCHASED":"AVAILABLE");
+      const batches=body.children.filter(c=>c instanceof THREE.InstancedMesh);
+      expect(batches.length).toBeLessThanOrEqual(10);
+      const triangles=batches.reduce((sum,mesh)=>sum+mesh.count*(mesh.geometry.index?.count??mesh.geometry.getAttribute("position").count)/3,0);
+      expect(triangles).toBeLessThan(5000);
       signatures.add(body.children.filter(c=>c instanceof THREE.InstancedMesh).map(c=>c.count).join(","));
     }
     expect(signatures.size).toBe(3);art.dispose();
@@ -58,7 +62,11 @@ describe("Ion Tonic cabinets",()=>{
     art.update(true,[],450,"low",false);expect(flow.scale.x).toBe(x);
     art.update(true,[],450,"high",false);expect(flow.scale.x).toBeGreaterThan(x);
     art.update(true,[sites[0].id],460,"high",false);expect(sign.userData.status).toContain("PURCHASED");expect(ctx.fillText.mock.calls.length).toBeGreaterThan(count);
+    const sharedGeometry=new Set<THREE.BufferGeometry>();
+    art.root.traverse(node=>{if(node instanceof THREE.InstancedMesh)sharedGeometry.add(node.geometry);});
+    const releases=[...sharedGeometry].map(geometry=>vi.spyOn(geometry,"dispose"));
     const release=vi.spyOn(flow.geometry,"dispose"),releaseSign=vi.spyOn(sign.material.map!,"dispose");
     art.dispose();art.dispose();expect(release).toHaveBeenCalledOnce();expect(releaseSign).toHaveBeenCalledOnce();
+    for(const dispose of releases)expect(dispose).toHaveBeenCalledOnce();
   });
 });

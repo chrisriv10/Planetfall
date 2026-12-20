@@ -77,6 +77,23 @@ describe("player guide lifecycle", () => {
     reloaded.dispose(); guide.dispose();
   });
 
+  it("persists performed first actions independently of reading or skipping tips", () => {
+    const { guide, storage, bindings } = setup();
+    guide.setContext({ family: "planetfall", phase: "lobby" });
+    guide.dismissHint();
+    expect(guide.getState().firstActions.planetfall).toBe(false);
+    guide.completeFirstAction("planetfall");
+    guide.skipFamily("battle-royale");
+    const reloaded = createPlayerGuide({ storage, bindings });
+    expect(reloaded.getState().firstActions).toEqual({ planetfall: true, "battle-royale": false });
+    expect(reloaded.getState().completed["battle-royale"]).toBe(true);
+    reloaded.reset("planetfall");
+    expect(reloaded.getState().firstActions.planetfall).toBe(false);
+    expect(reloaded.getState().completed["battle-royale"]).toBe(true);
+    reloaded.dispose();
+    guide.dispose();
+  });
+
   it("refreshes customized keyboard, unbound and controller labels without consuming input", () => {
     const { guide, bindings } = setup();
     const listener = vi.fn();

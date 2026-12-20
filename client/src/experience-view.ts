@@ -85,6 +85,16 @@ export function createExperienceView(document: Document, callbacks: ExperienceVi
   const hintTitle = element('strong', ''); const hintText = element('p', '');
   const hintDismiss = button('Got it', () => callbacks.dismissHint?.(), 'button button-quiet');
   hintRoot.append(hintTitle, hintText, hintDismiss);
+  const firstActionRoot = element('aside', 'experience-first-action'); firstActionRoot.hidden = true;
+  firstActionRoot.setAttribute('aria-label', 'First action');
+  firstActionRoot.setAttribute('role', 'status');
+  firstActionRoot.setAttribute('aria-live', 'polite');
+  firstActionRoot.setAttribute('aria-atomic', 'true');
+  function renderFirstAction(text: string | null) {
+    const copy = text?.trim() ?? '';
+    if (firstActionRoot.textContent !== copy) firstActionRoot.textContent = copy;
+    if (firstActionRoot.hidden !== !copy) firstActionRoot.hidden = !copy;
+  }
   function renderGuide(state: GuideState) {
     guideRoot.hidden = !state.open;
     hintRoot.hidden = !state.hint || state.open;
@@ -155,5 +165,5 @@ export function createExperienceView(document: Document, callbacks: ExperienceVi
       status.textContent = unlocked ? Number.isFinite(Date.parse(earnedAt)) ? `Unlocked · ${new Date(earnedAt).toLocaleDateString()}` : 'Unlocked' : `${current} / ${achievement.target}`;
     }
   }
-  return { quickRoot, guideRoot, hintRoot, careerRoot, renderQuick, renderGuide, renderCareer, dispose() { for (const cleanup of cleanups) cleanup(); quickRoot.remove(); guideRoot.remove(); hintRoot.remove(); careerRoot.remove(); } };
+  return { quickRoot, guideRoot, hintRoot, firstActionRoot, careerRoot, renderQuick, renderGuide, renderFirstAction, renderCareer, dispose() { for (const cleanup of cleanups) cleanup(); quickRoot.remove(); guideRoot.remove(); hintRoot.remove(); firstActionRoot.remove(); careerRoot.remove(); } };
 }

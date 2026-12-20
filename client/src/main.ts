@@ -221,10 +221,12 @@ nameInput.value = nameInput.value || localStorage.getItem("planetfall:name") || 
 
 const prefersReducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let settings = parseStoredSettings(localStorage.getItem(SETTINGS_STORAGE_KEY), prefersReducedMotion);
+const settledResults = new Map<string, GameFamily>();
 
 const account = new AccountClient({
   leaveRoom,
   clearRoom:()=>{
+    settledResults.clear();
     if(currentCode||joining)clearMembership();
     else {releaseShopPreviews();releasePassPreviews();}
     shopProfile.replaceChildren();
@@ -343,19 +345,68 @@ const experienceView=createExperienceView(document,{
   closeGuide:()=>playerGuide.close(),dismissHint:()=>playerGuide.dismissHint(),skipGuide:()=>playerGuide.skipFamily(playerGuide.getState().family),
   enableGuide:()=>playerGuide.setEnabled(!playerGuide.getState().enabled),selectGuideFamily:family=>playerGuide.open(family),closeCareer:closeCareer,
 }, offlineGame);
-byId("ui").append(experienceView.guideRoot,experienceView.careerRoot,experienceView.hintRoot);
+byId("ui").append(experienceView.guideRoot,experienceView.careerRoot,experienceView.hintRoot,experienceView.firstActionRoot);
 byId("mode-selector").before(experienceView.quickRoot);
 let guideWasOpen=false;
+let guideState = playerGuide.getState();
+let firstActionCaptured = false;
+let classicCannonReady = false;
+let brGuidePlayer: BrPlayerState | null = null;
+let firstActionStage: "cannon" | "scrap" | BrPlayerState["deployment"] | null = null;
 playerGuide.subscribe(state=>{
+  guideState = state;
   experienceView.renderGuide(state);
+  renderFirstAction();
   if(state.open===guideWasOpen)return;guideWasOpen=state.open;
   if(state.open){experienceFocus=document.activeElement as HTMLElement;document.exitPointerLock?.();captureUi(true);focusFirst(experienceView.guideRoot);}
   else{captureUi(Boolean(activeOverlay()));experienceFocus?.focus();}
 });
+function renderFirstAction(refresh = false): void {
+  let stage: typeof firstActionStage = null;
+  if (guideState.enabled && !guideState.open && !firstActionCaptured) {
+    if (currentScreen === "hud" && room?.gameMode === "classic" && room.phase === "playing" &&
+        !guideState.completed.planetfall && !guideState.firstActions.planetfall && room.players.some(player => player.id === playerId && player.alive)) {
+      stage = classicCannonReady ? "cannon" : "scrap";
+    } else if (currentScreen === "brHud" && brMapOverlay.hidden && !guideState.completed["battle-royale"] && !guideState.firstActions["battle-royale"] &&
+        brGuidePlayer?.alive && !brGuidePlayer.downed) {
+      stage = brGuidePlayer.deployment;
+    }
+  }
+  if (!refresh && firstActionStage === stage) return;
+  firstActionStage = stage;
+  const method = game.getInputMethod();
+  const deploy = () => inputLabel("jump", method, "battle-royale");
+  const pickup = () => inputLabel("interact", method, "battle-royale");
+  const fire = () => inputLabel("fire", method);
+  switch (stage) {
+    case "scrap": return experienceView.renderFirstAction("Collect Scrap, then stand beside your cannon.");
+    case "cannon": {
+      const key = fire();
+      return experienceView.renderFirstAction(key === "UNBOUND" ? "Assign a Fire control in Settings to use your cannon." :
+        `Aim at a rival planet and fire with ${key === "LMB" ? "the left mouse button" : key}.`);
+    }
+    case "attached": {
+      const key = deploy();
+      return experienceView.renderFirstAction(key === "UNBOUND" ? "Choose a landing spot. The Starliner will drop you automatically." :
+        `Choose a landing spot, then press ${key} to jump from the Starliner.`);
+    }
+    case "freefall": {
+      const key = deploy();
+      return experienceView.renderFirstAction(key === "UNBOUND" ? "Steer toward a district. Ion Wings will open automatically." :
+        `Press ${key} to open Ion Wings early and glide farther.`);
+    }
+    case "chute": return experienceView.renderFirstAction("Steer toward a district and look for a building with loot.");
+    case "grounded": {
+      const key = pickup();
+      return experienceView.renderFirstAction(key === "UNBOUND" ? "Assign an Interact control in Settings to pick up loot." :
+        `Look for a weapon. Press ${key} when the pickup card appears.`);
+    }
+    default: return experienceView.renderFirstAction(null);
+  }
+}
 function experienceButton(id:string,text:string,parent:HTMLElement,handler:()=>void){const b=document.createElement("button");b.id=id;b.type="button";b.className="button button-quiet";b.textContent=text;b.addEventListener("click",handler);parent.append(b);return b;}
 const homeActions=byId("shop-home").parentElement!;
 const resultConfirmations=new Map<HTMLElement,HTMLElement>();
-const settledResults=new Set<string>();
 let earnedAchievementNames:string[]=[];
 experienceButton("help-home","HOW TO PLAY",homeActions,()=>playerGuide.open(selectedFamily));
 experienceButton("career-home","CAREER",homeActions,openCareer);
@@ -370,21 +421,38 @@ for(const [family,screen] of [["planetfall",screens.lobby],["battle-royale",scre
 }
 for(const screen of [screens.results,screens.brResults,screens.prResults,screens.pgResults]){
   const actions=screen.querySelector<HTMLElement>(".result-actions,.br-actions,.pr-actions,.pg-actions")??screen.querySelector<HTMLElement>(".results-card,.br-results-card,.pr-panel,.pg-panel")??screen;
-  experienceButton(`career-${screen.id}`,"VIEW CAREER",actions,openCareer);
-  const confirmation=document.createElement("p");confirmation.className="experience-muted";confirmation.setAttribute("role","status");actions.before(confirmation);resultConfirmations.set(screen,confirmation);
+  const secondary=screen.querySelector<HTMLElement>(".result-secondary-actions")??actions;
+  experienceButton(`career-${screen.id}`,"VIEW CAREER",secondary,openCareer);
+  let confirmation=screen.querySelector<HTMLElement>("[data-results-confirmation]");
+  if(!confirmation){
+    confirmation=document.createElement("p");
+    confirmation.className="experience-muted";
+    confirmation.setAttribute("role","status");
+    actions.before(confirmation);
+  }
+  resultConfirmations.set(screen,confirmation);
 }
 function renderResultsConfirmation():void {
-  for(const [screen,profileRoom]of [[screens.results,room],[screens.brResults,brRoom],[screens.prResults,prRoom],[screens.pgResults,pgRoom]]as const){
+  for(const [screen,profileRoom,family]of [[screens.results,room,"planetfall"],[screens.brResults,brRoom,"battle-royale"],[screens.prResults,prRoom,"planet-run"],[screens.pgResults,pgRoom,"planet-gun"]]as const){
     const line=resultConfirmations.get(screen)!;
-    if(profileRoom?.phase!=="results"){line.textContent="";continue;}
-    const id=profileRoom.careerSettlementId;
-    line.textContent=id?settledResults.has(id)?`Progress saved.${earnedAchievementNames.length?" Unlocked "+earnedAchievementNames.join(", ")+".":""}`:"Saving progress…":"This match didn't count toward Career.";
+    let message = "";
+    if (profileRoom?.phase === "results") {
+      const id = profileRoom.careerSettlementId;
+      if (!id) message = family === "planet-run" ? "This run didn't qualify for rewards or Career progress." : "This match didn't count toward Career.";
+      else if (settledResults.get(id) !== family) message = socket.connected ? "Waiting for save confirmation…" : "Reconnecting to confirm your progress…";
+      else if (family === "planetfall" || family === "planet-run") message = "Progress saved. Match rewards and Career are up to date.";
+      else message = `Progress saved.${earnedAchievementNames.length ? ` Unlocked ${earnedAchievementNames.join(", ")}.` : ""}`;
+    }
+    if (line.textContent !== message) line.textContent = message;
   }
 }
-socket.on("career:settled",({settlementId})=>{settledResults.add(settlementId);if(settledResults.size>64)settledResults.delete(settledResults.values().next().value!);renderResultsConfirmation();});
-experienceButton("find-another-match","FIND ANOTHER MATCH",screens.results.querySelector<HTMLElement>(".result-actions")??screens.results,()=>{
+socket.on("career:settled",({settlementId,family})=>{settledResults.set(settlementId,family);if(settledResults.size>64)settledResults.delete(settledResults.keys().next().value!);renderResultsConfirmation();});
+const findAnotherMatch = experienceButton("find-another-match","Find Another Match",screens.results.querySelector<HTMLElement>(".result-actions")??screens.results,()=>{
+  if (!room?.matchmaking) return;
   void leaveRoom().then(left=>{if(left){applyFamilySelection("planetfall");void findQuickMatch();}});
-}).hidden = offlineGame;
+});
+screens.results.querySelector(".result-rematch")?.after(findAnotherMatch);
+findAnotherMatch.hidden = true;
 experienceButton("help-pause","HOW TO PLAY",byId("pause-kits").parentElement!,()=>playerGuide.open(currentFamily));
 const quickButton=experienceButton("quick-match","Quick Match",soloButton.parentElement!,()=>void findQuickMatch());
 quickButton.className="button button-primary";soloButton.before(quickButton);
@@ -458,12 +526,14 @@ if (socket.connected) setConnection("online", offlineGame ? "Offline · ready" :
 
 socket.on("connect", () => {
   setConnection("online", offlineGame ? "Offline · ready" : "Online");
+  renderResultsConfirmation();
   if(!joining){createButton.disabled=false;soloButton.disabled=false;joinButton.disabled=false;}
   if (currentCode && playerId) resumeRoom();
 });
 socket.on("disconnect", () => {
   createButton.disabled=true;soloButton.disabled=true;joinButton.disabled=true;
   setConnection("offline", "Connection lost. Reconnecting…");
+  renderResultsConfirmation();
 });
 socket.io.on("reconnect_attempt", () => setConnection("", offlineGame ? "Reconnecting to the local game…" : "Reconnecting…"));
 socket.on("server:error", ({ message }) => toast(message));
@@ -474,6 +544,7 @@ socket.on("match:snapshot", (snapshot) => {
     room.players = snapshot.players; room.planets = snapshot.planets; room.scraps = snapshot.scraps;
     room.phase = snapshot.phase; room.matchEndsAt = snapshot.matchEndsAt;
     updateHud();
+    renderFirstAction();
   }
 });
 socket.on("match:countdown", ({ startsAt, modifier }) => {
@@ -481,7 +552,12 @@ socket.on("match:countdown", ({ startsAt, modifier }) => {
   runCountdown(startsAt);
   if (modifier) revealModifier(modifier);
 });
-socket.on("projectile:spawned", (projectile) => game.spawnProjectile(projectile));
+socket.on("projectile:spawned", (projectile) => {
+  game.spawnProjectile(projectile);
+  if (currentScreen === "hud" && room?.gameMode === "classic" && projectile.ownerId === playerId && !projectile.fragment) {
+    playerGuide.completeFirstAction("planetfall");
+  }
+});
 socket.on("projectile:exploded", (payload) => game.explode(payload));
 socket.on("scrap:collected", (payload) => {
   game.collectScrap(payload);
@@ -556,7 +632,19 @@ socket.on("match:ended", ({ winnerId, result }) => {
 
 socket.on("br:error", ({ message }) => toast(message));
 socket.on("br:room:state", (nextRoom) => { void applyBrRoom(nextRoom); });
-socket.on("br:match:snapshot", (snapshot) => { if(!leaving&&brRoom&&currentFamily==="battle-royale")brGame?.applySnapshot(snapshot); });
+socket.on("br:match:snapshot", (snapshot) => {
+  if (leaving || !brRoom || currentFamily !== "battle-royale") return;
+  if (snapshot.localPlayer.id === playerId) {
+    brGuidePlayer = snapshot.phase === "ship" || snapshot.phase === "combat" ? snapshot.localPlayer : null;
+    // Only the server inventory confirms a weapon. Ammo, healing and failed swaps do not complete the lesson.
+    if (brGuidePlayer && !guideState.firstActions["battle-royale"] &&
+        brGuidePlayer.inventory.some(item => item && isBrWeapon(item.itemId))) {
+      playerGuide.completeFirstAction("battle-royale");
+    }
+    renderFirstAction();
+  }
+  brGame?.applySnapshot(snapshot);
+});
 socket.on("br:match:countdown", () => undefined);
 socket.on("br:ship:jumped", (payload) => brGame?.shipJumped(payload));
 socket.on("br:loot:spawned", (loot) => { if (brGame) brGame.spawnLoot(loot); else pendingBrLoot.push(...loot); });
@@ -589,6 +677,11 @@ game.onEmoteMenu = (open, selected) => {
   emoteWheel.querySelector("kbd")!.textContent = inputLabel("emote", game.getInputMethod());
 };
 game.onPrompt = (text, aiming, label, kind = "idle", progress = 0) => {
+  const cannonReady = kind === "weapon";
+  if (classicCannonReady !== cannonReady) {
+    classicCannonReady = cannonReady;
+    renderFirstAction();
+  }
   contextCopy.textContent = text;
   contextPrompt.hidden = !text;
   contextPrompt.dataset.kind = kind;
@@ -1035,7 +1128,8 @@ async function ensureBrGame(nextRoom: BrRoomView): Promise<BrGame | null> {
     instance.onFire = (origin, direction, clientTime) => socket.emit("br:weapon:fire", { origin, direction, clientTime });
     instance.onReload = () => socket.emit("br:weapon:reload");
     instance.onUseItem = () => socket.emit("br:item:use");
-    instance.onPickup = (lootId, replaceSlot) => {const rarity=instance.lootRarityFor(lootId);socket.emit("br:inventory:pickup", { lootId, replaceSlot }, (result) => {
+    instance.onPickup = (lootId, replaceSlot) => {const rarity=instance.lootRarityFor(lootId),membership=membershipGeneration;socket.emit("br:inventory:pickup", { lootId, replaceSlot }, (result) => {
+      if (membership !== membershipGeneration || leaving) return;
       if (result.ok) {game.audio.brLoot();if(rarity==="prototype"||rarity==="singularity"){game.audio.pickup();toast(`${rarity.toUpperCase()} EQUIPMENT ACQUIRED`);}}
       else { game.audio.denied(); toast(result.error ?? "Pickup failed."); }
     });};
@@ -1202,8 +1296,10 @@ function renderBrHud(state: import("./modes/battle-royale/br-game").BrHudState):
 }
 
 function showBrResults(result: BrMatchResult): void {
+  const entering = currentScreen !== "brResults";
   showScreen("brResults"); brRoom && (brRoom.matchResult = result);
   const me = result.players.find((entry) => entry.playerId === playerId); const won = me?.placement === 1;
+  if (entering && me) game.audio.result(won);
   byId("br-results-title").textContent = won ? "VICTORY!" : "ELIMINATED"; byId("br-placement").textContent = `${ordinal(me?.placement ?? result.players.length)} PLACE`;
   const stats = [[me?.kills ?? 0, "ELIMINATIONS"], [Math.round(me?.damage ?? 0), "DAMAGE"], [me?.revives ?? 0, "REVIVES"], [`+${me?.xp ?? 0}`, "XP"], [`+${me?.fallbucks ?? 0}`, "FALLBUCKS"]] as const;
   byId("br-results-stats").innerHTML = stats.map(([value, label]) => `<div class="br-result-stat"><b>${value}</b><span>${label}</span></div>`).join("");
@@ -1243,7 +1339,8 @@ function renderBrLootCard(loot:BrLootState|null,player:BrPlayerState):void{
   card.style.setProperty("--loot-rarity",BR_RARITIES[loot.rarity].color);
   const disposition=brPickupDisposition(player.inventory,player.ammo,loot);
   const action=disposition==="swap"?"SWAP HELD":"PICK UP";
-  card.innerHTML=`<span class="br-loot-art">${artId?brItemIconSvg(artId):""}</span><div><small>${rarity} · ${action}</small><strong>${escapeHtml(brLootName(loot))}</strong><p>${escapeHtml(brLootDescription(loot))}</p></div><kbd>E</kbd>`;
+  const binding=mouseButtonIcon(inputLabel("interact",game.getInputMethod(),"battle-royale"));
+  card.innerHTML=`<span class="br-loot-art">${artId?brItemIconSvg(artId):""}</span><div><small>${rarity} · ${action}</small><strong>${escapeHtml(brLootName(loot))}</strong><p>${escapeHtml(brLootDescription(loot))}</p></div><kbd>${binding}</kbd>`;
 }
 let brInventoryPanelMarkup="";
 function renderBrInventoryPanel(player:BrPlayerState):void{
@@ -1263,7 +1360,15 @@ function toggleBrInventory(visible:boolean):void{
   if(visible){if(lastBrHudPlayer)renderBrInventoryPanel(lastBrHudPlayer);focusFirst(brInventoryOverlay);}else focusFirst(screens[currentScreen]);
 }
 
-function showBrMap(visible: boolean): void { brMapOverlay.hidden = !visible; if (visible) { const me = brRoom?.players.find((player) => player.id === playerId); if (me) renderBrMap(me); focusFirst(brMapOverlay); } else focusFirst(screens[currentScreen]); }
+function showBrMap(visible: boolean): void {
+  brMapOverlay.hidden = !visible;
+  renderFirstAction();
+  if (visible) {
+    const me = brRoom?.players.find((player) => player.id === playerId);
+    if (me) renderBrMap(me);
+    focusFirst(brMapOverlay);
+  } else focusFirst(screens[currentScreen]);
+}
 function toggleBrMap(visible: boolean): void { if(visible&&!brInventoryOverlay.hidden)toggleBrInventory(false);brGame?.setMapVisible(visible); showBrMap(visible); }
 function renderBrMap(player: BrRoomView["players"][number]): void {
   updateBrTacticalMap(byId("br-map-canvas"),player,brRoom,brRoom?brPresentedTeammates(brRoom.teamMode,player,brRoom.players).filter(entry=>entry.alive):[]);
@@ -1450,8 +1555,14 @@ function showResults(winnerId: string | null, result: MatchResult | null = room?
     : "";
   const humans = room.players.filter((p) => p.connected && !p.isBot);
   const votes = room.rematchVotes.filter((id) => humans.some((player) => player.id === id)).length;
-  byId("rematch-count").textContent = `${votes} / ${humans.length} READY`;
-  byId<HTMLButtonElement>("rematch-button").disabled = room.rematchVotes.includes(playerId);
+  const voted = room.rematchVotes.includes(playerId);
+  const rematch = byId<HTMLButtonElement>("rematch-button");
+  rematch.disabled = voted;
+  rematch.textContent = voted ? "Waiting for Pilots" : "Play Again";
+  const voteStatus = byId("rematch-count");
+  voteStatus.hidden = humans.length < 2;
+  voteStatus.textContent = `${votes} of ${humans.length} pilots ready for a rematch`;
+  findAnotherMatch.hidden = offlineGame || !room.matchmaking;
 }
 
 function openShop(): void {
@@ -1682,6 +1793,7 @@ function closePause(): void {
 
 function renderInputUi(method: InputMethod): void {
   syncGuideContext();
+  renderFirstAction(true);
   document.body.dataset.input = method;
   const battleRoyale = currentScreen === "home" ? selectedFamily === "battle-royale" : currentFamily === "battle-royale";
   const planetRun=currentScreen==="home"?selectedFamily==="planet-run":currentFamily==="planet-run";
@@ -1733,6 +1845,8 @@ function showLobbyEmote(sourceId: string, emote: EmoteType, family: GameFamily):
 }
 
 function captureUi(captured: boolean): void {
+  firstActionCaptured = captured;
+  renderFirstAction();
   syncBaseInputOwnership(captured);
   game.setUiCaptured(captured);
   brGame?.setUiCaptured(captured);
@@ -1846,7 +1960,10 @@ function showScreen(name: keyof typeof screens): void {
   if(name==="pgResults"){pauseOverlay.hidden=true;settingsOverlay.hidden=true;pgUi.showScoreboard(false);captureUi(false);}
   const previousFamily=document.body.dataset.gameFamily;
   currentScreen = name;
+  if (name !== "hud") classicCannonReady = false;
+  if (name !== "brHud") brGuidePlayer = null;
   syncGuideContext();renderQuickMatch();
+  renderFirstAction();
   renderResultsConfirmation();
   if(["hud","brHud","prHud","pgHud"].includes(name)&&!["hud","brHud","prHud","pgHud"].includes(previousScreen))earnedAchievementNames=[];
   pgSiegeFeed.update();
@@ -1964,7 +2081,7 @@ socket.on("pr:room:state",applyPrRoom);
 socket.on("pr:match:snapshot",s=>{if(currentFamily!=="planet-run")return;const me=s.players.find(p=>p.id===playerId),countdown=Math.ceil((s.phaseEndsAt-s.serverTime)/1000);
   if(s.phase==="countdown"&&(prAudioState.phase!==s.phase||prAudioState.countdown!==countdown))game.audio.prCue("countdown");
   if(s.phase==="running"&&prAudioState.phase!=="running")game.audio.prCue("go");
-  if(me?.status!==prAudioState.status&&me?.status!=="active")game.audio.prCue(me?.status==="qualified"?"qualify":"eliminate");
+  if(s.phase!=="results"&&me&&me.status!==prAudioState.status&&me.status!=="active")game.audio.prCue(me?.status==="qualified"?"qualify":"eliminate");
   if(me&&me.checkpoint>prAudioState.checkpoint)game.audio.prCue("checkpoint");
   if(s.phase==="results"&&prAudioState.phase!=="results")game.audio.result(s.winnerId===playerId);
   prAudioState={phase:s.phase,countdown,status:me?.status??"",checkpoint:me?.checkpoint??0};
@@ -2025,4 +2142,12 @@ const invited=offlineGame ? null : readRoomInvite(location.href);
 if(invited){
   if(invited.ok){applyFamilySelection(invited.invite.family);codeInput.value=invited.invite.code;toast("Invite ready. Enter your name, then select Join Room.");}
   else toast(invited.error);
+}
+
+// A downloaded document alone is not a usable menu. Leave retry accessible
+// if the module failed to initialize or the screen stylesheet never arrived.
+const startup = document.getElementById("game-startup");
+if (startup && getComputedStyle(document.documentElement).getPropertyValue("--planetfall-ui").trim() === "ready") {
+  document.body.dataset.appReady = "true";
+  startup.remove();
 }

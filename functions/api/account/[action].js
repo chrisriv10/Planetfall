@@ -31,6 +31,8 @@ export async function onRequest({request,env,params}) {
     if(type)outgoing.set("content-type",type);
     const retryAfter=reply.headers.get("retry-after");
     if(retryAfter)outgoing.set("retry-after",retryAfter);
+    const requestId=reply.headers.get("x-planetfall-account-request");
+    if(requestId&&/^[a-f0-9-]{36}$/.test(requestId))outgoing.set("x-planetfall-account-request",requestId);
     const destination=reply.headers.get("location");
     if(action==="complete"&&(destination==="/?account=return"||destination==="/?account=failed"))outgoing.set("location",destination);
     // Workers implements getAll specifically for Set-Cookie. Node uses getSetCookie.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PgModeSnapshot } from '@planetfall/shared';
+import { PG_OBJECTIVES, type PgModeSnapshot } from '@planetfall/shared';
 import { createPgModeHudPresentation, pgModeHudView } from './pg-mode-hud-presentation';
 
 const players = [{ id: 'me', team: 'solar' as const, hp: 100 }, { id: 'enemy', team: 'void' as const, hp: 0 }];
@@ -24,6 +24,42 @@ class Element {
 const all = (root: Element): Element[] => [root,...root.children.flatMap(all)];
 
 describe('mode HUD presentation', () => {
+  it('reports position from the confirmed player feet at the true boundary and clears it while protected',()=>{
+    const snapshot=mode('planetwatch');
+    if(snapshot.id!=='planetwatch')throw Error();
+    snapshot.subphase='control';
+    snapshot.control.point=0;
+    const phase=(z:number,y:number,protectedUntil=0)=>pgModeHudView(snapshot,'me',4000,[
+      {...players[0],position:{x:0,y,z},protectedUntil},
+    ]).phase;
+    expect(phase(5.5,0)).toContain('ON RELAY');
+    expect(phase(5.51,0)).not.toContain('ON RELAY');
+    expect(phase(3.4,4.25)).toContain('ON RELAY');
+    expect(phase(3.6,4.25)).not.toContain('ON RELAY');
+    expect(phase(0,0,5000)).not.toContain('ON RELAY');
+  });
+  it('reports a visible unplanted site and clears it when the charge is planted', () => {
+    const snapshot = mode('planetstrike');
+    if (snapshot.id !== 'planetstrike') throw Error();
+    const site = PG_OBJECTIVES.strike[0];
+    const phase = () => pgModeHudView(snapshot, 'me', 4000, [{...players[0], position: site.position}]).phase;
+    expect(phase()).toContain('AT SITE ' + site.id);
+    snapshot.charge.site = site.id;
+    expect(phase()).not.toContain('AT SITE');
+  });
+
+  it('only reports uplink presence during action and in the pilot view', () => {
+    const snapshot = mode('planetsiege');
+    if (snapshot.id !== 'planetsiege') throw Error();
+    const phase = () => pgModeHudView(snapshot, 'me', 4000, [{...players[0], position: PG_OBJECTIVES.uplink[0].position}]).phase;
+    expect(phase()).toContain('IN UPLINK');
+    snapshot.pilots.me.controllingDrone = true;
+    expect(phase()).not.toContain('IN UPLINK');
+    snapshot.pilots.me.controllingDrone = false;
+    snapshot.subphase = 'prepare';
+    expect(phase()).not.toContain('IN UPLINK');
+  });
+
   it('labels each active tonic with its station name and clears badges when the local pilot changes', () => {
     const hud=createPgModeHudPresentation({createElement:()=>new Element()} as unknown as Document);
     const snapshot=mode('planetzombies');if(snapshot.id!=='planetzombies')throw Error();

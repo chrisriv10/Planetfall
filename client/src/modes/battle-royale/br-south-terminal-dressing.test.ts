@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BR_ROADS, BR_STRUCTURES } from "@planetfall/shared";
-import { buildBrSouthTerminalDressing } from "./br-south-terminal-dressing";
+import { BR_MAP_BLOCKS, BR_ROADS, BR_STRUCTURES, BR_TERRACES, buildBrRoofMassing } from "@planetfall/shared";
+import { buildBrSouthTerminalDressing, buildBrSouthTerminalBoardingSigns, buildBrTerminalCrown } from "./br-south-terminal-dressing";
 
 const distanceToSegment = (point: { x: number; z: number }, from: { x: number; z: number }, to: { x: number; z: number }) => {
   const dx = to.x - from.x, dz = to.z - from.z, squared = dx * dx + dz * dz;
@@ -8,12 +8,50 @@ const distanceToSegment = (point: { x: number; z: number }, from: { x: number; z
   return Math.hypot(point.x - from.x - dx * t, point.z - from.z - dz * t);
 };
 
+const deck=BR_TERRACES.find(t=>t.id==="south-terminal-deck")!;
 describe("South Terminal presentation pocket", () => {
+  it("wraps only the two actual roof cores in a local-height cab and ventilated plant housing", () => {
+    for (const structure of BR_STRUCTURES) {
+      const parts = buildBrTerminalCrown(structure);
+      if (!["south-terminal-1", "south-terminal-2"].includes(structure.id)) {
+        expect(parts).toEqual([]);
+        continue;
+      }
+      const local = { ...structure, position: { ...structure.position, y: 0 } };
+      expect(parts).toEqual(buildBrTerminalCrown(local));
+      const masses = buildBrRoofMassing(local);
+      const cap = masses.find(p => p.finish === "accent")!;
+      const base = Math.max(...masses.filter(p => p.finish === "massing").map(p => p.position.y + p.size.y / 2));
+      expect(parts.filter(p => p.finish === "glass")).toHaveLength(structure.id === "south-terminal-1" ? 4 : 0);
+      expect(parts.filter(p => p.finish === "metal")).toHaveLength(16);
+      for (const p of parts) {
+        expect(p.position.y - p.scale.y / 2).toBeGreaterThanOrEqual(base - .0001);
+        expect(p.position.y + p.scale.y / 2).toBeLessThanOrEqual(cap.position.y + cap.size.y / 2);
+        for (const axis of ["x", "z"] as const)
+          expect(Math.abs(p.position[axis] - cap.position[axis]) + p.scale[axis] / 2).toBeLessThanOrEqual(cap.size[axis] / 2 + .12);
+      }
+    }
+  });
+  it("mounts boarding legends only on the two real divider faces, clear of the floor",()=>{
+    const before=JSON.stringify(BR_MAP_BLOCKS),signs=buildBrSouthTerminalBoardingSigns(BR_MAP_BLOCKS);
+    expect(signs.map(sign=>sign.text)).toEqual(["01 · BOARDING","02 · ARRIVALS"]);
+    for(const sign of signs){
+      const block=BR_MAP_BLOCKS.find(block=>block.id===sign.backingBlockId)!;
+      const alongX=block.size.x>=block.size.z;
+      const along=alongX?"x":"z",normal=alongX?"z":"x";
+      expect(Math.abs(sign.position[along]-block.position[along])+sign.scale.x/2).toBeLessThan(block.size[along]/2);
+      expect(Math.abs(sign.position.y-block.position.y)+sign.scale.y/2).toBeLessThan(block.size.y/2);
+      expect(Math.abs(sign.position[normal]-block.position[normal])-block.size[normal]/2).toBeCloseTo(.014,5);
+      expect(sign.rotationY).toBe(alongX?0:-Math.PI/2);
+    }
+    expect(buildBrSouthTerminalBoardingSigns([])).toEqual([]);
+    expect(JSON.stringify(BR_MAP_BLOCKS)).toBe(before);
+  });
   it("is deterministic, finite, bounded and quality-gating friendly", () => {
     const first = buildBrSouthTerminalDressing(), second = buildBrSouthTerminalDressing();
     expect(first).toEqual(second);
-    expect(first.parts).toHaveLength(42);
-    expect(new Set(first.parts.map(part => part.name)).size).toBe(42);
+    expect(first.parts).toHaveLength(89);
+    expect(new Set(first.parts.map(part => part.name)).size).toBe(89);
     expect(first.parts.some(part => part.detail === "enhanced")).toBe(true);
     expect(first.parts.filter(part => part.detail === "essential").length).toBeGreaterThan(18);
     for (const part of first.parts) {
@@ -26,12 +64,26 @@ describe("South Terminal presentation pocket", () => {
     }
   });
 
+  it("keeps the pedestrian crossing on the apron and joins both queue ends", () => {
+    const {parts, bayFields} = buildBrSouthTerminalDressing();
+    const path = parts.filter(p => p.name.startsWith("promenade-"));
+    expect(path).toHaveLength(22);
+    expect(path.every(p => p.surface && p.position.x + p.scale.x / 2 < 7.5)).toBe(true);
+    const turn = path.find(p => p.name === "promenade-turn")!;
+    const walk = path.find(p => p.name === "promenade-walk")!;
+    expect(turn.position.z + turn.scale.z / 2).toBeCloseTo(walk.position.z - walk.scale.z / 2);
+    for (const field of bayFields) {
+      expect(Math.abs(field.position.z - turn.position.z)).toBeLessThan(turn.scale.z / 2);
+      expect(field.position.x + field.scale.x / 2).toBeLessThan(turn.position.x - turn.scale.x / 2);
+    }
+  });
+
   it("uses only flush surface graphics for the expanded hardstand composition", () => {
     const expanded = buildBrSouthTerminalDressing().parts.filter(part =>
       part.name.startsWith("apron-") || part.name.startsWith("holding-") || part.name.startsWith("terminal-code-"));
-    expect(expanded).toHaveLength(18);
+    expect(expanded).toHaveLength(11);
     expect(expanded.every(part => part.surface)).toBe(true);
-    expect(expanded.every(part => part.position.y + part.scale.y / 2 <= 3.64)).toBe(true);
+    expect(expanded.every(part => part.position.y + part.scale.y / 2 <= deck.height+.04)).toBe(true);
     expect(expanded.every(part => part.position.x - part.scale.x / 2 >= -17.1
       && part.position.x + part.scale.x / 2 <= 8.1
       && part.position.z - part.scale.z / 2 >= -407.7
@@ -64,7 +116,7 @@ describe("South Terminal presentation pocket", () => {
     expect(roads).toHaveLength(3);
     for (const part of buildBrSouthTerminalDressing().parts) {
       if (part.surface) {
-        expect(part.position.y + part.scale.y / 2, part.name).toBeLessThanOrEqual(3.64);
+        expect(part.position.y + part.scale.y / 2, part.name).toBeLessThanOrEqual(deck.height+.04);
         continue;
       }
       const radius = Math.hypot(part.scale.x, part.scale.z) / 2;
@@ -73,26 +125,50 @@ describe("South Terminal presentation pocket", () => {
     }
   });
 
-  it("uses only slender open fixtures or real wall-mounted schedule panels", () => {
-    const terminal = BR_STRUCTURES.find(structure => structure.id === "south-terminal-1")!;
-    expect(terminal).toBeDefined();
-    for (const part of buildBrSouthTerminalDressing().parts.filter(part => !part.surface)) {
-      const wallMounted = part.name.startsWith("terminal-");
-      if (wallMounted) {
-        const westFace = terminal.position.x - terminal.size.x / 2;
-        expect(Math.abs(part.position.x - westFace)).toBeLessThanOrEqual(.14);
-        expect(part.scale.x).toBeLessThanOrEqual(.12);
-        expect(Math.abs(part.position.z - terminal.position.z) - part.scale.z / 2,
-          `${part.name} entrance`).toBeGreaterThanOrEqual(3);
-      } else if (part.name === "directory-header" || part.name === "directory-lens") {
-        expect(part.position.y - part.scale.y / 2).toBeGreaterThanOrEqual(6.45);
-      } else {
-        expect(part.scale.x).toBeLessThanOrEqual(.2);
-        expect(part.scale.z).toBeLessThanOrEqual(.2);
-      }
+  it("paints two non-overlapping boarding fields within the supported apron",()=>{
+    const {bayFields}=buildBrSouthTerminalDressing();
+    expect(bayFields).toHaveLength(2);
+    for(const field of bayFields){
+      expect(field.surface).toBe(true);
+      expect(field.position.y+field.scale.y/2).toBeLessThan(deck.height+.012);
+      expect(field.position.x-field.scale.x/2).toBeGreaterThan(-16.5);
+      expect(field.position.x+field.scale.x/2).toBeLessThan(7.5);
+      expect(field.position.z-field.scale.z/2).toBeGreaterThan(-407.5);
+      expect(field.position.z+field.scale.z/2).toBeLessThan(-385.5);
     }
+    expect(Math.abs(bayFields[0].position.z-bayFields[1].position.z)).toBeGreaterThan(bayFields[0].scale.z);
   });
 
+  it("mounts every gate on its own divider and leaves the boarding lanes open", () => {
+    const {parts}=buildBrSouthTerminalDressing();
+    for(const p of parts.filter(p=>p.surface))
+      expect(p.position.y-p.scale.y/2).toBeGreaterThanOrEqual(deck.height);
+    for(const sign of buildBrSouthTerminalBoardingSigns(BR_MAP_BLOCKS)){
+      const block=BR_MAP_BLOCKS.find(b=>b.id===sign.backingBlockId)!;
+      const top=block.position.y+block.size.y/2;
+      const gate=parts.filter(p=>p.name.startsWith(block.id));
+      const posts=gate.filter(p=>p.name.includes("upright"));
+      expect(posts).toHaveLength(2);
+      for(const p of gate){
+        const bottom=p.position.y-p.scale.y/2;
+        if(p.name.includes("upright")||p.name.includes("socket")){
+          expect(bottom).toBeCloseTo(top);
+          for(const axis of ["x","z"] as const)
+            expect(Math.abs(p.position[axis]-block.position[axis])+p.scale[axis]/2).toBeLessThan(block.size[axis]/2);
+        }else expect(bottom).toBeGreaterThanOrEqual(6.45);
+      }
+      const arms=gate.filter(p=>p.name.includes("arm"));
+      expect(arms).toHaveLength(2);
+      for(const arm of arms)for(const blade of gate.filter(p=>/shade|cowl/.test(p.name))){
+        for(const axis of ["x","y","z"] as const)
+          expect(Math.abs(arm.position[axis]-blade.position[axis])).toBeLessThanOrEqual((arm.scale[axis]+blade.scale[axis])/2);
+      }
+    }
+    for(const edge of parts.filter(p=>p.name.startsWith("edge-"))){
+      expect(edge.scale.x).toBeLessThanOrEqual(.2);
+      expect(edge.scale.z).toBeLessThanOrEqual(.2);
+    }
+  });
   it("returns fresh transforms so renderer-side LOD filtering cannot mutate the plan", () => {
     const first = buildBrSouthTerminalDressing();
     first.parts[0].position.z = 0;

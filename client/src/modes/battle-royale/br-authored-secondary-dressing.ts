@@ -137,14 +137,14 @@ const SITES: readonly Site[] = [
     ["return-mark", "box", "industrialOrange", -190, .032, -393.9, 2.6, .016, .14, 0, true],
     ["return-tick", "box", "structuralWhite", -188.5, .032, -395, .12, .016, 1.4, 0, true],
   ] },
-  { id: "south-terminal", family: "civic", context: "Terminal passenger waiting frame", center: [-15, -390], parts: [
-    ["terminal-apron", "box", "sidewalk", -15, .016, -390, 4, .016, 3, 0, true],
-    ["frame-west", "box", "structuralDark", -16.3, 1.5, -390.8, .12, 2.92, .12],
-    ["frame-east", "box", "structuralDark", -13.7, 1.5, -390.8, .12, 2.92, .12],
-    ["frame-header", "box", "brushedMetal", -15, 2.93, -390.8, 2.72, .12, .16],
-    ["header-lens", "box", "windowLit", -15, 2.93, -390.7, 1.1, .06, .04],
-    ["terminal-seat", "box", "structuralWhite", -15, .34, -390.6, 1.8, .16, .48],
-    ["seat-foot", "box", "structuralDark", -15, .15, -390.6, 1.2, .22, .25],
+  { id: "south-terminal", family: "civic", context: "Terminal passenger bench facing the boarding lanes", center: [-15, -390], parts: [
+    ["terminal-apron", "box", "paintedMetal", -15, .016, -390, 4, .016, 3, 0, true],
+    ["seat-west", "box", "structuralDark", -15.81, .188, -390.6, .16, .328, .54],
+    ["seat-east", "box", "structuralDark", -14.19, .188, -390.6, .16, .328, .54],
+    ["seat-beam", "box", "structuralDark", -15, .28, -390.6, 1.62, .12, .17],
+    ["seat-front", "box", "brushedMetal", -15, .397, -390.81, 2.34, .09, .17],
+    ["terminal-seat", "box", "structuralWhite", -15, .397, -390.6, 2.34, .09, .19],
+    ["seat-rear", "box", "brushedMetal", -15, .397, -390.39, 2.34, .09, .17],
     ["walk-strip", "box", "concrete", -15, .032, -389.2, 3.4, .016, .65, 0, true],
   ] },
   { id: "cargo-spur", family: "workyard", context: "Empty freight cradle at spur shoulder", center: [125, -260], parts: [

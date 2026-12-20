@@ -51,8 +51,8 @@ export class BrMaterialLibrary {
   constructor() {
     this.materials.set("structuralWhite", this.standard(0xe4edf0, .34, .28));
     this.materials.set("structuralDark", this.standard(0x26364b, .46, .42));
-    this.materials.set("paintedMetal", this.standard(0x344b67, .44, .56));
-    this.materials.set("brushedMetal", this.standard(0x899aa8, .26, .82));
+    this.materials.set("paintedMetal", this.standard(0x435570, .71, .24));
+    this.materials.set("brushedMetal", this.standard(0x889baa, .65, .45));
     this.materials.set("glass", new THREE.MeshStandardMaterial({
       color: 0x66b8d7, roughness: .1, metalness: .06, transparent: true,
       opacity: .34, depthWrite: false, side: THREE.DoubleSide
@@ -78,9 +78,9 @@ export class BrMaterialLibrary {
     litGlazing.map = litGlassTexture;
     litGlazing.emissiveMap = litGlassTexture;
     this.materials.set("facadeWindowLit", litGlazing);
-    this.materials.set("road", this.standard(0x1c2939, .84, .14));
+    this.materials.set("road", this.standard(0x2b3949, .92, .06));
     this.materials.set("concrete", this.standard(0x64727b, .78, .06));
-    this.materials.set("sidewalk", this.standard(0xa9b7bc, .74, .1));
+    this.materials.set("sidewalk", this.standard(0xbdbcb0, .87, .04));
     this.materials.set("grass", this.standard(0x3d8c68, .92, .02));
     this.materials.set("canopy", createBrCanopyMaterial(this.materials.get("grass") as THREE.MeshStandardMaterial));
     this.materials.set("soil", this.standard(0x654b3e, .96, 0));
@@ -89,7 +89,7 @@ export class BrMaterialLibrary {
     this.materials.set("energyPurple", this.basic(0xac65ff, .82));
     this.materials.set("industrialOrange", this.standard(0xe88135, .5, .48));
     this.materials.set("warningRed", this.standard(0xd8484f, .45, .38, 0x7d131e, .38));
-    this.materials.set("solarPanel", this.standard(0x173d66, .18, .66, 0x071d3a, .38));
+    this.materials.set("solarPanel", this.standard(0x234669, .58, .31, 0x071d3a, .22));
     this.materials.set("cargoMetal", this.standard(0x7d4d35, .66, .58));
     this.materials.set("interiorFloor", this.standard(0x263548, .78, .18));
     this.materials.set("interiorWall", this.standard(0xb7c6cb, .8, .08));
@@ -108,6 +108,17 @@ export class BrMaterialLibrary {
     return this.materials.get("canopy")!;
   }
 
+  greenwayCanopy(): THREE.Material {
+    const key = "greenway-canopy";
+    const cached = this.materials.get(key);
+    if (cached) return cached;
+    const base = this.standard(0xffffff,.94,.01);
+    const canopy = createBrCanopyMaterial(base);
+    base.dispose();
+    this.materials.set(key,canopy);
+    return canopy;
+  }
+
   /** Ordered decal layers prevent long-distance depth fighting without raising
    * visual roads above the player's authoritative ground plane. */
   surface(key: BrMaterialKey, layer: number): THREE.Material {
@@ -116,6 +127,20 @@ export class BrMaterialLibrary {
     const material=this.get(key).clone();material.polygonOffset=true;
     material.polygonOffsetFactor=-layer;material.polygonOffsetUnits=-layer;
     this.materials.set(cacheKey,material);return material;
+  }
+
+  terminalMarking(finish: BrMaterialKey): THREE.Material {
+    const key = `terminal-marking:${finish}`;
+    const cached = this.materials.get(key);
+    if (cached) return cached;
+    const color = finish === "industrialOrange" ? 0xd6a45b
+      : finish === "sidewalk" || finish === "structuralWhite" ? 0xc2cbd0
+      : finish === "road" ? 0x344d61 : 0x53677c;
+    const material = new THREE.MeshLambertMaterial({
+      color, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+    });
+    this.materials.set(key, material);
+    return material;
   }
 
   /** Five authored plaza tints, reusing sidewalk maps. Unknown colors preserve
@@ -207,10 +232,12 @@ export class BrMaterialLibrary {
     return material;
   }
 
-  led(color:THREE.ColorRepresentation):THREE.MeshStandardMaterial{
-    const palette=brDistrictPalette(color),key=`led:${palette.id}`;
+  led(color:THREE.ColorRepresentation, originalOutput=false):THREE.MeshStandardMaterial{
+    const key=originalOutput?`led:original:${String(color)}`:`led:${brDistrictPalette(color).id}`;
     const cached=this.materials.get(key);if(cached)return cached as THREE.MeshStandardMaterial;
-    const material=this.standard(color,.3,.2,color,3.4);
+    // Bright fixture cores use the original HDR output within the existing
+    // bloom threshold. Ordinary building trim keeps the quieter finish.
+    const material=originalOutput?this.standard(color,.3,.2,color,3.4):this.standard(color,.68,.04,color,1.24);
     this.materials.set(key,material);return material;
   }
 
@@ -239,6 +266,11 @@ export class BrMaterialLibrary {
     const cached = this.materials.get(key); if (cached) return cached as THREE.MeshStandardMaterial;
     const material = this.get("interiorFloor").clone() as THREE.MeshStandardMaterial;
     material.color.set(0xffffff); material.vertexColors = true;
+    // Smooth hardstands caught the directional light at grazing review
+    // angles. Keep the panel map for grain, and treat the tops as matte deck.
+    material.roughness = 1;
+    material.metalness = .02;
+    material.bumpScale = .003;
     this.materials.set(key, material); return material;
   }
 

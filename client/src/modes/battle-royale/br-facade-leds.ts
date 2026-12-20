@@ -1,6 +1,34 @@
 import type { BrStructure } from "@planetfall/shared";
 import { buildFacadeParts, type FacadePart } from "./br-facades";
 
+/** Reference-view restoration only. Other districts keep their existing
+ * palette. The renderer can batch these authored colors without creating
+ * lights or assigning luminous materials to broad painted wall surfaces. */
+export function brRestoredFacadeLedColor(structure: BrStructure): string | undefined {
+  if (structure.id === "central-heights-3") return "#65c9ff";
+  if (structure.id === "comet-hotel-1") return "#ee7ac4";
+  // Original LEDs used the district color, not the darker individual paint.
+  if (["nova-market", "nova-studio", "nova-tower-a", "nova-tower-b"].includes(structure.id)) return "#ff6bba";
+  return undefined;
+}
+
+export function buildBrEntranceLeds(structure:BrStructure):FacadePart[]{
+  if (!structure.enterable || !["hotel","shop","transit","mall"].includes(structure.archetype)) return [];
+  const face=structure.entrance,ns=face==="north"||face==="south",sign=face==="north"||face==="east"?1:-1;
+  const depth=(ns?structure.size.z:structure.size.x)/2+.763;
+  // The original hotel photograph uses low vertical lenses centered at 1.8m.
+  // Keep the existing outward mounting face clear of the jamb, while restoring
+  // that photographed height and slim proportion instead of raising the lamp
+  // toward the canopy. Other frontages retain their established placement.
+  const referenceHotel=structure.id==="comet-hotel-1";
+  const lensWidth=referenceHotel?.08:.104;
+  // Short lenses mounted on the outward face of the existing doorway jambs.
+  return [-1,1].map(side=>({face,finish:"accent",
+    position:{x:structure.position.x+(ns?side*2.47:sign*depth),y:referenceHotel?1.8:2.55,
+      z:structure.position.z+(ns?sign*depth:side*2.47)},
+    scale:{x:ns?lensWidth:.025,y:referenceHotel?1.4:1.45,z:ns?.025:lensWidth}}));
+}
+
 /** Four recessed cornice LEDs; avoid display glazing and doorway signage by
  * leaving entrance-center and corner sections open. One existing box batch
  * per district, no lights or collision. */

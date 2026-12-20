@@ -10,4 +10,20 @@ describe("meteor phase presentation",()=>{
   art.update(true,false,300,{warningProgress:0,impactAgeMs:900});expect(incoming.visible).toBe(false);expect(art.root.getObjectByName("meteor-fragments")!.visible).toBe(false);
   art.update(false,false,400);expect(art.root.visible).toBe(false);art.dispose();art.dispose();expect(art.root.children).toHaveLength(0);
  });
+ it("maintains a bordered warning with a distinct impact hue inside the footprint",()=>{
+  const art=createPrMeteorArt({x:3.2,y:2,z:3.2});
+  const ring=art.root.getObjectByName("meteor-warning-ring") as THREE.Mesh<THREE.RingGeometry,THREE.MeshBasicMaterial>;
+  const intensity=ring.geometry.getAttribute("color");
+  expect(intensity.getX(0)).toBeLessThan(.1);
+  expect(intensity.getX(49)).toBe(1);
+  expect(intensity.getX(147)).toBeLessThan(.1);
+  expect(ring.geometry.parameters.outerRadius).toBeLessThan(3.2);
+  expect(ring.material.blending).toBe(THREE.NormalBlending);
+  art.update(false,true,100);
+  const warningHue=ring.material.color.getHex();
+  expect(ring.material.opacity).toBeGreaterThan(.85);
+  art.update(true,false,200,{warningProgress:1,impactAgeMs:0});
+  expect(ring.material.color.getHex()).not.toBe(warningHue);
+  art.dispose();
+ });
 });

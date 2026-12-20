@@ -10,6 +10,16 @@ const base=(id:string)=>WORLD_STRUCTURES.find(s=>s.id===id)!.position.y;
 const world=<T extends {position:Vec3}>(part:T,id:string):T=>({...part,position:{...part.position,y:part.position.y+base(id)}});
 
 describe("residential lounge dressing",()=>{
+  it("removes lounge headers and uses a compact paired seating group",()=>{
+    const hotel=BR_STRUCTURES.find(s=>s.id==="comet-hotel-1")!;
+    const result=buildResidentialInterior(hotel);
+    expect(result.signs.some(sign=>sign.text.includes("LOUNGE"))).toBe(false);
+    expect(result.signs.find(sign=>sign.text==="CHECK IN")!.width).toBeLessThan(2);
+    const table=result.parts.find(part=>part.role==="lounge-table"&&part.finish==="panel")!;
+    const seats=result.parts.filter(part=>part.role==="lounge-chair"&&part.finish==="panel"&&Math.abs(part.position.y-table.position.y)<.2&&Math.abs(part.position.z-table.position.z)<2);
+    expect(seats).toHaveLength(2);
+    for(const seat of seats)expect(Math.abs(seat.position.z-table.position.z)).toBeCloseTo(1.08);
+  });
   it("keeps hotel chairs and housing benches proportional to the shared astronaut",()=>{
     const hotel=BR_STRUCTURES.find(s=>s.id==="comet-hotel-1")!;
     const hotelFloor=.36;
@@ -241,7 +251,7 @@ describe("residential lounge dressing",()=>{
     for(const s of BR_STRUCTURES){
       const result=buildResidentialInterior(s);
       if(!s.enterable||!["apartment","hotel"].includes(s.archetype))expect(result).toEqual({parts:[],signs:[]});
-      else {expect(result.parts.length).toBeLessThanOrEqual(96*s.floors);expect(result.signs.length).toBeGreaterThanOrEqual(s.floors);expect(result.signs.length).toBeLessThanOrEqual(s.floors+1);}
+      else {expect(result.parts.length).toBeLessThanOrEqual(96*s.floors);expect(result.signs.filter(sign=>sign.text.startsWith("LEVEL"))).toHaveLength(s.floors-1);expect(result.signs.some(sign=>sign.text.includes("LOUNGE"))).toBe(false);expect(result.signs.length).toBeLessThanOrEqual(s.floors);}
     }
   });
   it("distinguishes check-in and parcel bays without blocking a west entrance",()=>{
@@ -257,4 +267,13 @@ describe("residential lounge dressing",()=>{
       expect(sign.position.y+.225).toBeLessThan(s.size.y-.3);
     }
   });
+});
+
+it("uses restrained colored lenses in the hotel while preserving neutral ceiling lights",()=>{
+  const hotel=BR_STRUCTURES.find(s=>s.id==="comet-hotel-1")!;
+  const parts=buildResidentialInterior(hotel).parts;
+  expect(parts.some(p=>p.lightColor==="purple")).toBe(true);
+  expect(parts.some(p=>p.lightColor==="cyan")).toBe(true);
+  expect(parts.filter(p=>p.lightColor).every(p=>p.finish==="light")).toBe(true);
+  expect(buildResidentialCeiling(hotel).every(p=>!p.lightColor)).toBe(true);
 });

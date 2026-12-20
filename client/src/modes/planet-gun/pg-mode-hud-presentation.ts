@@ -1,6 +1,7 @@
-import { PG_MODES, PG_HEROES, PG_OPERATORS, PG_ZOMBIE_TONIC_SITES, type PgModeSnapshot, type PgSnapshotPlayer } from '@planetfall/shared';
+import { pgStrikePlantSightline } from "./pg-objective-sight";
+import { PG_OBJECTIVES, type PgMap, PG_MODES, PG_HEROES, PG_OPERATORS, PG_ZOMBIE_TONIC_SITES, type PgModeSnapshot, type PgSnapshotPlayer } from '@planetfall/shared';
 
-type Players = readonly Pick<PgSnapshotPlayer, 'id' | 'team' | 'hp'>[];
+type Players = readonly (Pick<PgSnapshotPlayer, 'id' | 'team' | 'hp'> & Partial<Pick<PgSnapshotPlayer, 'position' | 'protectedUntil'>>)[];
 type Gauge = { label: string; value: number; max: number };
 export type PgModeHudView = { title: string; phase: string; timer: string; objective: string; score: string; alive: string; resources: string; detail: string; perks: readonly string[]; gauges: Gauge[] };
 const noPerks: readonly string[] = [];
@@ -12,7 +13,7 @@ const words = (value: string) => value.replace(/[-_]/g, ' ').toUpperCase();
 const seconds = (deadline: number, now: number) => Math.max(0, Math.ceil((finite(deadline) - finite(now)) / 1000));
 
 /** Pure presentation derivation. Never infer identities or setup beyond the supplied snapshot. */
-export function pgModeHudView(mode: PgModeSnapshot, localId: string, serverTime: number, players: Players): PgModeHudView {
+export function pgModeHudView(mode: PgModeSnapshot, localId: string, serverTime: number, players: Players, map?: PgMap): PgModeHudView {
   const me = mode.pilots[localId];
   const alive = { solar: 0, void: 0 };
   for (const player of players) if (player.hp > 0 && mode.pilots[player.id]?.life === 'alive') alive[player.team]++;
@@ -58,6 +59,25 @@ export function pgModeHudView(mode: PgModeSnapshot, localId: string, serverTime:
     view.gauges.push({ label: 'Hits remaining', value: remaining, max: capacity });
   }
   if (me.life !== 'alive' && mode.id !== 'planetzombies') view.resources = `${me.life.toUpperCase()} · ${view.resources}`;
+  // Use the last confirmed foot position, including gallery and stair height.
+  // This locates the player even when cover hides the far edge of the site.
+  const local = players.find(player => player.id === localId);
+  const foot = local?.position;
+  if (foot && local.hp > 0 && me.life === 'alive' && (local.protectedUntil ?? 0) <= serverTime) {
+    const inside = ({position, radius}: typeof PG_OBJECTIVES.relay[number] | typeof PG_OBJECTIVES.uplink[number] | typeof PG_OBJECTIVES.strike[number]) =>
+      Math.hypot(foot.x-position.x, foot.y-position.y, foot.z-position.z) <= radius;
+    if (mode.id === 'planetwatch' && mode.subphase === 'control' && inside(PG_OBJECTIVES.relay[mode.control.point % 3])) {
+      view.phase += ' · ON RELAY';
+    } else if (mode.id === 'planetsiege' && mode.subphase === 'action' && !mode.pilots[localId].cameraId &&
+               !mode.pilots[localId].controllingDrone && inside(PG_OBJECTIVES.uplink[mode.site % 2])) {
+      view.phase += ' · IN UPLINK';
+    } else if (mode.id === 'planetstrike' && mode.subphase === 'action' && !mode.charge.site) {
+      const site = PG_OBJECTIVES.strike.find(inside);
+      if (site && pgStrikePlantSightline(foot,site.position,map)) {
+        view.phase += ' · AT SITE ' + site.id;
+      }
+    }
+  }
   if (me.interaction) {
     const value = Math.min(100, Math.max(0, finite((serverTime - me.interaction.startedAt) / me.interaction.durationMs * 100)));
     view.gauges.push({ label: mode.id === 'planetstrike' ? mode.charge.site ? 'Defusing charge' : 'Planting charge' : mode.id === 'planetzombies' ? 'Hold interaction' : 'Objective interaction', value, max: 100 });
@@ -95,9 +115,9 @@ export function createPgModeHudPresentation(document: Document) {
   const text = (node: HTMLElement, value: string) => { if (node.textContent !== value) node.textContent = value; };
   let disposed = false;
   return { root,
-    render(mode: PgModeSnapshot, localId: string, serverTime: number, players: Players) {
+    render(mode: PgModeSnapshot, localId: string, serverTime: number, players: Players, map?: PgMap) {
       if (disposed) return;
-      const view = pgModeHudView(mode, localId, serverTime, players);
+      const view = pgModeHudView(mode, localId, serverTime, players, map);
       if (root.dataset.mode !== mode.id) root.dataset.mode = mode.id;
       text(title, view.title); text(timer, view.timer); text(phase, view.phase); text(objective, view.objective);
       text(score, view.score); text(alive, view.alive); text(resources, view.resources); text(detail, view.detail);

@@ -14,15 +14,18 @@ export function createPrMeteorArt(half:Vec3):{
   const mat=(color:number,opacity:number)=>{
     const m=new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending});materials.push(m);return m;
   };
-  const warningMaterial=mat(0xd96524,.7),activeMaterial=mat(0xff796b,.85),flashMaterial=mat(0xfff5ce,.8);
-  // Additive orange on a pale deck saturates to white. Alpha-blended warning
-  // paint preserves the danger hue; only the short impact flash stays additive.
-  warningMaterial.blending=THREE.NormalBlending;activeMaterial.blending=THREE.NormalBlending;
+  const warningMaterial=mat(0xffb053,.94),activeMaterial=mat(0xff876e,.95),flashMaterial=mat(0xfff5ce,.8);
+  // Keep the danger hue on the deck and retain the same contrast under bright lighting.
+  for(const material of [warningMaterial,activeMaterial]){
+    material.blending=THREE.NormalBlending;
+    material.toneMapped=false;
+  }
+  warningMaterial.vertexColors=true;
   const box=geo(new THREE.BoxGeometry(1,1,1));
   const radius=Math.min(half.x,half.z),floor=Math.min(.12,half.y*.15);
   const footprint=new THREE.Group();root.add(footprint);
-  const width=Math.min(.075,radius*.04),length=Math.min(.95,radius*.4);
-  // Corner brackets and thin perimeter show the exact rectangular danger extent.
+  const width=Math.min(.15,radius*.06),length=Math.min(1.15,radius*.4);
+  // Corner brackets show the exact rectangular danger extent.
   for(const sx of [-1,1])for(const sz of [-1,1]) {
     for(const alongX of [true,false]) {
       const m=new THREE.Mesh(box,activeMaterial);
@@ -34,10 +37,20 @@ export function createPrMeteorArt(half:Vec3):{
   for(let i=footprint.children.length-1;i>=0;i--){const part=footprint.children[i];part.updateMatrix();cornerMarkers.setMatrixAt(i,part.matrix);footprint.remove(part);}
   cornerMarkers.computeBoundingSphere();footprint.add(cornerMarkers);
   const plane=geo(new THREE.PlaneGeometry(half.x*2,half.z*2));plane.rotateX(-Math.PI/2);
-  const fieldMaterial=mat(0xff655e,.055),field=new THREE.Mesh(plane,fieldMaterial);field.position.y=floor-.015;root.add(field);
+  const fieldMaterial=mat(0xff655e,.055),field=new THREE.Mesh(plane,fieldMaterial);field.position.y=floor-.004;root.add(field);
   fieldMaterial.blending=THREE.NormalBlending;
-  const ringGeometry=geo(new THREE.RingGeometry(radius*.55,radius*.6,32));ringGeometry.rotateX(-Math.PI/2);
-  const ring=new THREE.Mesh(ringGeometry,warningMaterial);ring.position.y=floor+.01;root.add(ring);
+  const ringGeometry=geo(new THREE.RingGeometry(radius*.49,radius*.67,48,3));
+  const vertices=ringGeometry.getAttribute("position");
+  const contrast=new Float32Array(vertices.count*3);
+  // The dark inner and outer edges travel with the warning annulus in one draw.
+  for(let i=0;i<vertices.count;i++){
+    const radialFraction=Math.hypot(vertices.getX(i),vertices.getY(i))/radius;
+    const intensity=radialFraction<.52||radialFraction>.64?.045:1;
+    contrast.fill(intensity,i*3,i*3+3);
+  }
+  ringGeometry.setAttribute("color",new THREE.BufferAttribute(contrast,3));
+  ringGeometry.rotateX(-Math.PI/2);
+  const ring=new THREE.Mesh(ringGeometry,warningMaterial);ring.name="meteor-warning-ring";ring.position.y=floor+.01;root.add(ring);
   const flashGeometry=geo(new THREE.RingGeometry(radius*.18,radius*.34,24));flashGeometry.rotateX(-Math.PI/2);
   const flash=new THREE.Mesh(flashGeometry,flashMaterial);flash.position.y=floor+.04;root.add(flash);
   const rockMaterial=new THREE.MeshStandardMaterial({color:0x514e61,roughness:.95,emissive:0xd95d49,emissiveIntensity:.22});materials.push(rockMaterial);
@@ -52,10 +65,11 @@ export function createPrMeteorArt(half:Vec3):{
     if(active&&!wasActive)impactAt=elapsedMs;
     wasActive=active;
     const age=Math.max(0,phase?.impactAgeMs??elapsedMs-impactAt)/1000;
-    footprint.visible=active||warning;activeMaterial.color.setHex(active?0xff796b:0xd96524);
-    activeMaterial.opacity=active?.95:.8+Math.sin(elapsedMs*.012)*.1;
-    ring.visible=warning||active;warningMaterial.opacity=warning?.8+Math.sin(elapsedMs*.014)*.12:.4;
-    fieldMaterial.opacity=active?.065:.025;
+    footprint.visible=active||warning;activeMaterial.color.setHex(active?0xff876e:0xffb053);
+    activeMaterial.opacity=active?1:.94;
+    ring.visible=warning||active;warningMaterial.color.copy(activeMaterial.color);
+    warningMaterial.opacity=active?1:.92+Math.sin(elapsedMs*.014)*.05;
+    fieldMaterial.opacity=active?.16:.07;
     flash.visible=active&&age<.45;flashMaterial.opacity=warning?.95:Math.max(0,.85-age*1.9);
     flash.scale.setScalar(1+Math.min(1,age/.45)*1.8);
     incoming.visible=warning;

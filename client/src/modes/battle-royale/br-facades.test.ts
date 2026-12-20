@@ -3,6 +3,24 @@ import { BR_STRUCTURES } from "@planetfall/shared";
 import { buildFacadeParts, buildDistantFacadeParts, buildExteriorServiceParts, buildStorefrontFrameParts } from "./br-facades";
 
 describe("BR architectural skin", () => {
+  it("articulates residential wall fields and keeps district LEDs bounded to one corner per section", () => {
+    for (const structure of BR_STRUCTURES.filter(s => ["apartment", "hotel", "mall"].includes(s.archetype))) {
+      const parts = buildFacadeParts(structure);
+      for (const face of ["north", "south", "east", "west"] as const) {
+        const along = face === "north" || face === "south" ? "x" : "z";
+        const sectionCount = structure.enterable && face === structure.entrance ? 2 : 1;
+        const returns = parts.filter(p => p.face === face && p.finish === "accent" && p.scale[along] === .14);
+        expect(returns, structure.id).toHaveLength(sectionCount);
+        for (const light of returns) {
+          expect(light.scale.y).toBeLessThanOrEqual(1.4);
+          expect(light.position.y + light.scale.y / 2).toBeLessThan(structure.size.y);
+          if (sectionCount === 2) expect(Math.abs(light.position[along] - structure.position[along]) - light.scale[along] / 2).toBeGreaterThan(2.4);
+        }
+        const podium = parts.filter(p => p.face === face && p.finish === "metal" && p.scale.y > 1 && p.position.y < structure.size.y * .25);
+        expect(podium.length, structure.id).toBeGreaterThanOrEqual(sectionCount);
+      }
+    }
+  });
   it("replaces storefront bars with two shallow full-height pane-edge uprights", () => {
     for (const s of BR_STRUCTURES) {
       const frames = buildStorefrontFrameParts(s);

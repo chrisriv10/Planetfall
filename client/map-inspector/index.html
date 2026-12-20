@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planetfall Map Inspector</title>
+<link rel="stylesheet" href="./inspector.css">
+<main>
+  <canvas id="viewport" tabindex="0" aria-label="Free-flight map viewport"></canvas>
+  <output id="capture-id" hidden></output>
+  <section id="hud" aria-label="Inspector controls">
+    <h1>Map Inspector</h1>
+    <div class="fields">
+      <label>Family<select id="family"></select></label>
+      <label>Submode<select id="mode"></select></label>
+      <label>Map<select id="map"></select></label>
+      <label>Landmark<select id="landmark"></select></label>
+      <label>Flight speed<input id="speed" type="number" min="1" max="350" value="14" step="1"></label>
+    </div>
+    <div class="actions">
+      <button id="reset">Reset camera</button><button id="ground">Player height</button>
+      <button id="aerial">Aerial</button><button id="screenshot">Screenshot</button>
+    </div>
+    <fieldset>
+      <legend>Display</legend>
+      <label><input id="lighting" type="checkbox" checked> Lighting</label>
+      <label><input id="shadows" type="checkbox" checked> Shadows</label>
+      <label><input id="collision" type="checkbox"> Collision</label>
+      <label><input id="wireframe" type="checkbox"> Wireframe</label>
+      <label><input id="bounds" type="checkbox"> Boundaries</label>
+      <label><input id="identifiers" type="checkbox"> Object IDs</label>
+    </fieldset>
+    <p class="help">Right-drag to look · WASD to fly · Q/E down/up · Shift to boost · Left-click to inspect · H for HUD</p>
+    <output id="camera-readout"></output>
+    <p id="status" role="status">Loading environment…</p>
+  </section>
+  <section id="selection" hidden aria-label="Selected object">
+    <h2>Selected object</h2><button id="copy-object">Copy metadata</button><pre id="object-data"></pre>
+  </section>
+  <div id="labels" aria-hidden="true"></div>
+</main>
+<script type="module" src="/src/map-inspector/inspector.ts"></script>
+</html>

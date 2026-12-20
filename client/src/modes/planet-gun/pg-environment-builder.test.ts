@@ -1,7 +1,7 @@
 import {describe,it,expect,vi} from "vitest";
 import * as THREE from "three";
 import {createPgEnvironmentBuilder,type PgArtMaterial} from "./pg-environment-builder";
-const palette=():Record<PgArtMaterial,THREE.Material>=>({ivory:new THREE.MeshStandardMaterial(),frame:new THREE.MeshStandardMaterial(),dark:new THREE.MeshStandardMaterial(),glass:new THREE.MeshStandardMaterial(),soil:new THREE.MeshStandardMaterial(),leaf:new THREE.MeshStandardMaterial(),cyan:new THREE.MeshStandardMaterial(),amber:new THREE.MeshStandardMaterial(),violet:new THREE.MeshStandardMaterial(),paving:new THREE.MeshStandardMaterial()});
+const palette=():Record<PgArtMaterial,THREE.Material>=>({soffit:new THREE.MeshStandardMaterial(),ivory:new THREE.MeshStandardMaterial(),frame:new THREE.MeshStandardMaterial(),dark:new THREE.MeshStandardMaterial(),glass:new THREE.MeshStandardMaterial(),soil:new THREE.MeshStandardMaterial(),leaf:new THREE.MeshStandardMaterial(),cyan:new THREE.MeshStandardMaterial(),amber:new THREE.MeshStandardMaterial(),violet:new THREE.MeshStandardMaterial(),paving:new THREE.MeshStandardMaterial()});
 describe("shared neighborhood instance ownership",()=>{
  it("stores sRGB paint in one static batch, defaulting unpainted instances to white",()=>{
   const materials=palette(),art=createPgEnvironmentBuilder(materials);

@@ -3,7 +3,7 @@ import {PR_BALANCE,prTileState,type PrRoundDefinition} from "@planetfall/shared"
 import type {PrArtQuality} from "./pr-art-shared";
 
 const LAYERS=[0x83ece5,0x859fff,0xd595ed,0xff986b] as const;
-const CHASSIS=[0x254858,0x303a63,0x4d365e,0x61334f] as const;
+const CHASSIS=[0x477986,0x596a91,0x805d90,0x975d70] as const;
 const SHARDS=72,LIFETIME=360;
 
 /** One planar annulus, matching CylinderGeometry's pointy hex orientation. */
@@ -35,7 +35,9 @@ export function createPrCellArt(round:PrRoundDefinition){
  const radius=PR_BALANCE.tileRadius;
  const geometries=[new THREE.CylinderGeometry(radius,radius,.38,6),perimeterGeometry(radius*.985),new THREE.CylinderGeometry(radius*.84,radius*.84,.012,6),circuitGeometry(radius),new THREE.ConeGeometry(.045,.38,3)];
  const materials=[
-  new THREE.MeshStandardMaterial({color:0xffffff,roughness:.57,metalness:.3}),
+  // Restrained baked ambient fill keeps the overhead deck undersides readable;
+  // no extra lights, passes, geometry, or changes to tile state are required.
+  new THREE.MeshStandardMaterial({color:0xffffff,roughness:.72,metalness:.12,emissive:0x26394e,emissiveIntensity:.65}),
   new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}),
   new THREE.MeshStandardMaterial({color:0xffffff,roughness:.4,metalness:.2,emissive:0xffffff,emissiveIntensity:.18}),
   new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}),

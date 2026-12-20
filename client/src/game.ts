@@ -1,3 +1,4 @@
+import { ClassicLabelLayout } from "./classic-label-layout";
 import {applyAstronautSuitFinish} from "./astronaut-suit-finish";
 import {createPlanetCosmeticVariant,type PlanetCosmeticStyle} from "./planet-cosmetic-variants";
 import * as THREE from "three";
@@ -66,6 +67,8 @@ import {homePreviewRegion} from "./home-preview-region";
 import {createLobbyAvatarStage,type LobbyAvatarMember} from "./lobby-avatar-stage";
 import {PgCharacterShowcaseLayer,type PgShowcaseLayerView} from "./modes/planet-gun/pg-character-showcase-layer";
 import { classicSpectatorCycleDirection, classicSpectatorPrompt } from "./classic-spectator";
+import { createClassicCannon, createClassicLaunchPad, addClassicRepairMount, createClassicBiomeProp, createClassicDistantWorld } from "./classic-environment-art";
+import { configureClassicBiomeSurfaceMaterial, createClassicBiomeSurfaceColors } from "./classic-biome-surface";
 import { createVerityPlanetVisual, updateVerityPlanetVisual, type VerityPlanetVisual } from "./planet-cosmetics";
 import { GameInput, inputLabel, type InputAction, type InputFrame, type InputMethod } from "./input";
 import { ReconciliationTracker, interpolationAlpha, shouldAcceptSnapshot, type ReconciliationMetrics } from "./reconciliation";
@@ -78,7 +81,6 @@ type PlanetVisual = {
   variant:ReturnType<typeof createPlanetCosmeticVariant>|null;
   variantStyle:PlanetCosmeticStyle|null;
   atmosphere: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  surfacePatches: THREE.Group;
   cracks: THREE.Group;
   props: THREE.Group;
   damageDebris: THREE.Group;
@@ -280,6 +282,7 @@ export class PlanetfallGame {
   private inputAccumulator = 0;
   private cameraForward = new THREE.Vector3(0, 0, -1);
   private cameraLocalUp = new THREE.Vector3(0, 1, 0);
+  private readonly matchLabels = new ClassicLabelLayout();
   private labelPosition = new THREE.Vector3();
   private localPosition = new THREE.Vector3();
   private localVelocity = new THREE.Vector3();
@@ -397,7 +400,7 @@ export class PlanetfallGame {
     this.trajectoryMarker.visible = false;
     this.scene.add(this.trajectory, this.trajectoryMarker);
 
-    this.setupScene();
+    PlanetfallGame.populateSpace(this.scene, this.starLayers);
     this.readyRoomStage.root.visible=false;this.scene.add(this.readyRoomStage.root);
     this.bindControls();
     addEventListener("resize", () => this.resize());
@@ -956,7 +959,7 @@ export class PlanetfallGame {
     for (let i = 0; i < 18; i++) {
       const mesh = new THREE.Mesh(
         new THREE.DodecahedronGeometry(Math.random() * 1.4 + 0.55, 0),
-        new THREE.MeshStandardMaterial({ color: i % 3 === 0 ? 0xff794c : this.planetUsesVerity(visual) ? 0xffd52e : visual.shell.material.color, roughness: 0.9, flatShading: true })
+        new THREE.MeshStandardMaterial({ color: i % 3 === 0 ? 0xff794c : this.planetUsesVerity(visual) ? 0xffd52e : visual.baseColor.clone().lerp(damagedPlanetColor, visual.state.damageStage * .13), roughness: 0.9, flatShading: true })
       );
       mesh.position.copy(center).add(new THREE.Vector3().randomDirection().multiplyScalar(Math.random() * 3.4));
       this.scene.add(mesh);
@@ -995,17 +998,17 @@ export class PlanetfallGame {
     }
   }
 
-  private setupScene(): void {
+  static populateSpace(scene: THREE.Scene, starLayers: THREE.Points[]): void {
     const ambient = new THREE.HemisphereLight(0xbdeaff, 0x251942, 2.35);
-    this.scene.add(ambient);
+    scene.add(ambient);
     const sun = new THREE.DirectionalLight(0xffeed3, 3.45);
     sun.position.set(-35, 46, 28);
-    this.scene.add(sun);
+    scene.add(sun);
     const coolFill = new THREE.DirectionalLight(0x70dfff, 1.1);
-    coolFill.position.set(35, -18, 16); this.scene.add(coolFill);
+    coolFill.position.set(35, -18, 16); scene.add(coolFill);
     const rim = new THREE.PointLight(0xa56dff, 105, 125, 2);
     rim.position.set(30, -8, -35);
-    this.scene.add(rim);
+    scene.add(rim);
 
     const random = seededRandom("planetfall-space");
     for (const [layer, count, near, spread, size, opacity] of [
@@ -1029,7 +1032,7 @@ export class PlanetfallGame {
       geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
       const points = new THREE.Points(geometry, new THREE.PointsMaterial({ size, vertexColors: true, transparent: true, opacity, sizeAttenuation: true, depthWrite: false, fog: false }));
       points.userData.speed = .0025 + layer * .0015;
-      this.starLayers.push(points); this.scene.add(points);
+      starLayers.push(points); scene.add(points);
     }
 
     const dustPositions = new Float32Array(280 * 3);
@@ -1039,17 +1042,14 @@ export class PlanetfallGame {
     }
     const dustGeometry = new THREE.BufferGeometry();
     dustGeometry.setAttribute("position", new THREE.BufferAttribute(dustPositions, 3));
-    this.scene.add(new THREE.Points(dustGeometry, new THREE.PointsMaterial({ color: 0x7a64c9, size: 0.8, transparent: true, opacity: 0.16, depthWrite: false })));
+    scene.add(new THREE.Points(dustGeometry, new THREE.PointsMaterial({ color: 0x7a64c9, size: 0.8, transparent: true, opacity: 0.16, depthWrite: false })));
 
     for (const [position, color, radius] of [
       [new THREE.Vector3(-68, 31, -105), 0x7651c9, 14],
       [new THREE.Vector3(84, -24, -128), 0x1aa5b8, 19],
       [new THREE.Vector3(8, 62, -158), 0xe05491, 10]
     ] as const) {
-      const distant = new THREE.Group();
-      const world = new THREE.Mesh(new THREE.IcosahedronGeometry(radius, 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .2, fog: false }));
-      const halo = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.08, 16, 12), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .055, side: THREE.BackSide, depthWrite: false, fog: false }));
-      distant.add(world, halo); distant.position.copy(position); this.scene.add(distant);
+      scene.add(createClassicDistantWorld(position, color, radius));
     }
     for (let index = 0; index < 13; index++) {
       const rock = new THREE.Mesh(
@@ -1061,7 +1061,7 @@ export class PlanetfallGame {
       rock.position.set(Math.cos(angle) * radius, (random() * 2 - 1) * 46, Math.sin(angle) * radius - 42);
       rock.rotation.set(random() * Math.PI, random() * Math.PI, random() * Math.PI);
       rock.userData.spaceRock = true;
-      this.scene.add(rock);
+      scene.add(rock);
     }
   }
 
@@ -1210,6 +1210,10 @@ export class PlanetfallGame {
   }
 
   private makePlanet(state: PlanetState): PlanetVisual {
+    return PlanetfallGame.createPlanetVisual(state, this.room?.players.find(player => player.id === state.ownerId)?.color);
+  }
+
+  static createPlanetVisual(state: PlanetState, color?: string): PlanetVisual {
     const palette = PLANET_PALETTES[state.palette % PLANET_PALETTES.length];
     const random = seededRandom(`${state.id}:${state.palette}`);
     const group = new THREE.Group();
@@ -1226,11 +1230,16 @@ export class PlanetfallGame {
       positions.setXYZ(i, point.x, point.y, point.z);
     }
     shellGeometry.computeVertexNormals();
+    shellGeometry.setAttribute("color", createClassicBiomeSurfaceColors(positions, state.palette));
     const baseColor = new THREE.Color(palette.ground);
     const shell = new THREE.Mesh(
       shellGeometry,
-      new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.86, metalness: 0.015, flatShading: true })
+      new THREE.MeshStandardMaterial({
+        color: new THREE.Color(0xffffff).lerp(damagedPlanetColor, state.damageStage * .13),
+        vertexColors: true, roughness: 0.86, metalness: 0.015, flatShading: true,
+      })
     );
+    configureClassicBiomeSurfaceMaterial(shell.material, state.palette);
     shell.castShadow = false; shell.receiveShadow = false;
     group.add(shell);
     const verity = createVerityPlanetVisual(BALANCE.planetRadius);
@@ -1245,20 +1254,9 @@ export class PlanetfallGame {
       })
     );
     group.add(atmosphere);
-    const surfacePatches = new THREE.Group(); group.add(surfacePatches);
-    const patchMaterial = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(palette.ground).lerp(new THREE.Color(palette.accent), .2),
-      roughness: .92, flatShading: true, polygonOffset: true, polygonOffsetFactor: -1
-    });
-    for (let index = 0; index < 9; index++) {
-      const normal = new THREE.Vector3(random() * 2 - 1, random() * 2 - 1, random() * 2 - 1).normalize();
-      const patch = new THREE.Mesh(new THREE.CircleGeometry(.65 + random() * 1.05, 9), patchMaterial);
-      patch.position.copy(normal.clone().multiplyScalar(BALANCE.planetRadius + .04));
-      patch.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
-      patch.scale.set(1, .45 + random() * .4, 1);
-      patch.rotation.z = random() * Math.PI;
-      surfacePatches.add(patch);
-    }
+    // The nine old decals each consumed six samples. Keep existing crack,
+    // vegetation and debris placement stable after moving color onto the shell.
+    for (let index = 0; index < 9 * 6; index++) random();
     const labelCanvas = document.createElement("canvas"); labelCanvas.width = 384; labelCanvas.height = 112;
     const labelContext = labelCanvas.getContext("2d")!;
     const labelTexture = new THREE.CanvasTexture(labelCanvas); labelTexture.colorSpace = THREE.SRGBColorSpace;
@@ -1278,26 +1276,10 @@ export class PlanetfallGame {
       }
     }
 
-    const ownerColor = this.room?.players.find((player) => player.id === state.ownerId)?.color ?? palette.accent;
-    const cannonAccent = new THREE.MeshStandardMaterial({ color: ownerColor, emissive: ownerColor, emissiveIntensity: .22, metalness: .4, roughness: .3 });
-    const cannon = new THREE.Group();
+    const ownerColor = color ?? palette.accent;
     const baseMaterial = new THREE.MeshStandardMaterial({ color: 0x30375c, metalness: 0.52, roughness: 0.42, flatShading: true });
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.62, 0.86, 10), baseMaterial);
-    const baseTrim = new THREE.Mesh(new THREE.TorusGeometry(1.28, .12, 6, 14), cannonAccent); baseTrim.rotation.x = Math.PI / 2; baseTrim.position.y = .43;
-    const swivel = new THREE.Mesh(new THREE.CylinderGeometry(.82, 1, .56, 10), baseMaterial); swivel.position.y = .72;
-    const barrelRig = new THREE.Group(); barrelRig.position.y = 1.4;
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.62, 3.5, 10), new THREE.MeshStandardMaterial({ color: 0x697399, metalness: 0.62, roughness: 0.28, flatShading: true }));
-    barrel.rotation.x = Math.PI / 2; barrel.position.z = -0.8;
-    const barrelBand = new THREE.Mesh(new THREE.TorusGeometry(.48, .09, 6, 12), cannonAccent); barrelBand.position.z = -.55;
-    const muzzle = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.17, 6, 12), new THREE.MeshStandardMaterial({ color: 0xffdc4f, emissive: 0x7a3b00, emissiveIntensity: 1.1 }));
-    muzzle.position.set(0, 0, -2.45); muzzle.rotation.x = Math.PI / 2;
-    const braceMaterial = new THREE.MeshStandardMaterial({ color: 0x485173, metalness: 0.55, roughness: 0.42 });
-    const leftBrace = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.55, 0.38), braceMaterial); leftBrace.position.set(-0.74, 0.7, 0);
-    const rightBrace = leftBrace.clone(); rightBrace.position.x = 0.72;
-    const hubLeft = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, .2, 10), cannonAccent); hubLeft.rotation.z = Math.PI / 2; hubLeft.position.set(-.78, 1.35, 0);
-    const hubRight = hubLeft.clone(); hubRight.position.x = .78;
-    barrelRig.add(barrel, barrelBand, muzzle);
-    cannon.add(base, baseTrim, swivel, leftBrace, rightBrace, hubLeft, hubRight, barrelRig); cannon.position.set(0, BALANCE.planetRadius + 0.15, 0); group.add(cannon);
+    const { cannon, barrelRig, muzzle, cannonAccent } = createClassicCannon(ownerColor, baseMaterial);
+    cannon.position.set(0, BALANCE.planetRadius + 0.15, 0); group.add(cannon);
 
     const repair = new THREE.Group();
     const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.82, 0), new THREE.MeshStandardMaterial({ color: 0x70f5ff, emissive: 0x247a91, emissiveIntensity: 1.5, metalness: 0.25 }));
@@ -1311,29 +1293,11 @@ export class PlanetfallGame {
     repair.add(core, repairRings, repairBase); repair.position.set(BALANCE.planetRadius + 0.65, 0, 0); repair.rotation.z = -Math.PI / 2; group.add(repair);
 
     const padNormal = vec(launchPadNormal(state));
-    const launchPad = new THREE.Group();
-    const padMaterial = new THREE.MeshStandardMaterial({ color: 0x38466d, metalness: 0.62, roughness: 0.34, flatShading: true });
-    const padGlow = new THREE.MeshStandardMaterial({ color: 0x70f5ff, emissive: 0x16708a, emissiveIntensity: 2.1, metalness: 0.25, roughness: 0.25 });
-    const platform = new THREE.Mesh(new THREE.CylinderGeometry(1.32, 1.52, 0.28, 12), padMaterial);
-    const launchRing = new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.11, 6, 24), padGlow);
-    launchRing.rotation.x = Math.PI / 2; launchRing.position.y = 0.2;
-    const arrowStem = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.13, 1.05), padGlow); arrowStem.position.set(0, 0.25, -0.15);
-    const arrowHead = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.8, 5), padGlow); arrowHead.rotation.x = -Math.PI / 2; arrowHead.position.set(0, 0.25, -0.88);
-    const armMaterial = new THREE.MeshStandardMaterial({ color: 0x7582aa, metalness: 0.58, roughness: 0.35 });
-    const launchArms = new THREE.Group();
-    for (const x of [-0.88, 0.88]) {
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.62, 0.3), armMaterial);
-      arm.position.set(x, 0.28, 0.05); arm.rotation.z = x * -0.22; launchArms.add(arm);
-    }
-    const padNodes = new THREE.Group();
-    for (let index = 0; index < 4; index++) {
-      const node = new THREE.Mesh(new THREE.SphereGeometry(.12, 7, 5), cannonAccent);
-      const angle = index * Math.PI / 2; node.position.set(Math.cos(angle) * 1.27, .18, Math.sin(angle) * 1.27); padNodes.add(node);
-    }
-    launchPad.add(platform, launchRing, arrowStem, arrowHead, launchArms, padNodes);
+    const { launchPad, launchRing, launchArms } = createClassicLaunchPad();
     launchPad.position.copy(padNormal.clone().multiplyScalar(BALANCE.planetRadius + 0.2));
     launchPad.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), padNormal);
     group.add(launchPad);
+    addClassicRepairMount(repair, baseMaterial);
 
     const launchHighlight = new THREE.Group();
     const highlightMaterial = new THREE.MeshBasicMaterial({ color: 0x70f5ff, transparent: true, opacity: 0.38, depthWrite: false });
@@ -1370,56 +1334,9 @@ export class PlanetfallGame {
     const clusterCenters = Array.from({ length: 4 }, () => new THREE.Vector3(random() * 2 - 1, random() * 1.7 - .85, random() * 2 - 1).normalize());
     const makeBiomeProp = (index: number): THREE.Object3D => {
       const landmark = index < 4 ? 1.35 : .8 + random() * .45;
-      if (state.palette === 0) {
-        const tree = new THREE.Group();
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.1 * landmark, .16 * landmark, .72 * landmark, 6), rockMaterial); trunk.position.y = .36 * landmark;
-        const crownA = new THREE.Mesh(new THREE.IcosahedronGeometry(.43 * landmark, 1), propMaterial); crownA.position.y = .88 * landmark;
-        const crownB = new THREE.Mesh(new THREE.IcosahedronGeometry(.29 * landmark, 1), propMaterial); crownB.position.set(.22 * landmark, 1.12 * landmark, 0);
-        tree.add(trunk, crownA, crownB);
-        if (index % 5 === 0) {
-          const flower = new THREE.Mesh(new THREE.SphereGeometry(.1, 6, 4), paleMaterial); flower.position.set(-.28, .16, .12); tree.add(flower);
-        }
-        return tree;
-      }
-      if (state.palette === 1) {
-        if (index % 3 === 0) {
-          const cactus = new THREE.Group();
-          const stem = new THREE.Mesh(new THREE.CylinderGeometry(.13, .18, 1.25 * landmark, 6), propMaterial); stem.position.y = .62 * landmark;
-          cactus.add(stem);
-          for (const side of [-1, 1]) {
-            const arm = new THREE.Mesh(new THREE.CylinderGeometry(.08, .1, .5 * landmark, 6), propMaterial);
-            arm.position.set(side * .2, .68 * landmark, 0); arm.rotation.z = side * .9; cactus.add(arm);
-          }
-          return cactus;
-        }
-        const mesa = new THREE.Mesh(new THREE.CylinderGeometry(.28 * landmark, .46 * landmark, .48 * landmark, 7), rockMaterial); mesa.position.y = .24 * landmark; return mesa;
-      }
-      if (state.palette === 2) {
-        const crystal = new THREE.Group();
-        for (let shard = 0; shard < 3; shard++) {
-          const spike = new THREE.Mesh(new THREE.ConeGeometry((.13 + shard * .04) * landmark, (.72 + shard * .2) * landmark, 5), shard === 1 ? glowMaterial : paleMaterial);
-          spike.position.set((shard - 1) * .18 * landmark, (.36 + shard * .1) * landmark, shard % 2 * .08); spike.rotation.z = (shard - 1) * .17; crystal.add(spike);
-        }
-        return crystal;
-      }
-      if (state.palette === 3) {
-        const vent = new THREE.Group();
-        const rock = new THREE.Mesh(new THREE.ConeGeometry(.38 * landmark, .62 * landmark, 7, 1, true), rockMaterial); rock.position.y = .28 * landmark;
-        const ember = new THREE.Mesh(new THREE.SphereGeometry(.11 * landmark, 6, 4), glowMaterial); ember.position.y = .63 * landmark;
-        vent.add(rock, ember); vent.userData.vent = true; return vent;
-      }
-      if (state.palette === 4) {
-        const plant = new THREE.Group();
-        const stalk = new THREE.Mesh(new THREE.CylinderGeometry(.07, .12, .72 * landmark, 6), rockMaterial); stalk.position.y = .36 * landmark;
-        const bulb = new THREE.Mesh(new THREE.SphereGeometry(.34 * landmark, 9, 6), propMaterial); bulb.scale.y = 1.22; bulb.position.y = .86 * landmark;
-        const spore = new THREE.Mesh(new THREE.SphereGeometry(.1 * landmark, 6, 4), glowMaterial); spore.position.set(.24 * landmark, 1.04 * landmark, 0);
-        plant.add(stalk, bulb, spore); plant.userData.bulb = true; return plant;
-      }
-      const formation = new THREE.Group();
-      const shard = new THREE.Mesh(new THREE.OctahedronGeometry(.42 * landmark, 0), glowMaterial); shard.scale.y = 1.75; shard.position.y = .58 * landmark;
-      const orbit = new THREE.Mesh(new THREE.TorusGeometry(.48 * landmark, .045, 5, 14), paleMaterial); orbit.rotation.x = Math.PI / 2; orbit.position.y = .56 * landmark;
-      const floater = new THREE.Mesh(new THREE.DodecahedronGeometry(.14 * landmark, 0), rockMaterial); floater.position.set(.45 * landmark, 1.02 * landmark, 0);
-      formation.add(shard, orbit, floater); formation.userData.cosmic = true; return formation;
+      return createClassicBiomeProp(state.palette, index, landmark, {
+        prop: propMaterial, rock: rockMaterial, glow: glowMaterial, pale: paleMaterial,
+      });
     };
     for (let index = 0; index < 26; index++) {
       const center = clusterCenters[index % clusterCenters.length];
@@ -1440,7 +1357,7 @@ export class PlanetfallGame {
       fragment.visible = false; fragment.userData.damageLevel = 1 + i % 3; damageDebris.add(fragment);
     }
     return {
-      group, shell, verity, variant:null,variantStyle:null,atmosphere, surfacePatches, cracks, props, damageDebris, cannon, barrel: barrelRig, muzzle, cannonAccent,
+      group, shell, verity, variant:null,variantStyle:null,atmosphere, cracks, props, damageDebris, cannon, barrel: barrelRig, muzzle, cannonAccent,
       repair, repairCore: core, repairRings, launchPad, launchRing, launchArms, launchHighlight, cannonJam, repairJam,
       structureLabels: { cannon: cannonLabel, repair: repairLabel, launch: launchLabel },
       label, labelCanvas, labelContext, labelTexture, labelKey: "",
@@ -1560,7 +1477,7 @@ export class PlanetfallGame {
       visual.state = state;
       visual.group.position.copy(vec(state.position));
       visual.body?.setTranslation(state.position, true);
-      visual.shell.material.color.copy(visual.baseColor).lerp(damagedPlanetColor, state.damageStage * 0.13);
+      visual.shell.material.color.setHex(0xffffff).lerp(damagedPlanetColor, state.damageStage * 0.13);
       visual.verity.shell.material.color.setHex(0xffd52e).lerp(damagedPlanetColor, state.damageStage * .08);
       for (const mark of visual.cracks.children) if (mark.userData.stageMark) mark.visible = state.damageStage >= mark.userData.stageMark;
       visual.props.children.forEach((prop, index) => { prop.visible = state.alive && (state.damageStage < 2 || index % (state.damageStage === 2 ? 4 : 2) !== 0); });
@@ -1594,7 +1511,6 @@ export class PlanetfallGame {
     visual.verity.group.visible = active;
     visual.shell.visible = visual.state.alive && !active&&!visual.variant;
     visual.props.visible = visual.state.alive && !active&&!visual.variant;
-    visual.surfacePatches.visible = visual.state.alive && !active&&!visual.variant;
     const atmosphereColor = visual.atmosphere.material.uniforms.glowColor.value as THREE.Color;
     atmosphereColor.set(active ? 0xffc928 : item?.color??PLANET_PALETTES[visual.state.palette % PLANET_PALETTES.length].accent);
   }
@@ -1716,6 +1632,7 @@ export class PlanetfallGame {
     else if (this.mode === "results") this.updateResults(dt);
     else this.updateMatch(dt, now);
     this.updateEffects(dt);
+    if (this.mode === "match") this.layoutMatchLabels();
     if (this.physics) this.physics.step();
     const drawDue = this.backgroundDrawBudget.drawDue(now, this.menuWorldVisible && this.homeFamily === "battle-royale");
     if (drawDue) {
@@ -2568,8 +2485,6 @@ export class PlanetfallGame {
         const survivedDamage = visual.state.damageStage < 2 || index % (visual.state.damageStage === 2 ? 4 : 2) !== 0;
         prop.visible = visual.state.alive && index < propBudget && survivedDamage;
       });
-      const patchBudget = cameraDistance < 30 ? visual.surfacePatches.children.length : 5;
-      visual.surfacePatches.children.forEach((patch, index) => { patch.visible = visual.state.alive && index < patchBudget; });
       const cannonJammed = visual.state.cannonDisabledUntil > wallNow;
       const repairJammed = visual.state.repairDisabledUntil > wallNow;
       const structureColor = this.players.get(visual.state.ownerId)?.state.color ?? "#70f5ff";
@@ -2750,6 +2665,29 @@ export class PlanetfallGame {
       this.updateIndicators(animationNow);
     }
     this.shake *= Math.pow(0.02, dt);
+  }
+
+  private layoutMatchLabels(): void {
+    const layout = this.matchLabels, camera = this.camera;
+    layout.begin(camera);
+    const own = this.planets.get(this.players.get(this.localId)?.state.planetId ?? "");
+    const target = this.planets.get(this.launchTargetPlanetId ?? "");
+    if (target) layout.place(camera, target.label);
+    if (own && own !== target) layout.place(camera, own.label);
+    // The active cannon already has a bound action prompt. Avoid a second floating callout.
+    if (own && this.nearOwnCannon()) own.structureLabels.cannon.visible = false;
+    for (const planet of this.planets.values()) {
+      if (planet !== own && planet !== target) layout.place(camera, planet.label);
+    }
+    for (const pilot of this.players.values()) {
+      if (pilot.state.id === this.localId || !pilot.intruderMarker.visible) pilot.nameLabel.visible = false;
+      else layout.place(camera, pilot.nameLabel);
+    }
+    for (const {structureLabels} of this.planets.values()) {
+      layout.place(camera, structureLabels.cannon);
+      layout.place(camera, structureLabels.repair);
+      layout.place(camera, structureLabels.launch);
+    }
   }
 
   private shouldShowStructureLabel(planet: PlanetVisual, label: THREE.Sprite): boolean {

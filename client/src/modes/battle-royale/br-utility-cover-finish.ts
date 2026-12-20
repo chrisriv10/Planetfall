@@ -15,6 +15,8 @@ export interface BrUtilityCoverBatch {
   parts: BrUtilityCoverPart[];
 }
 
+const terminalBoardingUnits = new Set(["secondary-cover-17", "secondary-cover-18"]);
+
 /** Eight shallow box overlays on each real cover mass. The backing solid is
  * retained by the caller. Two opposite long sides receive a compact sealed
  * service panel, paired ventilation slots and one restrained status indicator.
@@ -40,7 +42,18 @@ export function buildBrUtilityCoverFinish(block: Readonly<BrMapBlock>): BrUtilit
       position: { x: local.x + block.position.x, y: local.y + block.position.y, z: local.z + block.position.z },
       scale: alongX ? { x: w, y: h, z: .008 } : { x: .008, y: h, z: w }, rotation: { ...rotation } });
   };
+  const boardingUnit = terminalBoardingUnits.has(block.id);
   for (const side of [-1, 1]) {
+    if (boardingUnit) {
+      // A sealed information display and narrow ticket-reader housing identify
+      // the two existing boarding dividers. Keep all eight overlays and batches.
+      const capY = block.size.y * .34;
+      add(side, "service-panel", "structuralDark", 0, .05, width * .9, .92, .002);
+      add(side, "vent", "brushedMetal", -width * .37, .05, width * .12, .70, .008);
+      add(side, "vent", "brushedMetal", 0, -.65, width * .8, .14, .003);
+      add(side, "status-indicator", "energyCyan", width * .12, capY + .08, width * .5, .052, .009);
+      continue;
+    }
     // A small horizontal panel cannot be mistaken for a human entrance.
     add(side, "service-panel", "brushedMetal", 0, 0, panelWidth, panelHeight, .001);
     for (const y of [-.15, .10]) add(side, "vent", "structuralDark", -panelWidth * .06, y * panelHeight, panelWidth * .72, panelHeight * .075, .006);

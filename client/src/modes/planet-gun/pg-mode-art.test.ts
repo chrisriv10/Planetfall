@@ -1,6 +1,6 @@
 import {describe,it,expect,vi} from "vitest";
 import * as THREE from "three";
-import {pgCreateCollisionSnapshot,type PgModeSnapshot} from "@planetfall/shared";
+import {PG_OBJECTIVES,pgCreateCollisionSnapshot,type PgModeSnapshot} from "@planetfall/shared";
 import {createPgModeArt} from "./pg-mode-art";
 const state=():Extract<PgModeSnapshot,{id:"planetzombies"}>=>({id:"planetzombies",forge:{phase:"idle",ownerId:null,weaponId:null,targetTier:null,startedAt:null,completesAt:null},collision:pgCreateCollisionSnapshot(),effects:[],pilots:{},round:1,subphase:"wave",deadline:10000,wave:1,remaining:1,queued:0,zombies:[],arsenal:{phase:"idle",ownerId:null,weaponId:null,revealAt:null,expiresAt:null},power:false,unlocked:[],reason:null});
 describe("PlanetGun authoritative world presentation",()=>{
@@ -28,11 +28,40 @@ describe("PlanetGun authoritative world presentation",()=>{
    }finally{vi.unstubAllGlobals();}
   }
  });
- it("marks objectives with ground rings and labels without solid posts through the capture position",()=>{
+ it("uses the actual hatch and forge instead of free-standing capture markers",()=>{
   const art=createPgModeArt(),s=state();art.update(s,"",0);
-  const marker=art.group.getObjectByName("pg-objective-power")!;
-  expect(marker.visible).toBe(true);expect(marker.children.filter(o=>o instanceof THREE.Mesh).map(o=>(o as THREE.Mesh).geometry.type)).toEqual(["RingGeometry"]);
+  for(const object of art.group.children.filter(o=>o.name.startsWith("pg-objective-")))expect(object.visible).toBe(false);
+  const hatch=art.group.getObjectByName("pg-zombie-power-hatch")!;
+  expect(hatch.visible).toBe(true);
+  expect(hatch.position.x).toBe(PG_OBJECTIVES.power.x);
+  expect(hatch.position.z).toBe(PG_OBJECTIVES.power.z);
+  expect(hatch.userData.powered).toBe(false);
+  const guide=hatch.getObjectByName("power-hatch-wall-readout");
+  expect(guide).toBeInstanceOf(THREE.Mesh);
+  art.update({...s,power:true},"",1);
+  expect(hatch.userData.powered).toBe(true);
+  art.update(null,"",2);
+  expect(hatch.visible).toBe(false);
   art.dispose();
+ });
+ it("keeps one stable shader object and reuses and disposes each relay geometry once",()=>{
+  const art=createPgModeArt(),scores={solar:0,void:0};
+  const relay=(point:number)=>art.update({...state(),id:"planetwatch",roundScores:scores,intel:[],pilots:{},
+    control:{point,owner:null,contested:false,capture:scores,progress:scores}},"",0);
+  const mesh=art.watchEntryShaderObjects()[0] as THREE.Mesh;
+  relay(0);
+  const center=mesh.geometry,release=vi.spyOn(center,"dispose");
+  expect(mesh.scale.toArray()).toEqual([1,1,1]);
+  expect(mesh.geometry.getAttribute("position").count).toBeGreaterThan(0);
+  relay(1);
+  expect(mesh.geometry).not.toBe(center);
+  expect(mesh.parent!.position.x).toBe(PG_OBJECTIVES.relay[1].position.x);
+  const west=vi.spyOn(mesh.geometry,"dispose");
+  relay(0);
+  expect(mesh.geometry).toBe(center);
+  art.dispose();art.dispose();
+  expect(release).toHaveBeenCalledTimes(1);
+  expect(west).toHaveBeenCalledTimes(1);
  });
  it("joins heal beam endpoints at torso height and reuses the effect pool without stale transforms",()=>{
   const art=createPgModeArt(),s=state();s.effects=[{id:"beam",kind:"heal",ownerId:"p",team:"solar",position:{x:2,y:3,z:4},end:{x:5,y:7,z:4},radius:0,startsAt:0,endsAt:1000,hp:0,maxHp:0}];

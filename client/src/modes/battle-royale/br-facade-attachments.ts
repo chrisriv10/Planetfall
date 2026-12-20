@@ -14,7 +14,11 @@ export function buildBrDoorwayParts(s:BrStructure):FacadePart[]{
   // Mall side passages are 3m wide. End at 2m, leaving .23m before the
   // anchor's actual .77m facade ribs without changing bracket placement.
   const mallAlley=s.id==="void-east"||s.id==="void-west";
-  const shop=s.archetype==="shop"||s.archetype==="transit",projection=alley?.8:mallAlley?1.2:shop?2.4:1.8;
+  const shop=s.archetype==="shop"||s.archetype==="transit";
+  const projection=alley?.8:mallAlley?1.2:shop?2.4:s.archetype==="apartment"?1.15:1.8;
+  const canopySpan=s.archetype==="transit"?Math.max(7.4,span*.72)
+    :s.archetype==="shop"?Math.max(7.4,span*.61)
+    :s.archetype==="apartment"?5.6:7.4;
   const parts:FacadePart[]=[];
   const add=(lateral:number,y:number,w:number,h:number,offset:number,thickness:number)=>parts.push({finish:"frame",face,
     position:{x:s.position.x+(ns?lateral:sign*(normal+offset)),y,z:s.position.z+(ns?sign*(normal+offset):lateral)},
@@ -24,7 +28,7 @@ export function buildBrDoorwayParts(s:BrStructure):FacadePart[]{
     add(side*2.47,4.32,.12,.25,.565,.47);
   }
   add(0,4.05,5.1,.38,.48,.55);
-  add(0,4.45,shop?Math.max(7.4,span*.72):7.4,.22,.8+projection/2,projection);
+  add(0,4.45,canopySpan,.22,.8+projection/2,projection);
   return parts;
 }
 

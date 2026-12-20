@@ -5,6 +5,18 @@ import {PgWorldRenderer} from "./pg-world";
 
 const visible=(world:PgWorldRenderer)=>{const objects:THREE.Object3D[]=[];world.root.traverseVisible(o=>objects.push(o));return objects;};
 describe("Nova Block architectural presentation",()=>{
+  it("uses one softly filled matte soffit material on Low and disposes it once",()=>{
+    const world=new PgWorldRenderer();world.setQuality("low");
+    const batch=visible(world).find(o=>o.name==="neighborhood:box:soffit:false") as THREE.InstancedMesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>;
+    expect(batch).toBeDefined();
+    expect(batch.material.name).toBe("nova-porcelain-soffit");
+    expect(batch.material.emissiveIntensity).toBe(.17);
+    expect(batch.material.metalness).toBe(0);
+    expect(batch.material.transparent).toBe(false);
+    expect(batch.count).toBeGreaterThan(15);
+    const dispose=vi.spyOn(batch.material,"dispose");
+    world.dispose();world.dispose();expect(dispose).toHaveBeenCalledTimes(1);
+  });
   it("dresses both equipment end faces within the original height and span",()=>{
     const world=new PgWorldRenderer(),matrix=new THREE.Matrix4(),position=new THREE.Vector3(),scale=new THREE.Vector3(),rotation=new THREE.Quaternion();
     // New lounge/workbench furniture has its own architectural shell, rather

@@ -4,6 +4,19 @@ import { BR_MAP_BLOCKS } from "@planetfall/shared";
 import { buildBrUtilityCoverFinish, buildBrUtilityCoverBatches } from "./br-utility-cover-finish";
 
 describe("collision-backed utility enclosure finishes", () => {
+  it("composes terminal reader/display fronts within unchanged divider volumes and batch counts",()=>{
+    for(const id of["secondary-cover-17","secondary-cover-18"]){
+      const block=BR_MAP_BLOCKS.find(block=>block.id===id)!;
+      const parts=buildBrUtilityCoverFinish(block);
+      expect(parts).toHaveLength(8);
+      expect(parts.filter(part=>part.role==="service-panel").every(part=>part.finish==="structuralDark"&&part.scale.y===.92)).toBe(true);
+      for(const part of parts){
+        const alongX=block.size.x>=block.size.z,along=alongX?"x":"z";
+        expect(Math.abs(part.position[along]-block.position[along])+part.scale[along]/2).toBeLessThan(block.size[along]/2);
+        expect(Math.abs(part.position.y-block.position.y)+part.scale.y/2).toBeLessThan(block.size.y/2);
+      }
+    }
+  });
   it("dresses every authored cover with eight supported parts in three reused batches", () => {
     const before = JSON.stringify(BR_MAP_BLOCKS), covers = BR_MAP_BLOCKS.filter(block => block.kind === "cover");
     expect(covers.length).toBe(123);

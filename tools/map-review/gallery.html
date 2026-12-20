@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Planetfall Map Review</title>
+<style>
+:root{color-scheme:dark;font:15px system-ui;background:#0b1020;color:#eef3ff}*{box-sizing:border-box}body{margin:0}header{padding:24px 32px;border-bottom:1px solid #33415b;display:flex;gap:20px;align-items:center;flex-wrap:wrap}h1{margin:0;font-size:24px}button,select,input,textarea{font:inherit;color:inherit;background:#1a2740;border:1px solid #536886;border-radius:6px;padding:9px}button{cursor:pointer}button:hover{background:#304466}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #60e4f2}button.primary{background:#ffe052;color:#101527}label{display:grid;gap:5px}nav{display:flex;gap:10px;flex-wrap:wrap;padding:20px 32px}#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:20px;padding:0 32px 32px}.card{text-align:left;padding:0;overflow:hidden}.card img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}.card strong,.card small{display:block;margin:12px}.card strong{color:#77e4ed}.muted{color:#aabbd5}dialog{width:96vw;max-width:1800px;height:94vh;background:#0d1528;color:inherit;border:1px solid #627a9a;border-radius:10px;padding:0}dialog::backdrop{background:#000b}.bar{padding:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;height:calc(100% - 65px)}.viewer{overflow:auto;padding:12px;background:#060b16}.stage{position:relative;width:100%;line-height:0}.stage img{width:100%;height:auto}.stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}.viewer.comparing{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start}.viewer.comparing .stage{width:100%!important}.viewer.three-way{grid-template-columns:repeat(3,minmax(0,1fr))}.viewer.three-way .compare{margin-top:0}.viewer.three-way .stage{align-self:start}.compare img{width:100%}.compare{display:none;margin-top:20px}aside{padding:18px;overflow:auto;border-left:1px solid #33415b}aside label{margin-bottom:12px}textarea{min-height:70px;width:100%;resize:vertical}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;color:#b6c9e1}#issues button{display:block;width:100%;text-align:left;margin:6px 0}#status{padding:0 32px 16px;color:#9fc1df}#sheets{padding:0 32px 20px}a{color:#73e2ed}#count{margin-left:auto}.danger{color:#ffb2bf}@media(max-width:850px){.viewer.three-way{grid-template-columns:1fr}.layout{display:block;height:auto}dialog{height:95vh}.viewer{max-height:65vh}aside{border-left:0}.bar{position:sticky;top:0;background:#0d1528;z-index:2}}
+#grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
+.card img{aspect-ratio:8/5;object-fit:contain;background:#070d18}
+#sheet-panel{margin:0 32px 20px}#sheet-panel summary{cursor:pointer;color:#d0e3f2}
+#sheets{display:flex;flex-wrap:wrap;gap:8px;padding:12px 0 0}
+#sheets a{background:#18243a;border:1px solid #364763;border-radius:6px;padding:5px 8px;text-decoration:none}
+#sheets a:hover{background:#263955}
+.viewer.three-way .stage{margin-top:2.35em}
+.viewer.pass-three .stage{margin-top:2.35em}
+.viewer.pass-three .stage:before{content:'Environmental Pass II';position:absolute;bottom:100%;margin-bottom:16px;line-height:1}
+.viewer.pass-three .compare{margin-top:0}
+@media(max-width:850px){.viewer.pass-three{grid-template-columns:1fr}}
+@media(max-width:600px){header,nav{padding:16px}#grid{padding:0 16px 24px}#status{padding-inline:16px}#sheet-panel{margin-inline:16px}}
+</style>
+<header><h1>Planetfall <span class="muted">Map Review</span></h1><button id="json">Export JSON</button><button id="markdown">Export Markdown</button><label>Import feedback<input id="import" type="file" accept=".json"></label><span id="count"></span></header>
+<nav><label>Family<select id="family"></select></label><label>Map<select id="map"></select></label><label>Submode<select id="submode"></select></label><label>Find screenshot<input id="search" type="search" placeholder="BR-012 or landmark"></label></nav><div id="status" role="status"></div><details id="sheet-panel"><summary>Contact sheets</summary><div id="sheets"></div></details><main id="grid"></main>
+<dialog id="detail"><div class="bar"><button id="close">Close</button><button id="prev" aria-label="Previous screenshot">←</button><button id="next" aria-label="Next screenshot">→</button><strong id="title"></strong><button id="copy">Copy ID</button><label>Zoom<select id="zoom"><option value="1">Fit</option><option value="1.5">150%</option><option value="2">200%</option><option value="3">300%</option></select></label><a id="original" target="_blank" rel="noopener">Original image</a><button id="annotated">Save annotated image</button></div><div class="layout"><section class="viewer"><div class="stage"><img id="photo" alt=""><canvas id="marks"></canvas></div><div class="compare"><p id="compare-label">Comparison</p><img id="comparison" alt="Comparison capture"></div><div class="compare" id="third-view"><p id="third-label">Environmental Pass II</p><img id="third-image" alt="Environmental Pass II capture"></div></section><aside><label>Compare revision<select id="revision"></select></label><form id="form"><h2>Feedback</h2><label>Mark area<select id="shape"><option value="none">Whole screenshot</option><option value="marker">Marker</option><option value="rectangle">Rectangle</option><option value="arrow">Arrow</option></select></label><label>Category<select id="category"></select></label><label>Description<textarea id="description" required></textarea></label><label>Requested improvement<textarea id="improvement"></textarea></label><label>Object information<textarea id="object" placeholder="Paste copied inspector metadata"></textarea></label><label>Priority<select id="priority"><option>Normal</option><option>High</option><option>Low</option></select></label><label>Status<select id="resolution"><option>Open</option><option>In progress</option><option>Resolved</option></select></label><button class="primary">Save feedback</button><button type="button" id="new">New note</button><button type="button" class="danger" id="delete">Delete note</button></form><div id="issues"></div><details><summary>Capture metadata</summary><pre id="metadata"></pre></details></aside></div></dialog>
+<script>
+const manifest = /* MAP_REVIEW_MANIFEST */null;
+const shots = manifest?.shots || [];
+const $ = id => document.getElementById(id);
+const storageKey = 'planetfall-map-review-feedback-v1';
+let notes = [], filtered = shots, current = null, editing = null, drawing = null, pending = null;
+try { notes = JSON.parse(localStorage.getItem(storageKey) || '[]'); if (!Array.isArray(notes)) notes = []; } catch { $('status').textContent = 'Local storage unavailable. Export feedback before closing.'; }
+const categories = ['Poor geometry','Awkward placement','Inconsistent materials','Missing detail','Visual clutter','Lighting','Scale and proportions','Floating or intersecting objects','Repetitive environments','Poor visual coherence','Other'];
+function options(select, values, first) {
+  select.replaceChildren();
+  for (const value of [first, ...values]) { const option = document.createElement('option'); option.value = value === first ? '' : value; option.textContent = value; select.append(option); }
+}
+for (const field of ['family','map','submode']) {
+  const values = shots.flatMap(s => field === 'submode' ? [s.submode, ...(s.sharedWith || [])] : [s[field]]);
+  options($(field), [...new Set(values.filter(Boolean))].sort(), 'All');
+  $(field).onchange = render;
+}
+options($('category'), categories.slice(1), categories[0]); $('category').options[0].value = categories[0];
+$('search').oninput = render;
+function render() {
+  const query = $('search').value.trim().toLowerCase();
+  filtered = shots.filter(s => ['family','map','submode'].every(f =>
+    !$(f).value || s[f] === $(f).value || (f === 'submode' && s.sharedWith?.includes($(f).value))) &&
+    `${s.id} ${s.location} ${s.map}`.toLowerCase().includes(query));
+  $('count').textContent = `${filtered.length} / ${shots.length} screenshots`;
+  $('sheets').replaceChildren();
+  const sheets = [
+    ...(manifest?.passFourContactSheets || []).map(sheet => ({ ...sheet, label: 'Pass IV · ' })),
+    ...(manifest?.passFourSheets || []).map(sheet => ({ ...sheet, label: 'Original, Pass III and IV · ' })),
+    ...(manifest?.passThreeContactSheets || []).map(sheet => ({ ...sheet, current: true })),
+    ...(manifest?.passThreeSheets || []).map(sheet => ({ ...sheet, passThree: true })),
+    ...(manifest?.threeWaySheets || []).map(sheet => ({ ...sheet, threeWay: true })),
+    ...(manifest?.comparisonSheets || []).map(sheet => ({ ...sheet, comparison: true })),
+    ...(manifest?.sheets || []),
+  ];
+  for (const sheet of sheets) {
+    const [family,mapPage] = sheet.name.split(' · ');
+    if ($('family').value && $('family').value !== family) continue;
+    if ($('map').value && mapPage.split(' / ')[0] !== $('map').value) continue;
+    const link = document.createElement('a');
+    link.href = sheet.image;
+    link.textContent = (sheet.label || (sheet.current ? 'Pass III · ' : sheet.passThree ? 'Pass II and III · ' : sheet.threeWay ? 'Three revisions · ' : sheet.comparison ? 'Before and after · ' : '')) + ($('family').value ? mapPage : sheet.name);
+    $('sheets').append(link);
+  }
+  $('grid').replaceChildren();
+  for (const shot of filtered) {
+    const button = document.createElement('button'); button.className = 'card';
+    const img = new Image(); img.src = shot.artPasses?.passFour || shot.artPasses?.passThree || shot.artPasses?.passTwo || shot.thumbnail || shot.image; img.alt = `${shot.id} ${shot.location}`; img.loading = 'lazy';
+    const title = document.createElement('strong'); title.textContent = `${shot.id} · ${shot.location}`;
+    const subtitle = document.createElement('small'); subtitle.textContent = `${shot.family} / ${shot.map}`;
+    button.append(img,title,subtitle); button.onclick = () => open(shot); $('grid').append(button);
+  }
+}
+function save() { try { localStorage.setItem(storageKey, JSON.stringify(notes)); $('status').textContent = 'Feedback saved in this browser. Export JSON for a portable backup.'; } catch { $('status').textContent = 'Storage failed. Export JSON to retain your feedback.'; } }
+function resetNote() { editing = null; pending = null; $('form').reset(); draw(); }
+function open(shot) {
+  current = shot; $('title').textContent = `${shot.id} · ${shot.location}`; $('photo').src = shot.image; $('photo').alt = `${shot.id} ${shot.location}`; $('original').href = shot.image; $('original').download = shot.image.split('/').pop();
+  $('metadata').textContent = JSON.stringify(shot,null,2); $('zoom').value = '1'; document.querySelector('.stage').style.width = '100%';
+  options($('revision'), (shot.revisions || []).map((r,i) =>
+    `${i+1} · ${r.artPass===4 ? 'Environmental Pass IV' : r.artPass===3 ? 'Environmental Pass III' : r.artPass===2 ? 'Environmental Pass II' : r.image===shot.artPasses?.passOne ? 'Environmental Pass I' : 'Revised view'}${r.reframed ? ' · camera retake' : ''} · ${new Date(r.capturedAt).toLocaleString()}`), 'No comparison');
+  [...$('revision').options].slice(1).forEach((option,index) => { option.value = String(index); });
+  if (shot.artPasses) $('revision').add(new Option('Original, Pass I and Pass II', 'three-way'), 1);
+  if (shot.artPasses?.passThree) $('revision').add(new Option('Pass II and Pass III', 'pass-three'), 2);
+  if (shot.artPasses?.passFour) $('revision').add(new Option('Original, Pass III and Pass IV', 'pass-four'), 3);
+  $('revision').selectedIndex = 0; showComparison(); resetNote(); listNotes(); if (!$('detail').open) $('detail').showModal();
+}
+$('photo').onload = () => { $('marks').width = $('photo').naturalWidth; $('marks').height = $('photo').naturalHeight; draw(); };
+$('close').onclick = () => $('detail').close();
+function step(offset) { if (!filtered.length) return; open(filtered[(filtered.indexOf(current)+offset+filtered.length)%filtered.length]); }
+$('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
+document.addEventListener('keydown', e => { if (!$('detail').open || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; if(e.key==='ArrowLeft')step(-1); if(e.key==='ArrowRight')step(1); });
+$('zoom').onchange = () => document.querySelector('.stage').style.width = `${Number($('zoom').value)*100}%`;
+function showComparison() {
+  const control = $('revision');
+  const three = control.value === 'three-way';
+  const fourth = control.value === 'pass-four';
+  const latest = control.value === 'pass-three';
+  const index = /^\d+$/.test(control.value) ? Number(control.value) : -1;
+  const viewer = document.querySelector('.viewer');
+  viewer.classList.toggle('comparing', three || fourth || latest || index >= 0);
+  viewer.classList.toggle('three-way', three || fourth);
+  viewer.classList.toggle('pass-three', latest);
+  const photo = latest ? current.artPasses.passTwo : current.image;
+  if ($('photo').getAttribute('src') !== photo) $('photo').src = photo;
+  $('comparison').parentElement.style.display = three || fourth || latest || index >= 0 ? 'block' : 'none';
+  $('third-view').style.display = three || fourth ? 'block' : 'none';
+  if (fourth) {
+    const { passThree, passFour } = current.artPasses;
+    const capture = current.revisions.find(view => view.image === passFour);
+    $('comparison').src = passThree;
+    $('compare-label').textContent = 'Environmental Pass III';
+    $('third-image').src = passFour;
+    $('third-label').textContent = capture?.reframed ? 'Environmental Pass IV · matches Pass III angle' : 'Environmental Pass IV';
+  } else if (three) {
+    const { passOne, passTwo, matchingAngleBaseline } = current.artPasses;
+    $('comparison').src = passOne;
+    $('compare-label').textContent = matchingAngleBaseline ? 'Environmental Pass I · original angle' : 'Environmental Pass I';
+    $('third-image').src = passTwo;
+    const after = current.revisions.find(view => view.image === passTwo);
+    $('third-label').textContent = after?.reframed ? 'Environmental Pass II · camera retake' : 'Environmental Pass II';
+    if (matchingAngleBaseline) {
+      const retake = document.createElement('a');
+      retake.href = matchingAngleBaseline;
+      retake.target = '_blank';
+      retake.rel = 'noopener';
+      retake.textContent = 'Open Pass I from the matching angle';
+      $('compare-label').append(document.createElement('br'), retake);
+    }
+  } else if (latest) {
+    $('comparison').src = current.artPasses.passThree;
+    $('compare-label').textContent = 'Environmental Pass III';
+  } else if (index >= 0) {
+    $('comparison').src = current.revisions[index].image;
+    $('compare-label').textContent = 'Comparison';
+  }
+}
+$('revision').onchange = showComparison;
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(current.id); $('copy').textContent='Copied'; setTimeout(()=>$('copy').textContent='Copy ID',1200); } catch { window.prompt('Copy screenshot ID',current.id); } };
+function point(e) { const r=$('marks').getBoundingClientRect(); return {x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))}; }
+$('marks').onpointerdown = e => { if($('shape').value==='none')return; drawing={kind:$('shape').value,start:point(e),end:point(e)}; $('marks').setPointerCapture(e.pointerId); draw(); };
+$('marks').onpointermove = e => { if(drawing){drawing.end=point(e); draw();} };
+$('marks').onpointerup = e => { if(drawing){drawing.end=point(e);pending=drawing;drawing=null;draw();} };
+function paint(ctx, mark, width, height) {
+  if(!mark)return; const a=mark.start,b=mark.end; const x=a.x*width,y=a.y*height,xx=b.x*width,yy=b.y*height;
+  ctx.strokeStyle='#ffdb4e';ctx.fillStyle='#ffdb4e';ctx.lineWidth=Math.max(3,width/400);ctx.beginPath();
+  if(mark.kind==='marker'){ctx.arc(x,y,Math.max(8,width/120),0,Math.PI*2);ctx.stroke();}
+  if(mark.kind==='rectangle')ctx.strokeRect(x,y,xx-x,yy-y);
+  if(mark.kind==='arrow'){ctx.moveTo(x,y);ctx.lineTo(xx,yy);const angle=Math.atan2(yy-y,xx-x),length=width/60;ctx.moveTo(xx-length*Math.cos(angle-.5),yy-length*Math.sin(angle-.5));ctx.lineTo(xx,yy);ctx.lineTo(xx-length*Math.cos(angle+.5),yy-length*Math.sin(angle+.5));ctx.stroke();}
+}
+function draw() { const canvas=$('marks'),ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);for(const n of notes.filter(n=>n.screenshotId===current?.id && n.id!==editing))paint(ctx,n.annotation,canvas.width,canvas.height);paint(ctx,drawing||pending,canvas.width,canvas.height); }
+function listNotes() { $('issues').replaceChildren();for(const n of notes.filter(n=>n.screenshotId===current.id)){const b=document.createElement('button');b.textContent=`${n.priority} · ${n.status} — ${n.description}`;b.onclick=()=>{editing=n.id;pending=n.annotation;$('shape').value=n.annotation?.kind||'none';for(const [id,key] of [['description','description'],['improvement','requestedImprovement'],['object','objectInformation'],['category','category'],['priority','priority'],['resolution','status']])$(id).value=n[key]||'';draw();};$('issues').append(b);}draw(); }
+$('shape').onchange=()=>{if(pending?.kind!==$('shape').value){pending=null;draw();}};
+$('form').onsubmit=e=>{e.preventDefault();const note={id:editing||crypto.randomUUID(),screenshotId:current.id,family:current.family,map:current.map,annotation:pending,description:$('description').value,requestedImprovement:$('improvement').value,objectInformation:$('object').value,category:$('category').value,priority:$('priority').value,status:$('resolution').value};notes=notes.filter(n=>n.id!==note.id);notes.push(note);save();resetNote();listNotes();};
+$('new').onclick=resetNote;$('delete').onclick=()=>{if(!editing)return;notes=notes.filter(n=>n.id!==editing);save();resetNote();listNotes();};
+function download(name, content, type) {const url=URL.createObjectURL(new Blob([content],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+$('json').onclick=()=>download('planetfall-feedback.json',JSON.stringify({...manifest,annotations:notes},null,2),'application/json');
+$('markdown').onclick=()=>{const lines=['# Planetfall visual feedback',''];for(const n of notes){const s=shots.find(s=>s.id===n.screenshotId);lines.push(`## ${n.screenshotId} — ${s?.location||''}`,'',`${n.family} / ${n.map}`,`Priority ${n.priority} · ${n.status} · ${n.category}`,'',n.description,'',`Requested improvement — ${n.requestedImprovement}`,'',`[Original screenshot](${s?.image||''})`,'',`Sources — ${(s?.sourceModules||[]).join(', ')}`,'',n.objectInformation||'','');}download('planetfall-feedback.md',lines.join('\n'),'text/markdown');};
+$('import').onchange=async()=>{try{const input=JSON.parse(await $('import').files[0].text());if(!Array.isArray(input.annotations)||input.annotations.some(n=>typeof n.id!=='string'||typeof n.screenshotId!=='string'||typeof n.description!=='string'))throw Error('Invalid feedback file');const merged=new Map(notes.map(n=>[n.id,n]));for(const n of input.annotations)merged.set(n.id,n);notes=[...merged.values()];save();if(current)listNotes();}catch(e){$('status').textContent=e.message;}};
+$('annotated').onclick=()=>{try{const canvas=document.createElement('canvas');canvas.width=$('photo').naturalWidth;canvas.height=$('photo').naturalHeight;const ctx=canvas.getContext('2d');ctx.drawImage($('photo'),0,0);ctx.drawImage($('marks'),0,0);canvas.toBlob(blob=>{if(blob)download(`${current.id}-annotated.png`,blob,'image/png');},'image/png');}catch{$('status').textContent='Open the gallery through its local HTTP server to export annotated images.';}};
+if(!shots.length)$('status').textContent='No captures loaded. Generate the visual survey to populate this gallery.';
+render();
+</script></html>

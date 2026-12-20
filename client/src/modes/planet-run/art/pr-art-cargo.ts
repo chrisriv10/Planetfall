@@ -13,9 +13,9 @@ export function createPrCargoArt(ctx:PrArtContext):PrRoundArt {
   // decks instead have lengthwise loading lanes. These are all flush markings.
   if(p.conveyor){
    for(const z of [-hz*.49,hz*.49])add('freight-belt','box','dark',[0,top+.004,z,hx*2-.6,.006,hz-.7]);
-   for(let x=-hx+.8;x<hx-.4;x+=1.6)for(const z of [-hz*.49,hz*.49])add('belt-slats','box','soft',[x,top+.009,z,.065,.006,hz-1.2]);
+   for(let x=-hx+.8;x<hx-.4;x+=2.4)for(const z of [-hz*.49,hz*.49])add('belt-slats','box','soft',[x,top+.009,z,.045,.006,hz-1.2]);
   }else for(const x of [-4.3,4.3])add('freight-belt','box','dark',[x,top+.004,0,6.9,.006,hz*2-.5]);
-  for(let z=-hz+.8;z<hz-.4;z+=1.6) {
+  for(let z=-hz+.8;z<hz-.4;z+=2.4) {
    if(!p.conveyor)for(const x of [-4.3,4.3])add('belt-slats','box','soft',[x,top+.009,z,6.4,.006,.065]);
    for(const side of [-1,1])add('load-bumper','box',index%2?'primary':'secondary',[side*(hx-.38),-.18,z,.65,.68,1.1]);
   }
@@ -36,8 +36,15 @@ export function createPrCargoArt(ctx:PrArtContext):PrRoundArt {
  // Hazard shells stay exactly within the shared collision box (including overlays).
  for(const o of ctx.round.obstacles){const parent=ctx.obstacles.get(o.id);if(!parent)continue;
   for(const face of [-1,1]){
-   kit.add('sorter-rotor-inset','box','dark',[0,0,face*(o.half.z+.002),o.half.x*2-.6,o.half.y*1.15,.004],parent);
+   // Separate recessed drive cartridges instead of one long featureless stripe.
+   for(let x=-o.half.x+1;x<o.half.x;x+=2)kit.add('sorter-rotor-inset','box','dark',[x,0,face*(o.half.z+.002),1.6,o.half.y*1.15,.004],parent);
    for(let x=-o.half.x+1;x<o.half.x;x+=2)kit.add('sorter-warning','box','glow',[x,0,face*(o.half.z+.005),.5,.13,.004],parent);
+   // Flush end bearing faces and a center drive cover stay within the rotor box.
+   for(const x of [-o.half.x+.28,o.half.x-.28])kit.add('sorter-bearing-face','cylinder','dark',[x,0,face*(o.half.z+.003),Math.min(o.half.y*.72,.22),.004,Math.min(o.half.y*.72,.22)],parent,[Math.PI/2,0,0]);
+  }
+  for(const end of [-1,1]){
+   kit.add('sorter-end-drive-plate','box','dark',[end*(o.half.x+.002),0,0,.004,o.half.y*1.5,o.half.z*1.5],parent);
+   kit.add('sorter-bearing-crown','cylinder','dark',[end*(o.half.x-.32),o.half.y+.002,0,Math.min(.2,o.half.z*.7),.004,Math.min(.2,o.half.z*.7)],parent);
   }
  }
  for(const [z,title] of [[16,'ORBITAL FREIGHT / 07'],[-60,'TRANSFER / CYCLONE'],[-124,'DISPATCH']] as const){
@@ -74,6 +81,11 @@ export function createPrCargoArt(ctx:PrArtContext):PrRoundArt {
  kit.add('loader-cargo','box','secondary',[0,-2,0,6,3,6],loader);
  for(const x of [-2.5,2.5])kit.add('loader-suspension','box','dark',[x,1,0,.2,6,.2],loader);
  kit.add('loader-clamp','box','white',[0,0,0,7,.45,6.5],loader);
+ for(const side of [-1,1]){
+  kit.add('loader-gripping-jaw','box','white',[side*3.2,-1.2,0,.35,2.5,4.8],loader);
+  kit.add('loader-jaw-return','box','white',[side*2.9,-2.4,0,.9,.25,4.8],loader);
+  kit.add('loader-winch-housing','box','dark',[side*2.5,3.5,0,1.3,1,1.8],loader);
+ }
  kit.finish();let quality='high',disposed=false;
  return {update(ms){if(disposed)return;const t=ms*.001;rotor.rotation.z=t*.075;if(quality!=='low'){traffic.position.z=Math.sin(t*.12)*10;loader.position.y=8+Math.sin(t*.35)*2;}},setQuality(q){quality=q;kit.setQuality(q);},dispose(){if(disposed)return;disposed=true;for(const r of originals)r.m.material=r.material;kit.dispose();}};
 }

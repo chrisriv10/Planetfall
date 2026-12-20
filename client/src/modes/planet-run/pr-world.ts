@@ -91,6 +91,15 @@ export class PrWorldRenderer {
     const leafTip=this.material(this.round.id==="meteor-garden"?0xa4dbc0:0xd9c7ef);
     const sphere=this.geometry(new THREE.IcosahedronGeometry(1,1));
     const ring=this.geometry(new THREE.TorusGeometry(1,.045,6,48));
+    // Swept collector vanes share a twelve-triangle prism, rather than adding
+    // silhouettes by stacking more rectangular plates on every turbine.
+    const vane=this.geometry(new THREE.BoxGeometry(1,1,1));
+    const vanePositions=vane.getAttribute("position");
+    for(let i=0;i<vanePositions.count;i++){
+      const y=vanePositions.getY(i);
+      vanePositions.setX(i,vanePositions.getX(i)*(y>0?.6:1)+y*.22);
+    }
+    vane.computeVertexNormals();
     const shape=(geometry:THREE.BufferGeometry,material:THREE.Material,x:number,y:number,z:number,sx:number,sy:number,sz:number)=>{
       const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);facility.add(mesh);return mesh;
     };
@@ -105,6 +114,16 @@ export class PrWorldRenderer {
         for(const z of [8,-34,-78,-120]) {
           for(const dx of [-5.8,5.8]) {box(deck,x+dx,2,z,1.6,18,2);box(cream,x+dx,3,z+.99,1.1,10,.08);}
           box(deck,x,10,z,14,2.2,3);box(ink,x,8.7,z,10,.5,1.5);
+          // A visible underslung trolley track and triangular web make this a
+          // load-bearing gantry, not a freestanding pair of colored sticks.
+          for(const dx of [-4.5,-1.5,1.5,4.5]){
+            const brace=box(cream,x+dx,10,z+1.52,.24,2.4,.12);
+            brace.rotation.z=dx<0?-.8:.8;
+          }
+          for(const dx of [-5.8,5.8]){
+            const gusset=box(deck,x+dx*.72,8.35,z,.65,3.7,1.5);
+            gusset.rotation.z=dx<0?-.7:.7;
+          }
           box(cream,x+side*2,6.6,z,2.3,3.5,2.3);box(glow,x+side*2,4.6,z,3,.25,3);
           for(let level=0;level<2;level++)for(let row=0;row<2;row++) {
             const cx=x+(row-.5)*5.5,cz=z-8;
@@ -128,8 +147,8 @@ export class PrWorldRenderer {
         const rim=new THREE.Mesh(ring,glow);rim.scale.setScalar(10);wheel.add(rim);
         for(let petal=0;petal<8;petal++) {
           const angle=petal*Math.PI/4;
-          const blade=new THREE.Mesh(this.box,deck);blade.position.set(Math.sin(angle)*6,Math.cos(angle)*6,0);blade.scale.set(3.5,5.7,.5);blade.rotation.z=-angle;wheel.add(blade);
-          const cell=new THREE.Mesh(this.box,ink);cell.position.copy(blade.position);cell.position.z=.3;cell.scale.set(2.8,4.7,.12);cell.rotation.z=-angle;wheel.add(cell);
+          const blade=new THREE.Mesh(vane,deck);blade.position.set(Math.sin(angle)*6,Math.cos(angle)*6,0);blade.scale.set(3.5,5.7,.5);blade.rotation.z=-angle+.14;wheel.add(blade);
+          const cell=new THREE.Mesh(vane,ink);cell.position.copy(blade.position);cell.position.z=.3;cell.scale.set(2.8,4.7,.12);cell.rotation.z=-angle+.14;wheel.add(cell);
         }
         this.batchDecoration(wheel);
       }
@@ -148,9 +167,11 @@ export class PrWorldRenderer {
           shape(sphere,leafTip,x+dx,h+.3,z+dz,2.8,2.1,2.7);
         }
         if(flux) {
-          hoop(cream,x,5,z,12);hoop(glow,x,5,z+.2,11.6);
+          // One structural conservatory arch, with the planting silhouette
+          // carrying the rest; paired luminous hoops drowned out the course.
+          const archGeo=this.geometry(new THREE.TorusGeometry(12,.24,6,28,Math.PI));
+          shape(archGeo,cream,x,-2,z,1,1,1);
           for(const sideOffset of [-1,1]) {const crystal=shape(sphere,glow,x+sideOffset*7,8,z,1,2.6,1);crystal.rotation.z=sideOffset*.4;}
-          hoop(deck,x,-1.5,z,9.6,true);
         }else {
           // Curved rib canopy encloses the growing bed; repeated ribs belong to one conservatory.
           const archGeo=this.geometry(new THREE.TorusGeometry(11,.23,6,28,Math.PI));

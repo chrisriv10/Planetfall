@@ -124,11 +124,19 @@ export function buildFunctionalInterior(
       for (const offset of [-.34, 0, .34]) add("dark", "wall", bay.lateral + offset * bay.width, panelCenter, .19, .1, panelHeight - .35, .08);
       for (const y of [.82, 1.48]) add(y === .82 ? "light" : "dark", "wall", bay.lateral, y, .205, bay.width - .75, .08, .025);
     } else if (industrial) {
+      // Service cassettes have stepped shoulders and a visible coupling,
+      // giving the foundry a working equipment wall at the existing depth.
       for (const offset of [-.31, .31]) {
-        add("dark", "wall", bay.lateral + offset * bay.width, panelCenter, .2, .13, panelHeight - .3, .09);
-        add("light", "wall", bay.lateral + offset * bay.width, panelCenter + .48, .255, .035, .72, .018);
+        const x=bay.lateral+offset*bay.width;
+        add("dark", "wall", x, panelCenter, .2, bay.width*.2, panelHeight-.32, .09);
+        add("panel", "wall", x, panelCenter+.08, .255, bay.width*.14, panelHeight-.66, .025);
+        add("dark", "wall", x, panelCenter+.08, .28, bay.width*.085, .38, .018);
+        add("light", "wall", x, panelCenter+.08, .3, bay.width*.035, .12, .012);
       }
-      add("panel", "wall", bay.lateral, .94, .21, bay.width * .36, .62, .04);
+      add("dark", "wall", bay.lateral, panelCenter+.58, .2, bay.width*.25, .56, .09);
+      add("light", "wall", bay.lateral, panelCenter+.59, .255, bay.width*.18, .28, .018);
+      add("dark", "wall", bay.lateral, .86, .2, bay.width*.2, .08, .09);
+      for(const offset of [-.07,.07])add("panel", "wall", bay.lateral+offset*bay.width, .68, .255, bay.width*.035, .25, .025);
     } else if (tower) {
       // Tall, closely spaced frame lines make the service wall read as part of
       // the tower's vertical structure without introducing lobby obstacles.

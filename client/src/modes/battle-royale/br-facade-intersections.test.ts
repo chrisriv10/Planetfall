@@ -3,7 +3,7 @@ import { BR_STRUCTURES } from "@planetfall/shared";
 import { buildStorefrontFrameParts, type FacadePart } from "./br-facades";
 import { buildBrFacadeSkin } from "./br-facade-skin";
 import { buildBrDoorwayParts, buildBrFreightPilasters } from "./br-facade-attachments";
-import { buildBrFacadeLeds } from "./br-facade-leds";
+import { buildBrEntranceLeds, buildBrFacadeLeds } from "./br-facade-leds";
 import { brFacadeIntersections } from "./br-facade-intersections";
 
 const pane:FacadePart={face:"north",finish:"glass",position:{x:0,y:3,z:5},scale:{x:3,y:3,z:.06}};
@@ -21,7 +21,7 @@ describe("unintended decorative intersections",()=>{
     }
   });
   it("audits the whole island's facade and LED boxes",()=>{
-    const issues=BR_STRUCTURES.flatMap(s=>brFacadeIntersections([...buildBrFacadeSkin(s),...buildBrDoorwayParts(s),...buildBrFreightPilasters(s),...buildStorefrontFrameParts(s),...buildBrFacadeLeds(s)]).map(issue=>({structure:s.id,...issue})));
+    const issues=BR_STRUCTURES.flatMap(s=>brFacadeIntersections([...buildBrFacadeSkin(s),...buildBrDoorwayParts(s),...buildBrFreightPilasters(s),...buildStorefrontFrameParts(s),...buildBrFacadeLeds(s),...buildBrEntranceLeds(s)]).map(issue=>({structure:s.id,...issue})));
     expect(issues).toEqual([]);
   });
 });

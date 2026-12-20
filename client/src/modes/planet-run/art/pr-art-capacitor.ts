@@ -9,7 +9,13 @@ function capacitorCycle(o:PrObstacle,ms:number,seed:number):number{
 /** Circuit dressing never moves the support or the authoritative shutters. */
 export function createPrCapacitorArt(ctx:PrArtContext):PrRoundArt {
  const kit=createPrArtKit(ctx),{add,group}=kit;
- kit.materials.neutral.color.setHex(0x8fa9bd);
+ // Cool working decks, warm ceramic machinery and dark pressure vessels have
+ // separate visual jobs; hazard light remains the established cyan/amber.
+ kit.materials.neutral.color.setHex(0x829ba5);
+ kit.materials.primary.color.setHex(0xd7a265);
+ kit.materials.primary.roughness=.68;
+ kit.materials.neutral.roughness=.76;
+ kit.materials.glow.emissiveIntensity=.4;
  const replaced=[...ctx.surfaces.values(),...ctx.hazardVolumes.values()].map(mesh=>({mesh,material:mesh.material,visible:mesh.visible}));
  for(const mesh of ctx.surfaces.values())mesh.material=kit.materials.neutral;
  for(const o of ctx.round.obstacles){const mesh=ctx.hazardVolumes.get(o.id);if(!mesh)continue;
@@ -25,14 +31,14 @@ export function createPrCapacitorArt(ctx:PrArtContext):PrRoundArt {
   }
   // All ink/energy is a sub-centimetre decal on actual support, never a bridge.
   for(const side of [-1,1]){
-   for(let z=-p.half.z+2.2;z<p.half.z-1.5;z+=4.2){
-    add("inset-circuit-panel","box","dark",[side*4.65,p.half.y+.004,z,3.8,.008,3.6],parent);
-    add("panel-energy-branch","box","glow",[side*4.65,p.half.y+.009,z-1.35,3.15,.008,.07],parent);
-    add("panel-energy-contact","box","glow",[side*5.9,p.half.y+.009,z-.7,.07,.008,1.35],parent);
+   for(let z=-p.half.z+2.2;z<p.half.z-1.5;z+=8.4){
+    add("inset-circuit-panel","box","dark",[side*4.65,p.half.y+.004,z,3.2,.008,2],parent);
+    add("panel-energy-branch","box","glow",[side*4.65,p.half.y+.009,z-.85,3.15,.008,.07],parent);
+    add("panel-energy-contact","box","glow",[side*5.9,p.half.y+.009,z-.4,.07,.008,.85],parent);
    }
    add("conductive-bus","box","dark",[side*(p.half.x-1.1),p.half.y+.004,0,1.1,.008,p.half.z*2-.3],parent);
    add("live-circuit","box","glow",[side*(p.half.x-1.1),p.half.y+.009,0,.16,.008,p.half.z*2-.4],parent);
-   for(let z=-p.half.z+1;z<p.half.z-.6;z+=2.4){
+   for(let z=-p.half.z+1;z<p.half.z-.6;z+=4.8){
     add("pulse-index","box","glow",[side*(p.half.x-1.6),p.half.y+.009,z,.65,.008,.14],parent);
     add("circuit-junction","box","dark",[side*(p.half.x-2.3),p.half.y+.004,z,.6,.008,.6],parent);
    }
@@ -43,8 +49,11 @@ export function createPrCapacitorArt(ctx:PrArtContext):PrRoundArt {
  const gates=ctx.round.obstacles.filter(o=>o.kind==="shutter").map(o=>{
   const parent=ctx.obstacles.get(o.id),shell=group(`capacitor-shell-${o.id}`,parent);
   add("shutter-panel","box","primary",[0,0,0,o.half.x*2-.08,o.half.y*2-.08,o.half.z*2-.08],shell);
-  for(const face of [-1,1])for(let x=-o.half.x+.4;x<o.half.x-.2;x+=.7)
-   add("shutter-live-rib","box","glow",[x,0,face*(o.half.z-.02),.09,o.half.y*1.65,.02],shell);
+  for(const face of [-1,1])for(const y of [-1,1])add("shutter-frame-rail","box","primary",[0,y*(o.half.y-.16),face*(o.half.z-.018),o.half.x*2-.1,.2,.018],shell);
+  // A paired folding-contact motif reads as a powered shutter rather than a
+  // barred fence. All pieces remain inside the original solid hazard bounds.
+  for(const face of [-1,1])for(const side of [-1,1])for(const upper of [-1,1])
+   add("shutter-live-rib","box","glow",[side*o.half.x*.34,upper*o.half.y*.37,face*(o.half.z-.02),.1,o.half.y*.84,.02],shell,[0,0,side*upper*.38]);
   const open=group(`capacitor-open-${o.id}`),next=group(`capacitor-next-${o.id}`);
   for(const [marker,material]of [[open,"glow"],[next,"hazard"]] as const){
    for(const z of [1.3,2.4,3.5])for(const side of [-1,1])
@@ -77,19 +86,37 @@ export function createPrCapacitorArt(ctx:PrArtContext):PrRoundArt {
   const parent=ctx.obstacles.get(o.id);
   add("moving-barrier-shell","box","primary",[0,0,0,o.half.x*2-.04,o.half.y*2-.04,o.half.z*2-.04],parent);
   for(const face of [-1,1]){
+   add("barrier-service-inset","box","primary",[0,0,face*(o.half.z-.018),o.half.x*1.75,o.half.y*1.25,.016],parent);
    for(const y of [-1.15,1.15])add("barrier-live-edge","box","glow",[0,y,face*(o.half.z-.01),o.half.x*2-.1,.1,.015],parent);
    for(const x of [-2,0,2])add("barrier-travel-chevron","box","glow",[x,0,face*(o.half.z-.01),.14,1.8,.015],parent,[0,0,.5]);
   }
  }
- // Two distant capacitor banks preserve the circuit skyline without blocking a lane.
+ // Paired off-course resonators sit on connected service spines. Their stepped
+ // vessels, ceramic bushings and bridged terminals form a working power bank,
+ // rather than four isolated cylinders. Reuse the existing root batches.
  const banks=group("capacitor-bank-pulse-0");
  for(const z of [-20,-106])for(const side of [-1,1]){
   const x=side*48;
-  add("bank-vessel","cylinder","dark",[x,5,z,5,22,5]);
-  for(const y of [-3,1,5,9,13])add("bank-coil","torus","primary",[x,y,z,5.1,5.1,5.1],undefined,[Math.PI/2,0,0]);
-  add("bank-crown","cylinder","dark",[x,16.5,z,4.5,1,4.5]);
-  add("charge-transfer","box","glow",[side*30,12,z,32,.16,.16]);
+  add("bank-vessel","cylinder","dark",[x,4,z,5,18,5]);
+  add("bank-vessel-shoulder","cylinder","dark",[x,13.4,z,4.2,1.2,4.2]);
+  add("bank-pressure-neck","cylinder","dark",[x,16,z,2.4,4,2.4]);
+  for(const y of [-3,1,5,9])add("bank-coil","torus","primary",[x,y,z,5.1,5.1,5.1],undefined,[Math.PI/2,0,0]);
+  for(const offset of [-2.7,2.7]){
+   add("bank-terminal-stem","cylinder","dark",[x+offset,20,z,.5,8,.5]);
+   for(const y of [17.5,18.6,19.7,20.8])add("bank-ceramic-bushing","cylinder","primary",[x+offset,y,z,1.15,.45,1.15]);
+   add("bank-terminal-cap","cylinder","dark",[x+offset,22,z,1.1,.7,1.1]);
+  }
+  add("bank-terminal-bridge","box","dark",[x,22,z,7,.6,.7]);
+  add("bank-crown","cylinder","dark",[x,14.3,z,3.5,.7,3.5]);
+  add("bank-service-cradle","box","dark",[x,-5.6,z,13,1.2,13]);
+  add("charge-transfer-housing","box","dark",[side*33,12,z,24,.7,.7]);
+  add("charge-transfer","box","glow",[side*33,12.38,z,24,.08,.16]);
   add("bank-charge-band","torus","glow",[x,0,z,5.18,5.18,5.18],banks,[Math.PI/2,0,0]);
+ }
+ for(const side of [-1,1]){
+  add("bank-service-spine","box","dark",[side*48,-7,-63,6,1.3,86]);
+  add("bank-return-conduit","box","dark",[side*53.5,2,-63,.8,.8,86]);
+  for(const z of [-20,-106])add("bank-return-elbow","box","dark",[side*53.5,12,z,.8,20,.8]);
  }
  for(const o of ctx.round.obstacles.filter(o=>o.kind==="boost")){
   const parent=ctx.obstacles.get(o.id);if(!parent)continue;

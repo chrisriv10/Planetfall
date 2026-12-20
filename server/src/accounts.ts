@@ -1,4 +1,4 @@
-import {createHash,randomBytes,timingSafeEqual} from "node:crypto";
+import {createHash,randomBytes,randomUUID,timingSafeEqual} from "node:crypto";
 import type {Application,Request,Response} from "express";
 import type {Server} from "socket.io";
 import {validateAccountPreferences,type ClientToServerEvents,type ServerToClientEvents} from "@planetfall/shared";
@@ -7,6 +7,7 @@ import type {AccountProvider,AccountSession} from "./account-provider.js";
 import type {PlayerProfiles} from "./player-profiles.js";
 import type {ProfileDatabase} from "./profile-database.js";
 import type {RoomManager} from "./room-manager.js";
+import {AccountRateLimitError} from "./account-rate-limit.js";
 
 type GameServer = Server<ClientToServerEvents,ServerToClientEvents>;
 type Principal = {profileKey:string;credential:string;session:AccountSession};
@@ -48,6 +49,17 @@ export function installAccounts({app,io,manager,profiles,database,provider,origi
     }
   }
 
+  function requestLog(response:Response,action:string,status:number,category:string):void {
+    if(expectedGateway)console.warn("Planetfall account request",{
+      id:response.getHeader("x-planetfall-account-request"),action,status,category
+    });
+  }
+
+  function rateLimited(response:Response,action:string,error:AccountRateLimitError) {
+    requestLog(response,action,429,error.source==="provider"?"provider-rate-limit":"application-rate-limit");
+    response.set("Retry-After",String(error.seconds)).status(429).json({state:"rate-limited"});
+  }
+
   function permitted(request:Request,response:Response) {
     response.set({"Cache-Control":"private, no-store","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
     if(expectedGateway&&!timingSafeEqual(expectedGateway,digest(request.get("x-planetfall-gateway")??""))) {
@@ -56,6 +68,7 @@ export function installAccounts({app,io,manager,profiles,database,provider,origi
     if(request.method==="POST"&&(request.get("origin")!==origin||!request.is("application/json"))) {
       response.status(403).end();return false;
     }
+    response.set("x-planetfall-account-request",randomUUID());
     const ip = expectedGateway ? request.get("x-planetfall-client")??request.ip : request.ip;
     const choice:unknown=request.body?.choice;
     const lane=request.path==="/api/account/start"?"start":request.path==="/api/account/complete"?"callback":
@@ -64,11 +77,11 @@ export function installAccounts({app,io,manager,profiles,database,provider,origi
     const now = Date.now();
     let bucket = limits.get(limitKey);
     if(!bucket||bucket.resetAt<=now) {
-      if(limits.size>=10_000&&!bucket){response.status(429).end();return false;}
+      if(limits.size>=10_000&&!bucket){rateLimited(response,lane,new AccountRateLimitError("planetfall",60));return false;}
       bucket={count:0,resetAt:now+60_000};limits.set(limitKey,bucket);
     }
     if(++bucket.count>(lane==="session"?120:24)) {
-      response.set("Retry-After",String(Math.ceil((bucket.resetAt-now)/1000))).status(429).end();return false;
+      rateLimited(response,lane,new AccountRateLimitError("planetfall",Math.ceil((bucket.resetAt-now)/1000)));return false;
     }
     return true;
   }
@@ -80,12 +93,17 @@ export function installAccounts({app,io,manager,profiles,database,provider,origi
     app.post(`/api/account/${path}`,async(req,res)=>{
       if(!permitted(req,res))return;
       try { await handle(req,res); }
-      catch { if(!res.headersSent)res.status(503).json({state:"unavailable"}); }
+      catch(error) {
+        if(res.headersSent)return;
+        if(error instanceof AccountRateLimitError){rateLimited(res,path,error);return;}
+        requestLog(res,path,503,"unavailable");
+        res.status(503).json({state:"unavailable"});
+      }
     });
   }
   post("start",async(req,res)=>{
     const next = await withinProviderDeadline(provider.start(req.get("cookie")??"",req.body?.switchAccount===true));
-    if(!next.ok){res.status(503).json({state:"unavailable"});return;}
+    if(!next.ok){requestLog(res,"start",503,"provider-start-rejected");res.status(503).json({state:"unavailable"});return;}
     cookies(res,next);
     res.json(await next.json());
   });
@@ -96,8 +114,10 @@ export function installAccounts({app,io,manager,profiles,database,provider,origi
       url.search = new URL(req.originalUrl,"http://localhost").search;
       const next = await withinProviderDeadline(provider.complete(url,req.get("cookie")??""));
       cookies(res,next);
-      res.redirect(303,next.headers.get("location")==="/?account=return"?"/?account=return":"/?account=failed");
-    } catch {res.redirect(303,"/?account=failed");}
+      const success=next.headers.get("location")==="/?account=return";
+      if(!success)requestLog(res,"complete",303,"callback-not-verified");
+      res.redirect(303,success?"/?account=return":"/?account=failed");
+    } catch {requestLog(res,"complete",303,"callback-unavailable");res.redirect(303,"/?account=failed");}
   });
   post("session",async(req,res)=>{
     const credential = provider.credential(req.get("cookie")??"");

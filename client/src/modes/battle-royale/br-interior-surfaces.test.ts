@@ -22,6 +22,21 @@ describe("interior surface inlays",()=>{
     }
     expect(count).toBeGreaterThan(100);
   });
+  it("clears the lower slab with both side stripes on every flight",()=>{
+    for(const structure of BR_STRUCTURES.filter(s=>s.enterable)){
+      const stripes=buildInteriorSurfaces(structure).filter(p=>p.rotationX!==undefined&&p.scale.x===.09);
+      const flights=BR_MAP_BLOCKS.filter(b=>b.id.startsWith(structure.id+"-stairs-"));
+      expect(stripes,structure.id).toHaveLength(flights.length*2);
+      for(const [i,flight] of flights.entries()){
+        const level=Number(flight.id.split("-stairs-").pop());
+        const slab=BR_MAP_BLOCKS.find(b=>b.id===(level===1?structure.id+"-floor":structure.id+"-deck-"+(level-1)+"-landing"))!;
+        for(const p of stripes.slice(2*i,2*i+2)){
+          const lowest=p.position.y-(p.scale.y*Math.cos(p.rotationX!)+p.scale.z*Math.sin(p.rotationX!))/2;
+          expect(lowest,flight.id).toBeGreaterThan(slab.position.y+slab.size.y/2+.04);
+        }
+      }
+    }
+  });
   it("mounts ramp paint parallel to the actual inclined top face",()=>{
     let count=0;
     for(const structure of BR_STRUCTURES)for(const part of buildInteriorSurfaces(structure).filter(p=>p.rotationX!==undefined)){

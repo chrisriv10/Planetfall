@@ -3,6 +3,22 @@ import { BR_LOOT_SOCKETS, BR_MAP_BLOCKS, BR_STRUCTURES, type BrMapBlock } from "
 import { buildRetailInterior } from "./br-retail-interiors";
 
 describe("retail interior visual placement", () => {
+  it("gives the mall one supported ramp-side information anchor instead of repeated small products",()=>{
+    const mall=BR_STRUCTURES.find(structure=>structure.id==="void-anchor")!;
+    const result=buildRetailInterior(mall);
+    expect(result.signs.filter(sign=>sign.text==="VOID MALL")).toHaveLength(1);
+    const rows=result.signs.filter(sign=>sign.role==="directory");
+    expect(rows.map(sign=>sign.text)).toEqual(["SHOPS / DINING","UPPER LEVEL"]);
+    const heading=result.signs.find(sign=>sign.text==="VOID MALL")!;
+    const rampDivider=BR_MAP_BLOCKS.find(block=>block.id==="void-anchor-room-storefront-right-level-1")!;
+    expect(Math.abs(heading.position.x-rampDivider.position.x)).toBeLessThan(rampDivider.size.x/2);
+    for(const row of rows){
+      expect(row.rotationY).toBe(heading.rotationY);
+      expect(row.position.x).toBe(heading.position.x);
+      expect(row.position.z).toBe(heading.position.z);
+      expect(row.position.y).toBeLessThan(heading.position.y);
+    }
+  });
   it("mounts every display on an authoritative divider without crossing its doorway", () => {
     let count=0;
     for (const structure of BR_STRUCTURES) for (const part of buildRetailInterior(structure).parts.filter(part=>part.role!=="amenity")) {
@@ -101,8 +117,15 @@ describe("retail interior visual placement", () => {
       for(const sign of signs.filter(sign=>sign.role!=="amenity")) {
         expect(sign.width).toBeLessThan(6);
         const storey=structure.size.y/structure.floors;
-        expect(sign.position.y%storey).toBeGreaterThan(3);
-        expect(sign.position.y%storey).toBeLessThan(3.35);
+        if(sign.role==="directory") {
+          expect(structure.id).toBe("void-anchor");
+          expect(["SHOPS / DINING","UPPER LEVEL"]).toContain(sign.text);
+          expect(sign.position.y).toBeGreaterThan(1);
+          expect(sign.position.y).toBeLessThan(2.5);
+        } else {
+          expect(sign.position.y%storey).toBeGreaterThan(3);
+          expect(sign.position.y%storey).toBeLessThan(3.35);
+        }
       }
     }
   });

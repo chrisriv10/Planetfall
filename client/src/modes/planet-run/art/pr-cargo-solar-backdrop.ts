@@ -29,11 +29,24 @@ export function createPrCargoSolarBackdrop(round:PrRoundDefinition){
     add("warehouse-roof","box","neutral",[x+side*5,2.5,z,24,1.5,29]);
     add("warehouse-shutter","box","primary",[x-side*6.1,-5,z,.5,10,18]);
     for(let j=0;j<3;j++)add("stacked-freight","box",j%2?"primary":"secondary",[x-side*10,-9+j*3.4,z+14,8,3,7],root,[0,0,0],1);
-    add("gantry-leg","box","primary",[x+side*14,10,z-8,3,48,3]);
-    add("gantry-jib","box","primary",[x-side*2,33,z-8,35,3,4]);
+    // Alternate loading bays across the terminals. The other warehouses are
+    // staging sheds so the exterior doesn't repeat a wall of matching cranes.
+    if(i%2!==(side===1?0:1))continue;
+    // Splayed twin legs support a shallow open truss, rather than a solid T-bar.
+    for(const rail of [-1,1]){
+     add("gantry-leg","box","primary",[x+side*11,9.7,z-8+rail*2.5,1.7,48,1.7],root,[0,0,-side*.125]);
+     add("gantry-jib","box","primary",[x-side*2,33,z-8+rail*2.5,35,.85,.85]);
+     add("gantry-jib-lower-rail","box","dark",[x-side*2,29.8,z-8+rail*2.5,35,.65,.65]);
+     for(let n=0;n<5;n++)add("gantry-truss-diagonal","box","primary",[x+side*(-16+n*7),31.4,z-8+rail*2.5,7.7,.55,.55],root,[0,0,side*(n%2?-.43:.43)]);
+    }
     add("gantry-counterweight","box","dark",[x+side*17,28,z-8,8,9,9]);
-    add("gantry-cable","box","soft",[x-side*13,17,z-8,.45,28,.45]);
-    add("gantry-spreader","box","neutral",[x-side*13,3,z-8,9,1.5,8]);
+    add("gantry-upper-crosshead","box","primary",[x+side*14,32,z-8,3,3,7]);
+    // The east central trolley travels with its ropes and spreader as one unit.
+    if(!(side===1&&i===2)){
+     add("gantry-trolley","box","neutral",[x-side*13,29,z-8,3,1.5,6]);
+     for(const rope of [-1,1])add("gantry-cable","box","soft",[x-side*13,16,z-8+rope*2.4,.2,25,.2]);
+     add("gantry-spreader","box","neutral",[x-side*13,3,z-8,9,1.5,8]);
+    }
    }
    // Lower bulk freight concourse: long rails and docked ships make depth visible below the course.
    const mx=side*156;
@@ -60,7 +73,10 @@ export function createPrCargoSolarBackdrop(round:PrRoundDefinition){
   add("tug-hull","box","neutral",[0,0,0,14,5,24],traffic);
   add("tug-cabin","box","dark",[0,4,-6,8,4,9],traffic);
   add("tug-thrusters","box","glow",[0,0,12.2,10,2,.6],traffic);
-  add("transfer-head","box","secondary",[0,0,0,10,3,10],moving);
+  add("transfer-head","box","secondary",[0,0,0,3,1.5,6],moving);
+  for(const rope of [-1,1])add("transfer-head-rope","box","secondary",[0,-13,rope*2.4,.2,25,.2],moving);
+  add("transfer-head-spreader","box","secondary",[0,-26,0,9,1.5,8],moving);
+  add("transfer-head-container","box","primary",[0,-28.6,0,7.9,3.8,6.8],moving);
  }else{
   // A deep structural collar ties the little collector towers into a power station.
   add("lower-station-collar","torus","dark",[0,-39,0,116,116,116],root,[Math.PI/2,0,0]);
@@ -108,7 +124,7 @@ export function createPrCargoSolarBackdrop(round:PrRoundDefinition){
  }
  kit.finish();let disposed=false;
  const update=(ms:number)=>{if(disposed)return;const t=ms*.001;
-  if(cargo){traffic.position.set(-119,14+Math.sin(t*.13)*1.5,-60+Math.sin(t*.034)*109);moving.position.set(70,19+Math.sin(t*.11)*8,-56);}
+  if(cargo){traffic.position.set(-119,14+Math.sin(t*.13)*1.5,-60+Math.sin(t*.034)*109);moving.position.set(76+Math.sin(t*.11)*6,29,-56);}
   else{traffic.position.set(Math.cos(t*.029)*148,18+Math.sin(t*.1)*2,Math.sin(t*.029)*148);traffic.rotation.y=-t*.029;moving.position.set(141,16,-83);moving.rotation.y=.3+Math.sin(t*.035)*.18;}
  };
  update(0);

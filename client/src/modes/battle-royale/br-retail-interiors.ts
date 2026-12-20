@@ -1,15 +1,16 @@
 import { BR_LOOT_SOCKETS, BR_MAP_BLOCKS, type BrMapBlock, type BrStructure, type Vec3 } from "@planetfall/shared";
 
-export type RetailFinish = "frame" | "panel" | "glass" | "light" | "accent";
+export type RetailFinish = "foliage" | "frame" | "panel" | "glass" | "light" | "accent";
 export type RetailPart = {
   finish: RetailFinish;
+  color?: number;
   position: Vec3;
   scale: Vec3;
   /** Presentation-only classification. The renderer batches both kinds through
    * the same shared material/geometry registry. */
   role?: "storefront" | "amenity";
 };
-export type RetailSign = { text: string; position: Vec3; width: number; rotationY: number; role?: "storefront" | "amenity" };
+export type RetailSign = { text: string; position: Vec3; width: number; rotationY: number; role?: "storefront" | "amenity" | "directory" };
 
 type LocalRetailPart = { finish: RetailFinish; u: number; y: number; v: number; su: number; sy: number; sv: number };
 
@@ -100,8 +101,8 @@ function addMallGroundFloorAmenities(structure: BrStructure, blocks: readonly Br
       { finish: "panel", u: u + side * .43, y: 1.02, v, su: .18, sy: .92, sv: 3.65 },
       { finish: "light", u: u - side * .42, y: .45, v, su: .05, sy: .08, sv: 3.2 },
       { finish: "frame", u, y: .42, v: v - 2.65, su: 1.85, sy: .72, sv: 1.15 },
-      { finish: "accent", u: u - .42, y: 1.02, v: v - 2.65, su: .5, sy: .85, sv: .52 },
-      { finish: "accent", u: u + .42, y: .9, v: v - 2.65, su: .5, sy: .62, sv: .52 }
+      { finish: "foliage", u: u - .35, y: .99, v: v - 2.65, su: .43, sy: .57, sv: .43 },
+      { finish: "foliage", u: u + .32, y: 1.03, v: v - 2.65, su: .43, sy: .74, sv: .42 }
     ]);
   }
 }
@@ -146,6 +147,9 @@ export function buildRetailInterior(structure: BrStructure, blocks: readonly BrM
       if(verticalScale<.8)continue;
       const kitY=(height:number)=>floorY+.02+(height-.21)*verticalScale;
       const bayParts:RetailPart[]=[];
+      // This ground-floor divider faces the entrance path beside the ramp.
+      // Reuse its casing for the directory players see from the concourse.
+      const directory = wall.id === "void-anchor-room-storefront-right-level-1" && bay === 0;
       const at = (dx: number, y: number, distance: number): Vec3 => alongX
         ? { x: lateral + dx, y:kitY(y), z: face + sign * distance }
         : { x: face + sign * distance, y:kitY(y), z: lateral + dx };
@@ -156,7 +160,12 @@ export function buildRetailInterior(structure: BrStructure, blocks: readonly BrM
       add("glass",0,2.1,.17,width-.6,2.1,.12);
       // Thin layered shelves and grouped product silhouettes supply depth,
       // while remaining less than 0.7m from the collision surface.
-      for (const level of [1.22,2.13]) {
+      if(directory) {
+        for(const level of [1.25,2.08]) {
+          add("frame",0,level,.28,width-.5,.55,.08);
+          add("accent",-width*.37,level,.34,.14,.37,.025);
+        }
+      } else for (const level of [1.22,2.13]) {
         add("panel",0,level,.37,width-.7,.1,.48);
         for (let item=0;item<5;item++) {
           const dx=(item-2)*(width-.9)/5;
@@ -182,8 +191,12 @@ export function buildRetailInterior(structure: BrStructure, blocks: readonly BrM
               z:Math.abs(Math.sin(angle))*block.size.y+Math.abs(Math.cos(angle))*block.size.z},.08);
           })())))continue;
       parts.push(...bayParts);
-      signs.push({text:names[index++%names.length],position:at(0,3.18,.43),width:width*.72,
+      signs.push({text:directory?"VOID MALL":names[index%names.length],position:at(0,3.18,.43),width:Math.min(5.8,width*(directory?.88:.72)),
         rotationY:alongX?(sign>0?0:Math.PI):sign*Math.PI/2,role:"storefront"});
+      if(directory)for(const [text,height] of [["SHOPS / DINING",2.08],["UPPER LEVEL",1.25]] as const)
+        signs.push({text,position:at(0,height,.43),width:width*.72,
+          rotationY:alongX?(sign>0?0:Math.PI):sign*Math.PI/2,role:"directory"});
+      index++;
     }
   }
   addMallGroundFloorAmenities(structure, blocks, parts, signs);

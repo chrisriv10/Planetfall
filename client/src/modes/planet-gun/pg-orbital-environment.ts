@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { createStarliner } from "../battle-royale/br-presentation";
+import { bakeTransitCraft } from "../battle-royale/br-transit-craft";
 
 /** Distant, non-traversable scenery. All geometry stays outside the arena.
  * Four materials / six draws at High; one baked texture, no lights or frame allocations. */
@@ -88,7 +88,7 @@ export function createPgOrbitalEnvironment() {
   }
   // Reuse the game's transport at a distant berth. Its complete silhouette and
   // passenger windows remain in the Low batch so the ship still reads clearly.
-  base.push(...bakeDockedStarliner());
+  base.push(...bakeTransitCraft(54,23,-119,Math.PI*.32));
   box(base,0x293c51,54,5,-119,70,3,26);
   box(base,0x52697b,54,6.6,-105.7,70,.65,.75);
   box(base,0x3d61bf,54,3,-119,58,1.2,22);
@@ -111,10 +111,13 @@ export function createPgOrbitalEnvironment() {
   // habitat spine and two docked modules establish another district beyond
   // the arena rails. They reuse the three baked batches, not new scene draws.
   for(const [x,y,z]of [[-112,-9,-96],[-146,4,-116]]as const){
-    box(base,0x293c51,x,y,z,27,8,13);
-    box(base,0x52697b,x,y+5,z,23,2,12);
-    box(base,0x354d64,x+9,y+10,z-2,6,9,9);
-    box(base,0x1b2d43,x-8,y+8,z+1,7,4,10);
+    // Pressure habitats have a faceted barrel and sealed collar silhouette,
+    // distinct from the rectilinear freight dock. All faces share one baked batch.
+    add(base,new THREE.CylinderGeometry(6,6,25,12).rotateZ(Math.PI/2),0x52697b,x,y,z);
+    for(const side of[-1,1])
+      add(base,new THREE.CylinderGeometry(6.3,6.3,1.2,12).rotateZ(Math.PI/2),0x293c51,x+side*11.5,y,z);
+    box(base,0x354d64,x+8,y+6.2,z,6,2.2,7);
+    box(base,0x1b2d43,x-8,y-5.5,z,7,3,8);
     box(detail,0x6c8f9d,x,y+1.5,z+6.6,21,.5,.18);
     for(let i=0;i<5;i++)box(detail,0x8c9b92,x-8+i*4,y+1.5,z+6.75,1.3,.35,.12);
     box(fine,0xa5c7ba,x+9,y+14.7,z-2,.45,.25,.45);
@@ -146,49 +149,4 @@ export function createPgOrbitalEnvironment() {
     update(_time:number) { /* Fixed orbital neighborhood; no moving streaks or allocations. */ },
     dispose(){if(disposed)return;disposed=true;for(const resource of resources)resource.dispose();resources.clear();root.clear();},
   };
-}
-
-/** Flatten the existing Starliner once for distant scenery. Temporary source
- * resources are released after their geometry and material colors are baked. */
-function bakeDockedStarliner():THREE.BufferGeometry[] {
-  const ship=createStarliner();
-  ship.position.set(54,23,-119);
-  ship.rotation.y=Math.PI*.32;
-  ship.updateMatrixWorld(true);
-  const baked:THREE.BufferGeometry[]=[];
-  const sourceResources=new Set<THREE.BufferGeometry|THREE.Material>();
-  ship.traverse(object=>{
-    if(!(object instanceof THREE.Mesh))return;
-    const materials=Array.isArray(object.material)?object.material:[object.material];
-    sourceResources.add(object.geometry);
-    for(const material of materials)sourceResources.add(material);
-    // The transport is parked with its engines off.
-    if(object.userData.engineTrail)return;
-    const geometry=object.geometry.index?object.geometry.toNonIndexed():object.geometry.clone();
-    geometry.applyMatrix4(object.matrixWorld);
-    const position=geometry.getAttribute("position"),normal=geometry.getAttribute("normal");
-    const colors=new Float32Array(position.count*3);
-    const groups=geometry.groups.length?geometry.groups:[{start:0,count:position.count,materialIndex:0}];
-    for(const group of groups){
-      const material=materials[Array.isArray(object.material)?group.materialIndex??0:0] as THREE.MeshStandardMaterial|THREE.MeshBasicMaterial;
-      for(let i=group.start;i<group.start+group.count;i++){
-        const light=material instanceof THREE.MeshBasicMaterial?1:.48+.52*Math.max(0,-normal.getX(i)*.48+normal.getY(i)*.8+normal.getZ(i)*.36);
-        colors[i*3]=material.color.r*light;
-        colors[i*3+1]=material.color.g*light;
-        colors[i*3+2]=material.color.b*light;
-      }
-    }
-    geometry.clearGroups();
-    geometry.setAttribute("color",new THREE.BufferAttribute(colors,3));
-    if(!geometry.hasAttribute("uv"))geometry.setAttribute("uv",new THREE.Float32BufferAttribute(position.count*2,2));
-    const indices=Array.from({length:position.count},(_,i)=>i);
-    // The canonical port wing uses a mirrored object transform. Baking that
-    // transform requires matching winding so the wing retains its outer face.
-    if(object.matrixWorld.determinant()<0)for(let i=0;i<indices.length;i+=3){indices[i+1]=i+2;indices[i+2]=i+1;}
-    geometry.setIndex(indices);
-    baked.push(geometry);
-  });
-  for(const resource of sourceResources)resource.dispose();
-  ship.clear();
-  return baked;
 }

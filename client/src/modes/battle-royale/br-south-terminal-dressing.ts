@@ -1,4 +1,4 @@
-import type { Vec3 } from "@planetfall/shared";
+import { BR_MAP_BLOCKS, BR_TERRACES, buildBrRoofMassing, type BrMapBlock, type BrStructure, type Vec3 } from "@planetfall/shared";
 import type { BrMaterialKey } from "./br-materials";
 
 export interface BrSouthTerminalPart {
@@ -16,76 +16,190 @@ export interface BrSouthTerminalDressing {
   context: string;
   center: Vec3;
   parts: BrSouthTerminalPart[];
+  bayFields: BrSouthTerminalPart[];
+}
+
+export interface BrSouthTerminalBoardingSign {
+  backingBlockId:string;
+  text:string;
+  subtitle:string;
+  position:Vec3;
+  scale:Vec3;
+  rotationY:number;
+}
+
+export interface BrTerminalCrownPart {
+  finish: "frame" | "glass" | "metal" | "led";
+  position: Vec3;
+  scale: Vec3;
+}
+
+/** The authoritative machinery box and overhanging cap form a control cab
+ * above the apron and a lower service penthouse on the rear building.
+ * Only the exposed faces receive a skin. Coordinates use building-local Y. */
+export function buildBrTerminalCrown(structure: BrStructure): BrTerminalCrownPart[] {
+  const control = structure.id === "south-terminal-1";
+  if (!control && structure.id !== "south-terminal-2") return [];
+  const masses = buildBrRoofMassing({ ...structure, position: { ...structure.position, y: 0 } });
+  const core = masses.find(p => p.finish === "machinery");
+  const cap = masses.find(p => p.finish === "accent");
+  if (!core || !cap) return [];
+  const top = cap.position.y - cap.size.y / 2;
+  const bottom = Math.max(core.position.y - core.size.y / 2,
+    ...masses.filter(p => p.finish === "massing").map(p => p.position.y + p.size.y / 2));
+  const parts: BrTerminalCrownPart[] = [];
+  for (const alongX of [true, false]) for (const sign of [-1, 1]) {
+    const along = alongX ? "x" : "z", normal = alongX ? "z" : "x";
+    const half = core.size[normal] / 2, span = core.size[along];
+    const add = (finish: BrTerminalCrownPart["finish"], offset: number, y: number, width: number,
+      height: number, face: number, depth: number) => {
+      const position = { ...core.position, y };
+      position[along] += offset;
+      position[normal] += sign * face;
+      parts.push({ finish, position, scale: { x: alongX ? width : depth, y: height, z: alongX ? depth : width } });
+    };
+    const header = top - .32, sill = control ? top - 2.85 : bottom + .34;
+    const center = (header + sill) / 2, height = header - sill;
+    add("frame", 0, center, span, height + .38, half + .05, .14);
+    if (control) {
+      add("glass", 0, center, span - .28, height, half + .145, .06);
+      for (const side of [-1, 1]) {
+        add("metal", side * span / 6, center, .105, height, half + .19, .06);
+        add("metal", side * (span / 2 - .2), (bottom + sill) / 2, .24, sill - bottom, half + .09, .2);
+      }
+      add("led", 0, sill - .15, span - .46, .085, half + .155, .08);
+    } else {
+      for (const ratio of [.15, .38, .61, .84])
+        add("metal", 0, sill + height * ratio, span - .38, .2, half + .15, .11);
+    }
+    add("frame", 0, top + .15, cap.size[along], .24, cap.size[normal] / 2 + .034, .08);
+    if (control) add("led", 0, top + .16, cap.size[along] * .68, .08, cap.size[normal] / 2 + .09, .04);
+  }
+  return parts;
+}
+
+/** Two readable legends on real boarding dividers. Their static text describes
+ * the terminal, without implying a new interaction or a live shuttle service. */
+export function buildBrSouthTerminalBoardingSigns(blocks:readonly BrMapBlock[]):BrSouthTerminalBoardingSign[]{
+  const signs:BrSouthTerminalBoardingSign[]=[];
+  for(const [id,text,subtitle] of [
+    ["secondary-cover-17","01 · BOARDING","SOUTH TERMINAL"],
+    ["secondary-cover-18","02 · ARRIVALS","SOUTH TERMINAL"],
+  ] as const){
+    const block=blocks.find(block=>block.id===id&&block.kind==="cover");
+    if(!block||block.rotation&&Object.values(block.rotation).some(value=>value!==0))continue;
+    const alongX=block.size.x>=block.size.z;
+    signs.push({backingBlockId:id,text,subtitle,
+      position:{x:block.position.x+(alongX?.45:-block.size.x/2-.014),y:block.position.y+.07,
+        z:block.position.z+(alongX?block.size.z/2+.014:.45)},
+      scale:{x:3.25,y:.46,z:1},rotationY:alongX?0:-Math.PI/2});
+  }
+  return signs;
 }
 
 type Part = readonly [name: string, finish: BrMaterialKey, x: number, y: number, z: number,
   sx: number, sy: number, sz: number, rotationY?: number, surface?: boolean,
   detail?: BrSouthTerminalPart["detail"]];
 
-// Authored world transforms for the current elevated SOUTH TERMINAL deck.
-// The western wayfinding pocket is outside both road corridors. Freestanding
-// pieces are only slender posts or overhead members; schedule panels are
-// embedded in the real terminal wall and avoid its west entrance opening.
-const PARTS: readonly Part[] = [
-  // A broad but entirely flush terminal hardstand gives the open western deck
-  // deliberate scale. Broken muted outlines read as deck inlays, not a second
-  // road or a raised platform, and stop well before both road corridors.
-  ["apron-north", "brushedMetal", -4.5, 3.612, -385.5, 25, .012, .18, 0, true],
-  ["apron-south", "brushedMetal", -4.5, 3.612, -407.5, 25, .012, .18, 0, true],
-  ["apron-west", "brushedMetal", -16.5, 3.612, -396.5, .18, .012, 22.2, 0, true],
-  ["apron-east", "brushedMetal", 7.5, 3.612, -396.5, .18, .012, 22.2, 0, true],
-  ["apron-inner-north", "paintedMetal", -4.5, 3.62, -389, 17, .008, .12, 0, true, "enhanced"],
-  ["apron-inner-south", "paintedMetal", -4.5, 3.62, -404, 17, .008, .12, 0, true, "enhanced"],
-  ["apron-inner-west", "paintedMetal", -13, 3.62, -396.5, .12, .008, 15, 0, true, "enhanced"],
-  ["apron-inner-east", "paintedMetal", 4, 3.62, -396.5, .12, .008, 15, 0, true, "enhanced"],
-  ["holding-lane-a", "structuralWhite", -4.5, 3.626, -402, 15, .006, .09, 0, true],
-  ["holding-lane-b", "structuralWhite", -4.5, 3.626, -398, 15, .006, .09, 0, true],
-  ["holding-lane-c", "structuralWhite", -4.5, 3.626, -394, 15, .006, .09, 0, true],
-  ["holding-tick-a", "industrialOrange", -11, 3.633, -402.5, .14, .006, 1.15, 0, true],
-  ["holding-tick-b", "industrialOrange", -7, 3.633, -402.5, .14, .006, 1.15, 0, true],
-  ["holding-tick-c", "industrialOrange", -3, 3.633, -402.5, .14, .006, 1.15, 0, true],
-  ["holding-tick-d", "industrialOrange", 1, 3.633, -402.5, .14, .006, 1.15, 0, true],
-  ["terminal-code-a", "structuralWhite", -15.4, 3.633, -390.2, .28, .006, 2.1, 0, true],
-  ["terminal-code-b", "industrialOrange", -15.4, 3.633, -394, .28, .006, 3, 0, true],
-  ["terminal-code-c", "structuralWhite", -15.4, 3.633, -398.6, .28, .006, 1.7, 0, true],
-
-  ["route-west", "energyCyan", -9, 3.618, -398, .12, .016, 10, 0, true],
-  ["route-east", "energyCyan", -3, 3.618, -398, .12, .016, 10, 0, true],
-  ["route-north", "structuralWhite", -6, 3.629, -393.2, 6.1, .006, .11, 0, true],
-  ["route-mid", "brushedMetal", -6, 3.629, -398, 6.1, .006, .11, 0, true],
-  ["route-south", "structuralWhite", -6, 3.629, -402.8, 6.1, .006, .11, 0, true],
-  ["bearing-spine", "paintedMetal", -6, 3.632, -398, .18, .006, 2.8, 0, true, "enhanced"],
-  ["bearing-west", "paintedMetal", -7.2, 3.632, -398, 1.1, .006, .09, 0, true, "enhanced"],
-  ["bearing-east", "paintedMetal", -4.8, 3.632, -398, 1.1, .006, .09, 0, true, "enhanced"],
-  ["direction-tick-north", "industrialOrange", -6, 3.635, -395.8, 1.3, .006, .12, -.34, true],
-  ["direction-tick-south", "industrialOrange", -6, 3.635, -400.2, 1.3, .006, .12, .34, true],
-
-  ["edge-post-north", "structuralDark", -18.4, 4.53, -389.5, .12, 1.82, .12],
-  ["edge-light-north", "energyCyan", -18.4, 5.49, -389.5, .2, .18, .2],
-  ["edge-post-mid", "structuralDark", -18.4, 4.53, -407.5, .12, 1.82, .12],
-  ["edge-light-mid", "energyCyan", -18.4, 5.49, -407.5, .2, .18, .2],
-  ["edge-post-south", "structuralDark", -18.4, 4.53, -445.5, .12, 1.82, .12],
-  ["edge-light-south", "energyCyan", -18.4, 5.49, -445.5, .2, .18, .2],
-
-  ["directory-post-west", "structuralDark", -13.2, 5.08, -398, .12, 2.9, .12],
-  ["directory-post-east", "structuralDark", -10.8, 5.08, -398, .12, 2.9, .12],
-  ["directory-header", "brushedMetal", -12, 6.59, -398, 2.56, .12, .14],
-  ["directory-lens", "energyCyan", -12, 6.51, -397.91, 1.25, .04, .035],
-
-  ["terminal-panel-north", "paintedMetal", 24.94, 5.78, -391.7, .12, 1.5, 2.1],
-  ["terminal-lens-north", "energyCyan", 24.87, 6.12, -391.7, .025, .12, 1.35],
-  ["terminal-panel-south", "paintedMetal", 24.94, 5.78, -404.3, .12, 1.5, 2.1],
-  ["terminal-lens-south", "industrialOrange", 24.87, 6.12, -404.3, .025, .12, 1.35],
+// Deck-relative heights keep the marking layers below 4 cm. The old plan
+// used road centre height, leaving the whole apron hovering 10 cm up.
+const APRON: readonly Part[] = [
+  ["apron-north", "brushedMetal", -4.5, .012, -385.5, 25, .012, .18, 0, true],
+  ["apron-south", "brushedMetal", -4.5, .012, -407.5, 25, .012, .18, 0, true],
+  ["apron-west", "brushedMetal", -16.5, .013, -399.5, .18, .012, 16, 0, true],
+  ["apron-east", "brushedMetal", 7.5, .013, -396.5, .18, .012, 22.2, 0, true],
+  ["holding-lane-a", "sidewalk", -5.25, .026, -393, 13.5, .006, .17, 0, true],
+  ["holding-lane-b", "sidewalk", -5.25, .026, -396.65, 13.5, .006, .17, 0, true],
+  ["holding-lane-c", "sidewalk", -3.2, .026, -400.95, 9.4, .006, .17, 0, true],
+  ["holding-tick-a", "industrialOrange", -11.85, .033, -394.8, .34, .006, 2.7, 0, true],
+  ["holding-tick-b", "industrialOrange", -7.9, .033, -398.9, .34, .006, 3.2, 0, true],
+  ["holding-tick-c", "industrialOrange", 1.45, .033, -393.7, .34, .006, 1.2, 0, true],
+  ["holding-tick-d", "industrialOrange", 1.45, .033, -400.3, .34, .006, 1.2, 0, true],
+  ["route-out", "sidewalk", -3.8, .028, -394.8, 3.1, .006, .17, 0, true],
+  ["route-in", "sidewalk", -3.8, .028, -399.2, 3.1, .006, .17, 0, true],
+  ["route-out-head-a", "sidewalk", -2.45, .029, -395.1, .95, .006, .17, -.64, true],
+  ["route-out-head-b", "sidewalk", -2.45, .029, -394.5, .95, .006, .17, .64, true],
+  ["route-in-head-a", "sidewalk", -5.15, .029, -399.5, .95, .006, .17, .64, true],
+  ["route-in-head-b", "sidewalk", -5.15, .029, -398.9, .95, .006, .17, -.64, true],
 ];
 
+/** A continuous pedestrian approach on the apron side of the access road.
+ * The boarding queue meets the transverse crossing at its open end. */
+function promenadeParts(): Part[] {
+  const parts: Part[] = [];
+  const stripe = (name: string, finish: BrMaterialKey, x: number, z: number, width: number, depth: number, height: number) =>
+    parts.push(["promenade-" + name, finish, x, height, z, width, .004, depth, 0, true]);
+  stripe("walk", "road", -5.2, -389.7, 21.6, 4.8, .005);
+  stripe("turn", "road", 3.8, -396.75, 3.6, 9.3, .005);
+  stripe("guide", "industrialOrange", -5.2, -391.78, 21.6, .18, .02);
+  stripe("return", "industrialOrange", 5.51, -396.7, .18, 9.66, .02);
+  stripe("border", "brushedMetal", -5.2, -387.36, 21.6, .13, .015);
+  for (let i = 0; i < 6; i++) {
+    stripe("joint-" + i, "brushedMetal", -12.9 + i * 3, -389.61, .07, 3.98, .014);
+    stripe("crossing-" + i, "sidewalk", 3.8, -400.1 + i * 1.3, 2.65, .48, .022);
+  }
+  for (let i = 0; i < 5; i++)
+    stripe("queue-" + i, "industrialOrange", -11.4 + i * .62, -392.46, .33, .56, .019);
+  return parts;
+}
+
+// Attach open, cantilevered gate headers to the two existing solid dividers.
+// Their orientation and footprint come from the cover, not a road or a sign.
+// Narrow blades leave open sky between them, with no extra walkable roof.
+function gateParts(block: BrMapBlock, gate: string): Part[] {
+  const alongX = block.size.x > block.size.z;
+  const span = alongX ? block.size.x : block.size.z;
+  const {x, z} = block.position;
+  const base = block.position.y + block.size.y / 2;
+  const parts: Part[] = [];
+  const add = (name: string, finish: BrMaterialKey, along: number, y: number, out: number,
+    width: number, height: number, depth: number, detail: BrSouthTerminalPart["detail"] = "essential") =>
+    parts.push([gate + "-" + name, finish, x + (alongX ? along : -out), base + y, z + (alongX ? out : along),
+      alongX ? width : depth, height, alongX ? depth : width, 0, false, detail]);
+  for (const side of [-1, 1]) {
+    const u = side * (span / 2 - .44);
+    add("upright" + side, "brushedMetal", u, 1.04, 0, .26, 2.08, .36);
+    add("arm" + side, "structuralDark", u, 2.07, .56, .24, .25, 3.84);
+    add("socket" + side, "paintedMetal", u, .19, 0, .42, .38, .52, "enhanced");
+    add("bracket" + side, "paintedMetal", u, 1.83, .28, .28, .29, 1.38);
+    add("post-lens" + side, "energyCyan", u, 1.31, .185, .074, .64, .032);
+  }
+  add("spine", "structuralDark", 0, 1.75, 0, span - .73, .48, .18);
+  add("shade", "brushedMetal", 0, 2.24, 1.97, span + .9, .21, 1.12);
+  add("cowl", "paintedMetal", 0, 2.24, -.81, span + .9, .21, 1.12);
+  add("fascia", "structuralDark", 0, 2.08, 2.52, span + .9, .36, .21);
+  add("lens", "energyCyan", 0, 2.09, 2.631, span - .35, .095, .038);
+  // An open row of solar shades over the real divider. The gaps keep sky
+  // visible and avoid implying a solid upper floor between the headers.
+  for (let i = 0; i < 5; i++)
+    add("blade-" + i, "brushedMetal", 0, 2.24, -.07 + i * .32, span - .38, .12, .145);
+  for (const side of [-1, 1])
+    add("end-" + side, alongX ? "energyCyan" : "industrialOrange", side * (span / 2 + .18), 2.09, 2.635, .33, .17, .04);
+  return parts;
+}
+
 export function buildBrSouthTerminalDressing(): BrSouthTerminalDressing {
+  const deck = BR_TERRACES.find(t => t.id === "south-terminal-deck")!;
+  const apron: Part[] = [...APRON, ...promenadeParts()].map(([name, finish, x, y, ...rest]) => [name, finish, x, deck.height + y, ...rest]);
+  const gates = buildBrSouthTerminalBoardingSigns(BR_MAP_BLOCKS).flatMap(sign =>
+    gateParts(BR_MAP_BLOCKS.find(b => b.id === sign.backingBlockId)!, sign.backingBlockId));
+  const edges: Part[] = [];
+  for (const z of [-389.5, -407.5, -445.5]) {
+    edges.push(["edge-post" + z, "structuralDark", -18.4, deck.height + .91, z, .12, 1.82, .12],
+      ["edge-light" + z, "energyCyan", -18.4, deck.height + 1.9, z, .2, .18, .2]);
+  }
   return {
     id: "south-terminal-wayfinding-pocket",
-    context: "Open terminal wayfinding pocket, edge beacons and wall schedules",
-    center: { x: -6, y: 3.6, z: -398 },
-    parts: PARTS.map(([name, finish, x, y, z, sx, sy, sz, rotationY = 0, surface = false,
+    context: "Opposing departure and arrival lanes with divider-mounted gate shades",
+    center: { x: -6, y: deck.height, z: -398 },
+    parts: [...apron, ...gates, ...edges].map(([name, finish, x, y, z, sx, sy, sz, rotationY = 0, surface = false,
       detail = "essential"]) => ({
       name, finish, position: { x, y, z }, scale: { x: sx, y: sy, z: sz }, rotationY, surface, detail
+    })),
+    bayFields: [-394.8, -399.2].map((z, index) => ({
+      name: "boarding-field-" + (index + 1), finish: "road",
+      position: { x: index ? -3.2 : -4.8, y: deck.height + .005, z },
+      scale: { x: index ? 9.1 : 11.2, y: .002, z: 2.45 }, rotationY: 0, surface: true, detail: "essential"
     }))
   };
 }
