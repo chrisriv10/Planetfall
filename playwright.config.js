@@ -1,9 +1,12 @@
 import { defineConfig } from "@playwright/test";
 
+// A project-level testIgnore replaces the root setting in Playwright. These
+// journeys run in their own release gates with different clocks and servers.
+const dedicated = ["planet-gun-production.spec.ts","experience.spec.ts","career-account.spec.ts","official-site.spec.ts"];
+
 export default defineConfig({
   testDir: "./e2e",
-  // These scenarios have dedicated clocks/persistence fixtures and commands.
-  testIgnore: ["planet-gun-production.spec.ts","experience.spec.ts","career-account.spec.ts","official-site.spec.ts"],
+  testIgnore: dedicated,
   // The WebGL clients, authority and latency proxy share the local machine.
   workers: 1,
   timeout: 90_000,
@@ -12,7 +15,7 @@ export default defineConfig({
   // headless shell uses SwiftShader on the Windows release workstation.
   use: { channel: "chromium", headless: true },
   projects: [
-    { name: "gameplay", testIgnore: ["accounts.spec.ts","desktop-guest.spec.ts","planet-gun-production.spec.ts"], use: { baseURL: "http://127.0.0.1:15173" } },
+    { name: "gameplay", testIgnore: ["accounts.spec.ts","desktop-guest.spec.ts",...dedicated], use: { baseURL: "http://127.0.0.1:15173" } },
     { name: "accounts", testMatch: ["accounts.spec.ts","desktop-guest.spec.ts"], use: { baseURL: "http://127.0.0.1:25173" } },
   ],
   webServer: [

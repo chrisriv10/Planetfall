@@ -138,6 +138,9 @@ npm run typecheck
 npm run build
 npm test
 npm run test:e2e -- --workers=1
+npm run test:e2e:experience
+npm run test:e2e:career-accounts
+npx playwright test --config playwright.site.config.js
 npm run test:e2e:production
 git diff --check
 ```

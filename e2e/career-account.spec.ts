@@ -9,7 +9,10 @@ test("genuine guest Career follows account linking and a second browser",async({
   try{
     await enter(page,"Career guest");await enter(wing,"Career wing");
     await page.locator("#quick-match").click();await wing.locator("#quick-match").click();
-    expect(await page.locator("#lobby-code").innerText()).toBe(await wing.locator("#lobby-code").innerText());
+    // Joining is asynchronous. Two placeholder codes are not proof of a shared room.
+    const code=page.locator("#lobby-code");
+    await expect(code).toHaveText(/^[A-Z0-9]{6}$/);
+    await expect(wing.locator("#lobby-code")).toHaveText(await code.innerText());
     await page.locator("#ready-button").click();await wing.locator("#ready-button").click();await page.locator("#start-button").click();
     await expect(page.locator("#results-screen")).toBeVisible({timeout:45_000});
     await expect(page.locator("#results-screen")).toContainText("Progress saved.");
