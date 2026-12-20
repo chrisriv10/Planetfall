@@ -2,7 +2,7 @@ import {rect,piece,type Spec,type Rect} from "../interior-kit.js";
 import {PG_BALANCE} from "./balance.js";
 import type {PgSolid} from "./types.js";
 const rooms: Record<string,Spec[]> = {
-  'pg-habitat':[['table',-30.5,-16.55],['seat',-32.92,-17.04,1],['seat',-28.4,-16.4,-1],['planter',-27.8,-18.5],
+  'pg-habitat':[['table',-30.5,-16.55],['seat',-31.15,-14.72,2],['seat',-28.4,-16.4,-1],['planter',-27.8,-18.5],
     ['dining',-19.6,-6.8,1],['stool',-21,-6.8],['stool',-18.15,-6.8]],
   'pg-workshop':[['workbench',27.7,25.65,2],['cart',29.96,25.6,1],['lab',26.45,5.2]],
   'pg-service':[['locker',-3.45,22.2]],
