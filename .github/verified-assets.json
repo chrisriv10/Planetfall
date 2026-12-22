@@ -1,24 +1,24 @@
 {
-  "id": 492130023,
-  "rev": "762a1ea46943bf10716f960f81ca330bd0a5608b",
+  "id": 492222314,
+  "rev": "830fb8a5e5ff03c8751a6fbad6551fd9ef00c7d8",
   "info": [
     {
       "name": "Planetfall-0.3.0-Setup-x64.exe",
-      "size": 141058861,
-      "digest": "sha256:d006fe48472c582ba80e10de33895376e29394d965e044c8e17075e8abd359b0",
-      "id": 918976142
+      "size": 141058863,
+      "digest": "sha256:5edd3dc5d0fa1eac56fb77847924b4b2dae520b2dcc3acc779a44a8130169a7e",
+      "id": 919392419
     },
     {
       "name": "Planetfall-0.3.0-Portable-x64.exe",
-      "size": 127449560,
-      "digest": "sha256:d7e8f20438b7d9fcf3b6a7464e5e5e46c86f503bb761ff1d62730d6a40821799",
-      "id": 918977595
+      "size": 127449506,
+      "digest": "sha256:2c48202bba876152242511e3b5bc1cb1f3906aa4708c63dea5724f56bdf7a698",
+      "id": 919394507
     },
     {
       "name": "SHA256SUMS-v0.3.0.txt",
       "size": 197,
-      "digest": "sha256:edb236518681cd57547da7466d7e3eb0b22bb5153f71f93af80696f1b15cb700",
-      "id": 918978559
+      "digest": "sha256:4f4b19fa515eb5d15dcf638e3b5da5b40fd21ede5dd88370c3ede848324e43c6",
+      "id": 919395376
     }
   ]
 }

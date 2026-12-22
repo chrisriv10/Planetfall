@@ -24,7 +24,7 @@ jobs:
           path: checks
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: 762a1ea46943bf10716f960f81ca330bd0a5608b
+          ref: 830fb8a5e5ff03c8751a6fbad6551fd9ef00c7d8
           persist-credentials: false
           path: game
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
