@@ -7,25 +7,30 @@ permissions:
 jobs:
   installed:
     if: github.repository == 'chrisriv10/Planetfall'
+    # Reading draft assets requires push access. No release writes or persisted
+    # checkout credentials. Expose the token only to the pinned asset GETs.
+    permissions:
+      contents: write
     runs-on: windows-latest
     timeout-minutes: 55
     defaults:
       run:
         shell: pwsh
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
           sparse-checkout: .github
           path: checks
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: 762a1ea46943bf10716f960f81ca330bd0a5608b
           persist-credentials: false
           path: game
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
+          package-manager-cache: false
       - name: Download the staged binaries and verify pinned hashes
         env:
           GH_TOKEN: ${{ github.token }}
