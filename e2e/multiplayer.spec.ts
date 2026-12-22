@@ -189,9 +189,9 @@ test("settings persist across reloads", async ({ page }) => {
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByLabel("Mouse Sensitivity").fill("1.4");
   await page.getByLabel("Controller Sensitivity").fill("1.3");
-  await page.getByLabel("Invert Camera Y").check();
+  await page.getByLabel("Invert Vertical Look",{exact:true}).check();
   await page.getByLabel("Music").fill("0.45");
-  await page.getByLabel("SFX").fill("0.6");
+  await page.getByLabel("Sound Effects").fill("0.6");
   await page.getByLabel("Camera Shake").selectOption("reduced");
   await page.getByLabel("Quality").selectOption("medium");
   await page.getByRole("button", { name: "Done" }).click();
@@ -202,9 +202,9 @@ test("settings persist across reloads", async ({ page }) => {
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByLabel("Mouse Sensitivity")).toHaveValue("1.4");
   await expect(page.getByLabel("Controller Sensitivity")).toHaveValue("1.3");
-  await expect(page.getByLabel("Invert Camera Y")).toBeChecked();
+  await expect(page.getByLabel("Invert Vertical Look",{exact:true})).toBeChecked();
   await expect(page.getByLabel("Music")).toHaveValue("0.45");
-  await expect(page.getByLabel("SFX")).toHaveValue("0.6");
+  await expect(page.getByLabel("Sound Effects")).toHaveValue("0.6");
   await expect(page.getByLabel("Camera Shake")).toHaveValue("reduced");
   await expect(page.getByLabel("Quality")).toHaveValue("medium");
   expect(browserErrors).toEqual([]);

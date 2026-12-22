@@ -21,7 +21,8 @@ test("two real clients plant and defuse a charge using uninterrupted held input"
  try{
   await prepare(a,"Charge Carrier");await prepare(b,"Defuse Pilot");await a.locator("#create-room").click();await a.getByLabel("PlanetGun submode").selectOption("planetstrike");await openLobbyConfiguration(a);await a.locator("#pg-fill").uncheck();const code=await a.locator("#pg-code").innerText();await b.locator("#room-code").fill(code);await b.locator("#join-room").click();await b.locator("#pg-ready").click();await a.locator("#pg-ready").click();await a.locator("#pg-start").click();for(const p of[a,b])await expect.poll(async()=>(await state(p))?.mode?.id).toBe("planetstrike");
   await a.bringToFront();await go(a,-40,2);await go(a,-25,2);await go(a,-25,-9);await go(a,-28,-9);
-  await b.bringToFront();await go(b,40,-19);await go(b,-28,-19);await go(b,-28,-8);
+  // Approach A via the aisle east of the lounge. The old turn crossed the planter and the armchair.
+  await b.bringToFront();await go(b,40,-19);await go(b,-25,-19);await go(b,-25,-8);await go(b,-28,-8);
   await expect.poll(async()=>(await state(a)).mode.subphase,{timeout:25000}).toBe("action");
   await a.bringToFront();await a.keyboard.down("e");await expect.poll(async()=>(await state(a)).mode.charge.site,{timeout:7000}).toBe("A");await a.waitForTimeout(350);await a.keyboard.up("e");await a.keyboard.press("e");await a.waitForTimeout(200);await expect(a.getByText("Invalid charge interaction",{exact:true})).toBeHidden();await a.screenshot({path:info.outputPath("strike-charge-planted.png")});
   await b.bringToFront();await b.keyboard.down("e");await expect.poll(async()=>{const s=await state(b);return s.mode.pilots[s.local.id].interaction?.targetId;}).toBe("charge");await b.screenshot({path:info.outputPath("strike-defuse-held.png")});await expect.poll(async()=>(await state(b)).mode.roundScores.void,{timeout:9000}).toBe(1);await b.keyboard.up("e");

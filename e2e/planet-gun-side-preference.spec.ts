@@ -14,7 +14,7 @@ test("Strike confirms preferred sides, rolls back illegal balance changes and hi
   // This requested change is intentionally rejected and immediately rolled back;
   // click expresses the intent without assuming a stable unchecked state.
   await openLobbyConfiguration(host);await host.locator("#pg-fill").click();
-  await expect(host.locator("#toast-region")).toContainText("balanced without bot fill");await expect(host.locator("#pg-fill")).toBeChecked();
+  await expect(host.locator("#toast-region")).toContainText("Teams must be balanced. Turn on bot fill or choose the other side.");await expect(host.locator("#pg-fill")).toBeChecked();
   await guest.getByLabel("Preferred starting side").selectOption("auto");await expect(guest.locator(".pg-side-preference")).toContainText("STARTING ATTACK");
   await host.locator("#pg-fill").uncheck();await expect(host.locator("#pg-fill")).not.toBeChecked();
   await guest.locator("#pg-ready").click();await host.locator("#pg-ready").click();await host.locator("#pg-start").click();

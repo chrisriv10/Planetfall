@@ -19,7 +19,9 @@ test("a survivor shoots a physical entry board and rebuilds it with held interac
  }
  await expect.poll(async()=>readBoard(await state(page)).active).toBe(false);
  const breached=await state(page);await page.screenshot({path:info.outputPath("entry-board-breached.png")});
- await expect(page.locator(".pg-world-interaction-prompt")).toContainText("HOLD TO REPAIR ONE BOARD");
+ const repair=page.locator(".pg-world-interaction-prompt");
+ await expect(repair).toContainText("2/3 BOARDS");
+ await expect(repair).toContainText("HOLD TO REPAIR · KEEP THE OPENING CLEAR");
  await page.keyboard.down("e");try{
   await expect.poll(async()=>{const s=await state(page);return s.mode.pilots[s.local.id].interaction?.targetId;}).toBe(`barricade:${site.id}`);
   await page.screenshot({path:info.outputPath("entry-repair-in-progress.png")});

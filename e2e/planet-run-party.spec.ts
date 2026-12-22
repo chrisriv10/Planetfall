@@ -11,7 +11,10 @@ test('PlanetRun themed thirty-pilot courses and responsive canonical winner stag
   await page.locator('#create-room').click();await expect(page.locator('#pr-lobby-screen')).toBeVisible();
   await expect(page.locator('#pr-lobby-screen')).toHaveAttribute('data-pr-visible','true');
   await expect(page.locator('#pr-lobby-screen .pr-lobby-card')).toHaveCount(1);
-  await expect(page.locator('#pr-lobby-screen aside, #pr-lobby-screen .pr-showcase-motif')).toHaveCount(0);
+  // The only complementary region is the shared gameplay tip inside the lobby card.
+  await expect(page.locator('#pr-lobby-screen aside')).toHaveCount(1);
+  await expect(page.locator('#pr-lobby-screen .pr-lobby-card aside.experience-hint.is-inline')).toHaveAccessibleName('Gameplay tip');
+  await expect(page.locator('#pr-lobby-screen .pr-showcase-motif')).toHaveCount(0);
   const configuration=page.locator('#pr-lobby-screen .lobby-configuration');
   if(await configuration.evaluate(node=>(node as HTMLDetailsElement).open))await configuration.locator(':scope > summary').click();
   await expect(page.locator('#pr-host-controls')).toBeHidden();await openLobbyConfiguration(page);await expect(page.locator('#pr-host-controls')).toBeVisible();
