@@ -49,6 +49,9 @@ jobs:
       - name: Install locked test dependencies
         working-directory: game
         run: npm ci --no-audit --no-fund
+      - name: Install Chromium for the second player
+        working-directory: game
+        run: node node_modules/@playwright/test/cli.js install chromium --only-shell
       - name: Install per user and check hosted play and separate offline profile
         working-directory: game
         run: |
