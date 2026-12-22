@@ -26,17 +26,16 @@ function Test-ProfilePhase([string]$phase){
   if ($LASTEXITCODE) {throw "Upgrade check failed at $phase"}
 }
 function Test-NativeWindow([string]$file, [bool]$isPortable){
-  Start-Process -FilePath $file -WindowStyle Hidden
-  $until=(Get-Date).AddSeconds(75)
-  do{
-    $window=Get-Process -Name Planetfall -ErrorAction SilentlyContinue | Where-Object {$_.MainWindowTitle -like '*Planetfall*'} | Select-Object -First 1
-    if($window){break}
-    Start-Sleep -Milliseconds 250
-  }while ((Get-Date) -lt $until)
-  if(!$window){throw 'Expected a real launcher window'}
-  if(($window.Path -eq $env:PLANETFALL_DESKTOP_EXE) -eq $isPortable){throw "Unexpected executable for portable=$isPortable"}
-  Write-Host "Observed launcher window from verified path, portable=$isPortable"
-  if(!$window.CloseMainWindow() -or !$window.WaitForExit(30000)){throw 'Failed to close the launcher'}
+  $port=if($isPortable){9238}else{9237}
+  $kind=if($isPortable){'portable'}else{'shortcut'}
+  # Launch the interactive UI via the actual Windows shortcut, not a hidden service.
+  Start-Process -FilePath $file -ArgumentList "--remote-debugging-port=$port" -WindowStyle Normal
+  node (Join-Path $PSScriptRoot 'shortcut-probe.cjs') $port $kind
+  if($LASTEXITCODE){
+    Get-Process Planetfall -ErrorAction SilentlyContinue | Select-Object Id,MainWindowHandle,MainWindowTitle,Path | Format-Table
+    throw "Could not interact with the $kind launcher"
+  }
+  Get-Process Planetfall -ErrorAction SilentlyContinue | Wait-Process -Timeout 30
 }
 if(!(Get-NetFirewallProfile | Where-Object Enabled)){throw 'No enabled firewall on VM'}
 foreach ($file in $old,$setup,$portable){Block-ExternalProgram $file}
