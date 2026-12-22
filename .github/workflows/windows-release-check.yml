@@ -7,10 +7,6 @@ permissions:
 jobs:
   installed:
     if: github.repository == 'chrisriv10/Planetfall'
-    # Reading draft assets requires push access. No release writes or persisted
-    # checkout credentials. Expose the token only to the pinned asset GETs.
-    permissions:
-      contents: write
     runs-on: windows-latest
     timeout-minutes: 55
     defaults:
@@ -31,9 +27,7 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
-      - name: Download the staged binaries and verify pinned hashes
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Download public assets and verify pinned hashes
         run: |
           $dir=Join-Path $env:RUNNER_TEMP 'installers'
           New-Item -ItemType Directory -Path $dir | Out-Null
@@ -41,8 +35,8 @@ jobs:
           foreach($asset in $manifest.info){
             if($asset.name -notmatch '^(Planetfall-0\.3\.0-(Setup|Portable)-x64\.exe|SHA256SUMS-v0\.3\.0\.txt)$'){throw 'Unexpected asset name'}
             $file=Join-Path $dir $asset.name
-            $url="https://api.github.com/repos/chrisriv10/Planetfall/releases/assets/$([long]$asset.id)"
-            Invoke-WebRequest -Uri $url -Headers @{Authorization="Bearer $env:GH_TOKEN";Accept='application/octet-stream'} -OutFile $file
+            $url="https://github.com/chrisriv10/Planetfall/releases/download/v0.3.0/$($asset.name)"
+            Invoke-WebRequest -Uri $url -OutFile $file
             if(('sha256:'+(Get-FileHash -LiteralPath $file).Hash) -ne $asset.digest){throw "Checksum mismatch for $($asset.name)"}
             Write-Host "Verified $($asset.name) $($asset.digest)"
           }
@@ -52,4 +46,5 @@ jobs:
       - name: Install per user and check hosted play and separate offline profile
         working-directory: game
         run: |
+          $env:PUBLIC_LAUNCH_ONLY='1'
           ../checks/.github/windows-live.ps1
