@@ -54,8 +54,8 @@ Wear a new suit, leave a trail, or celebrate with an emote. Earn Fallbucks, unlo
 ## Get into a match
 
 - **Browser.** Pick a family and name, then play solo with bots or share a private room invite. **Quick Match** serves public Classic lobbies. [Play Planetfall](https://planetfall.pages.dev/play/)
-- **Windows.** The published v0.2.0 Windows x64 app supports online guest play. It comes as an unsigned installer or portable executable with published checksums. [Windows release](https://github.com/chrisriv10/Planetfall/releases/latest)
-- **Offline.** The v0.3 source can build a Windows app for local bot matches. Offline progress stays on the PC. The v0.3 desktop build is awaiting publication. [Desktop guide](desktop/README.md)
+- **Windows.** [Download v0.3.0](https://planetfall.pages.dev/download/) for online guest play or offline bot matches. The x64 installer and portable app are unsigned. [Release notes and checksums](https://github.com/chrisriv10/Planetfall/releases/tag/v0.3.0)
+- **Offline.** Play all four game families locally. Progress stays on this PC, separate from your desktop online guest and browser accounts. [Desktop guide](desktop/README.md)
 
 Play with a keyboard and mouse or a supported gamepad. Browser players can use optional Google sign-in where enabled. Career is private and public leaderboard listings are opt-in. [Profiles and accounts](docs/PLAYER_PROFILES.md)
 

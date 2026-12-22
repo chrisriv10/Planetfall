@@ -3,6 +3,18 @@ import releaseArt from "./media/hero.webp?url";
 // Add entries after their release is live.
 export const news = Object.freeze([
   {
+    id: "offline-play",
+    title: "Offline play comes to Windows",
+    date: "2026-12-22",
+    displayDate: "December 22, 2026",
+    version: "v0.3.0",
+    image: releaseArt,
+    alt: "Planetfall astronauts and tiny planets, rendered from game models",
+    summary:
+      "Take on bots in all four game families without a connection. Explore redesigned rooms on Orbital Isle and battle through the new Nova Block interiors.",
+    url: "https://github.com/chrisriv10/Planetfall/releases/tag/v0.3.0",
+  },
+  {
     id: "beyond-the-launch",
     title: "Beyond the Launch + Windows",
     date: "2026-11-22",
