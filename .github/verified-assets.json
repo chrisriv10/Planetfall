@@ -1,0 +1,24 @@
+{
+  "id": 492130023,
+  "rev": "762a1ea46943bf10716f960f81ca330bd0a5608b",
+  "info": [
+    {
+      "name": "Planetfall-0.3.0-Setup-x64.exe",
+      "size": 141058861,
+      "digest": "sha256:d006fe48472c582ba80e10de33895376e29394d965e044c8e17075e8abd359b0",
+      "id": 918976142
+    },
+    {
+      "name": "Planetfall-0.3.0-Portable-x64.exe",
+      "size": 127449560,
+      "digest": "sha256:d7e8f20438b7d9fcf3b6a7464e5e5e46c86f503bb761ff1d62730d6a40821799",
+      "id": 918977595
+    },
+    {
+      "name": "SHA256SUMS-v0.3.0.txt",
+      "size": 197,
+      "digest": "sha256:edb236518681cd57547da7466d7e3eb0b22bb5153f71f93af80696f1b15cb700",
+      "id": 918978559
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+name: Windows 0.3.0 installed release checks
+on:
+  push:
+    branches: [release/windows-verification-030]
+permissions:
+  contents: read
+jobs:
+  installed:
+    if: github.repository == 'chrisriv10/Planetfall'
+    runs-on: windows-latest
+    timeout-minutes: 55
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+          path: checks
+      - uses: actions/checkout@v6
+        with:
+          ref: 762a1ea46943bf10716f960f81ca330bd0a5608b
+          persist-credentials: false
+          path: game
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Download the staged binaries and verify pinned hashes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $dir=Join-Path $env:RUNNER_TEMP 'installers'
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          $old='Planetfall-0.2.0-Setup-x64.exe'
+          $oldFile=Join-Path $dir $old
+          Invoke-WebRequest -Uri "https://github.com/chrisriv10/Planetfall/releases/download/v0.2.0/$old" -OutFile $oldFile
+          if((Get-FileHash -LiteralPath $oldFile).Hash -ne '503c726cf3afef6d0d07751905cb75879816498ab7d74755d0208a681c2418bb'){throw 'Upgrade baseline checksum'}
+          $manifest=Get-Content -Raw checks/.github/verified-assets.json | ConvertFrom-Json
+          foreach($asset in $manifest.info){
+            if($asset.name -notmatch '^(Planetfall-0\.3\.0-(Setup|Portable)-x64\.exe|SHA256SUMS-v0\.3\.0\.txt)$'){throw 'Unexpected asset name'}
+            $file=Join-Path $dir $asset.name
+            $url="https://api.github.com/repos/chrisriv10/Planetfall/releases/assets/$([long]$asset.id)"
+            Invoke-WebRequest -Uri $url -Headers @{Authorization="Bearer $env:GH_TOKEN";Accept='application/octet-stream'} -OutFile $file
+            if(('sha256:'+(Get-FileHash -LiteralPath $file).Hash) -ne $asset.digest){throw "Checksum mismatch for $($asset.name)"}
+            Write-Host "Verified $($asset.name) $($asset.digest)"
+          }
+      - name: Install locked test dependencies
+        working-directory: game
+        run: npm ci --no-audit --no-fund
+      - name: Offline shortcut, upgrade, user data, reinstall and portable
+        working-directory: game
+        run: ../checks/.github/windows-install.ps1
+      - name: Native desktop boundary
+        working-directory: game
+        run: npm run desktop:smoke
+      - name: Offline Classic
+        working-directory: game
+        run: node desktop/offline-smoke.cjs classic
+      - name: Offline Chaos
+        if: ${{ !cancelled() && env.PLANETFALL_DESKTOP_EXE != '' }}
+        working-directory: game
+        run: node desktop/offline-smoke.cjs chaos
+      - name: Offline Royale, Run and Gun
+        if: ${{ !cancelled() && env.PLANETFALL_DESKTOP_EXE != '' }}
+        working-directory: game
+        run: node desktop/offline-smoke.cjs families
+      - name: Save launcher and offline screenshots only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: windows-launcher-evidence
+          path: |
+            ${{ runner.temp }}/proof/*.png
+            ${{ runner.temp }}/planetfall-v03-*/*.png
+          if-no-files-found: warn
+          retention-days: 5
