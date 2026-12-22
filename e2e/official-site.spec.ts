@@ -62,6 +62,29 @@ test("Play Now opens the real game and guest identity survives the move", async 
   expect(await guest() === token).toBe(true);
 });
 
+test("desktop finishes the launcher navigation before opening the game", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "planetfallDesktop", {
+      value: Object.freeze({ platform: "win32", guestOnly: true }),
+    });
+    if (location.pathname === "/") {
+      window.addEventListener("beforeunload", () => {
+        const timing = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
+        sessionStorage.setItem("desktop-root-loaded", String(timing.loadEventEnd > 0));
+      });
+    }
+  });
+  await page.goto("/?family=planetfall#desktop", { waitUntil: "commit" });
+  await expect(page).toHaveURL(/\/play\/\?family=planetfall#desktop$/);
+  expect(await page.evaluate(() => sessionStorage.getItem("desktop-root-loaded"))).toBe("true");
+  await expect(page.locator("#create-room")).toBeEnabled();
+  await page.locator("#account-home").click();
+  const panel = page.getByRole("dialog", { name: "Account", exact: true });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Sign in with Google", exact: true })).toBeHidden();
+  await expect(panel.getByRole("button", { name: "Continue as Guest", exact: true })).toBeVisible();
+});
+
 test("legacy invites and account returns open the game", async ({ page }) => {
   await page.goto("/?family=planetfall&room=ABC234&source=legacy#invite");
   await expect(page).toHaveURL(/\/play\/\?family=planetfall&room=ABC234&source=legacy#invite$/);
