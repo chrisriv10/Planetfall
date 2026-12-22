@@ -239,7 +239,10 @@ describe("Planetfall multiplayer server", () => {
     human.emit("match:start");
     await playing;
     const target = room.planets.get(room.players.get(botId)!.planetId)!;
+    // The fixture needs a one-hit planet for the whole flight. A live bot
+    // can otherwise repair it between the socket input and rocket impact.
     target.integrity = BALANCE.weapons.rocket.damage;
+    target.repairDisabledUntil = Date.now() + 5000;
     const origin = cannonPosition(room.planets.get(room.players.get(created.playerId)!.planetId)!);
     const delta = { x: target.position.x - origin.x, y: target.position.y - origin.y, z: target.position.z - origin.z };
     const magnitude = Math.hypot(delta.x, delta.y, delta.z);
@@ -249,6 +252,8 @@ describe("Planetfall multiplayer server", () => {
     });
     human.emit("cannon:fire", { weapon: "rocket", direction: { x: delta.x / magnitude, y: delta.y / magnitude, z: delta.z / magnitude } });
     expect(await ended).toBe(created.playerId);
+    expect(target.integrity).toBe(0);
+    expect(target.alive).toBe(false);
     const lobby = waitForRoom(human, (next) => next.phase === "lobby");
     human.emit("match:rematch");
     expect((await lobby).players).toHaveLength(2);
