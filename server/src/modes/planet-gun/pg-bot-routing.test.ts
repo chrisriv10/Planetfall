@@ -9,11 +9,13 @@ import type {PgModeContext} from "./pg-mode-runtime.js";
 const player=(position:Vec3,team:PgPlayer["team"]="solar")=>({...pgSpawnMotion(position),id:`routing-${team}`,team,hp:100,grounded:true,lifeId:1,connected:true,guns:[pgCreateGun("pulse"),pgCreateGun("orbit")],slot:0} as PgPlayer);
 const context=(goal:Vec3,map=PG_MAP)=>({map,goal,grounded:true,visible:()=>false});
 const point=(x:number,z:number):Vec3=>({x,y:0,z});
+// Reference physical connectors independently of grid renumbering when cover changes.
+const nodeAt=(x:number,z:number)=>PG_MAP.navigation.find(n=>n.position.y===0&&n.position.x===x&&n.position.z===z)!.id;
 const corners=[
- {name:"solar A south entrance",position:point(-27.8,0),anchor:21,site:0},
- {name:"void A interior partition",position:point(-20.2,-12.2),anchor:19,site:0},
- {name:"solar B west entrance",position:point(12.2,16),anchor:99,site:1},
- {name:"void B service wing",position:point(36.2,-3.8),anchor:84,site:1},
+ {name:"solar A south entrance",position:point(-27.8,0),anchor:nodeAt(-24,0),site:0},
+ {name:"void A interior partition",position:point(-20.2,-12.2),anchor:nodeAt(-24,-16),site:0},
+ {name:"solar B west entrance",position:point(12.2,16),anchor:nodeAt(15.6,16),site:1},
+ {name:"void B service wing",position:point(36.2,-3.8),anchor:nodeAt(40,0),site:1},
 ];
 
 describe("objective bot route following",()=>{
@@ -73,9 +75,9 @@ describe("objective bot route following",()=>{
   // The anchor connector is clear, but west-south panel closes its successor.
   const panel={id:"test-door",kind:"structure" as const,center:{x:-24,y:1.4,z:-1},half:{x:2,y:1.4,z:.18},mantle:false};
   const map={...PG_MAP,solids:[...PG_MAP.solids,panel]};
-  memory.path=[21,20];memory.routeMap=map;memory.routeGoal={...goal};memory.nextDecision=Infinity;
+  memory.path=[nodeAt(-24,0),nodeAt(-24,-8)];memory.routeMap=map;memory.routeGoal={...goal};memory.nextDecision=Infinity;
   pgBotInput(p,[p],1000,"normal",memory,context(goal,map));
-  expect(memory.path[0]).toBe(21);
+  expect(memory.path[0]).toBe(nodeAt(-24,0));
  });
 
  it("rebuilds retained routes when the goal or collision topology changes",()=>{

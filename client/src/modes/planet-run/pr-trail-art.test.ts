@@ -13,7 +13,7 @@ function fixture(){
 describe("PlanetRun flight trail",()=>{
   it("retains the catalog width, particle silhouette, braiding and dark edged wake",()=>{
     const {art,mesh,position}=fixture(),u=mesh.material.uniforms;
-    for(const [id,kind,shape] of [["plasma-helix",1,0],["solar-petals",0,1],["void-wake",3,0],["bubbles",0,2],["sparks",0,3]] as const){
+    for(const [id,kind,shape] of [["signal-flare",4,4],["plasma-helix",1,0],["solar-petals",0,1],["void-wake",3,0],["bubbles",0,2],["sparks",0,3]] as const){
       art.update(position,id,"#aabbcc",.05,true,true,.04);
       const style=cosmeticTrailStyle(id),color=SHOP_CATALOG.find(i=>i.category==="trail"&&i.id===id)?.color;
       expect(u.tint.value).toEqual(new THREE.Color(color??"#aabbcc"));

@@ -39,8 +39,8 @@ describe("licensed recording catalog integrity",()=>{
       expect(entry.creator.length).toBeGreaterThan(0);expect(entry.measurements.peakDbfs).toBeLessThan(0);expect(entry.measurements.truePeakDbfs).toBeLessThanOrEqual(-1);
     }
   });
-  it("keeps all ten PG families and five phase contacts data driven",()=>{
-    expect(Object.keys(PG_AUDIO_FAMILY)).toHaveLength(10);
+  it("keeps all thirteen PG families and five phase contacts data driven",()=>{
+    expect(Object.keys(PG_AUDIO_FAMILY)).toHaveLength(13);
     for(const key of Object.values(PG_AUDIO_FAMILY)){
       const family=WEAPON_AUDIO[key];expect(AUDIO_CUES[family.fire]).toBeTruthy();expect(AUDIO_CUES[family.distant]).toBeTruthy();
       for(const phase of ["release","manipulate","insert","lock","charge"] as const)expect(AUDIO_CUES[family.reload[phase]]).toBeTruthy();

@@ -2,7 +2,7 @@ import {createPgMuzzleArt} from "./pg-muzzle-art";
 import * as THREE from "three";
 import {PG_MAP,type PgShot,type PgWeaponId} from "@planetfall/shared";
 
-const COLORS:Record<PgWeaponId,number>={pulse:0x73ffe1,nova:0xffd276,photon:0xffa075,quasar:0xb8adff,rail:0x8ae8ff,comet:0xffbd91,helix:0xffdb94,arc:0x77bfff,prism:0xd4a1ff,orbit:0xa4f4df};
+const COLORS:Record<PgWeaponId,number>={pulse:0x73ffe1,nova:0xffd276,photon:0xffa075,quasar:0xb8adff,rail:0x8ae8ff,comet:0xffbd91,helix:0xffdb94,arc:0x77bfff,prism:0xd4a1ff,orbit:0xa4f4df,tandem:0xb9e6ff,manta:0xff8fba,anchor:0xffc975};
 const CAPACITY=32;
 /** Fixed-size presentation pool. Times are milliseconds on the caller's clock. */
 export class PgEffects {

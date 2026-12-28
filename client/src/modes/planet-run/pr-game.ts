@@ -1,3 +1,4 @@
+import {sampleTouch} from "../../touch-pad";
 import {prOrbitRadius,setPrOrbitPosition} from "./pr-orbit-camera";
 import {updatePrFollowTarget} from "./pr-follow-target";
 import {prControllerCamera} from "./pr-camera-input";
@@ -40,6 +41,8 @@ export class PlanetRunGame {
   private readonly warningIds=new Set<string>();
   private review:PrReviewName|null=null;
   private readonly target=new THREE.Vector3();private readonly desired=new THREE.Vector3();private readonly ray=new THREE.Raycaster();
+  private touchJump=false;private touchDive=false;
+  onJumpAttempt?:(sequence:number)=>void;
   constructor(private readonly renderer:THREE.WebGLRenderer,private readonly canvas:HTMLCanvasElement,private readonly socket:GameSocket,private readonly hud:(s:PrSnapshot)=>void,private readonly cue:(kind:"jump"|"dive"|"tile"|"impact"|"tile-break"|"machinery"|"meteor-warning"|"gravity"|"boost"|"land")=>void=()=>{}){
     const gl=this.renderer.getContext(),extension=gl.getExtension("WEBGL_debug_renderer_info");this.rendererName=extension?String(gl.getParameter(extension.UNMASKED_RENDERER_WEBGL)):String(gl.getParameter(gl.RENDERER));
     this.scene.background=new THREE.Color(0x10243c);this.scene.fog=new THREE.Fog(0x10243c,100,280);
@@ -47,7 +50,7 @@ export class PlanetRunGame {
     bindingSettings.subscribe(settings=>this.bindings.setSettings(settings));
     addEventListener("keydown",e=>{if(!this.active||e.defaultPrevented)return;this.syncBindingContext();const policy={capturedGameplay:this.canBind()&&document.pointerLockElement===canvas};if(this.bindings.ownsKeyboardEvent(e,policy))e.preventDefault();this.bindingActions(this.bindings.keyDown(e,policy));});
     addEventListener("keyup",e=>this.bindings.keyUp(e));addEventListener("mouseup",e=>{this.cameraDragging=false;this.bindings.mouseUp(e.button);});addEventListener("blur",()=>this.clearInput());
-    document.addEventListener("pointerlockchange",()=>{if(this.active)this.clearInput();});document.addEventListener("compositionstart",()=>this.clearInput());document.addEventListener("focusin",e=>{if(textInputOwnsBindings(e.target))this.clearInput();});
+    document.addEventListener("pointerlockchange",()=>{if(this.active&&document.pointerLockElement!==canvas)this.clearInput();});document.addEventListener("compositionstart",()=>this.clearInput());document.addEventListener("focusin",e=>{if(textInputOwnsBindings(e.target))this.clearInput();});
     canvas.addEventListener("mousedown",e=>{if(e.defaultPrevented||e.altKey||e.metaKey||!this.canBind())return;this.cameraDragging=this.canLook()&&(e.button===0||e.button===2);if(document.pointerLockElement!==canvas)return;this.syncBindingContext();const actions=this.bindings.mouseDown(e.button);if(actions.length){e.preventDefault();this.bindingActions(actions);}});
     canvas.addEventListener("wheel",e=>{if(e.defaultPrevented||e.ctrlKey||e.altKey||e.metaKey||!this.canBind()||document.pointerLockElement!==canvas)return;this.syncBindingContext();const actions=this.bindings.wheel(e.deltaY);if(actions.length){e.preventDefault();this.bindingActions(actions);}},{passive:false});
     canvas.addEventListener("contextmenu",e=>{if(this.canLook())e.preventDefault();});
@@ -100,6 +103,16 @@ export class PlanetRunGame {
     if(!this.active)return;
     const frameMs=now-this.lastFrame,dt=Math.min(.05,frameMs/1000);this.lastFrame=now;const s=this.snapshot;if(!s||!this.world)return;
     this.syncBindingContext();this.bindingHeld=this.bindings.sample().held;
+    const touch=sampleTouch("planet-run");
+    if(touch&&this.canBind()){
+      this.bindingActions([...touch.pressed]);
+      for(const action of touch.held)this.bindingHeld.add(action);
+      this.touchJump ||= touch.pressed.has("jump");this.touchDive ||= touch.pressed.has("dive");
+      if(this.canLook()){
+        this.yaw-=touch.dx*.005;
+        this.pitch=THREE.MathUtils.clamp(this.pitch+touch.dy*.004*(this.settings?.invertY?-1:1),-.15,1.1);
+      }
+    }else this.touchJump=this.touchDive=false;
     this.frameTimes.push(frameMs);if(this.frameTimes.length>180)this.frameTimes.shift();
     const elapsed=Math.max(0,now+this.offset-s.roundStartedAt),round=prRound(s.roundId!);
     const me=s.players.find(p=>p.id===this.localId);
@@ -119,12 +132,14 @@ export class PlanetRunGame {
       if(s.phase!=="running"||me?.status!=="active"||!this.local||!this.socket.connected)continue;
       const pad=navigator.getGamepads?.().find(p=>p?.connected),dead=(v:number)=>Math.abs(v)>.18?v:0;
       const enabled=!this.blocked;
-      let x=enabled?Number(this.bindingHeld.has("moveRight"))-Number(this.bindingHeld.has("moveLeft"))+dead(pad?.axes[0]??0):0;
-      let z=enabled?Number(this.bindingHeld.has("moveBackward"))-Number(this.bindingHeld.has("moveForward"))+dead(pad?.axes[1]??0):0;
+      let x=enabled?(touch?.x??0)+Number(this.bindingHeld.has("moveRight"))-Number(this.bindingHeld.has("moveLeft"))+dead(pad?.axes[0]??0):0;
+      let z=enabled?(touch?.y??0)+Number(this.bindingHeld.has("moveBackward"))-Number(this.bindingHeld.has("moveForward"))+dead(pad?.axes[1]??0):0;
       if(enabled&&pad){const view=prControllerCamera(this.yaw,this.pitch,pad.axes[2]??0,pad.axes[3]??0,1/B.tickRate,this.settings?.controllerSensitivity??1,this.settings?.invertY??false);this.yaw=view.yaw;this.pitch=view.pitch;}
       const length=Math.max(1,Math.hypot(x,z));x/=length;z/=length;const c=Math.cos(this.yaw),sin=Math.sin(this.yaw);
-      const input:PrInput={sequence:++this.sequence,moveX:x*c+z*sin,moveZ:-x*sin+z*c,jump:enabled&&(this.bindingHeld.has("jump")||!!pad?.buttons[0]?.pressed),dive:enabled&&(this.bindingHeld.has("dive")||!!pad?.buttons[2]?.pressed)};
+      const input:PrInput={sequence:++this.sequence,moveX:x*c+z*sin,moveZ:-x*sin+z*c,jump:enabled&&(this.touchJump||this.bindingHeld.has("jump")||!!pad?.buttons[0]?.pressed),dive:enabled&&(this.touchDive||this.bindingHeld.has("dive")||!!pad?.buttons[2]?.pressed)};
       const grounded=this.local.grounded,diveReady=this.local.diveReadyAt,vertical=this.local.velocity.y;
+      this.touchJump=this.touchDive=false;
+      if(input.jump&&!this.local.jumpHeld)this.onJumpAttempt?.(input.sequence);
       this.socket.emit("pr:player:input",input);prStepMotion(this.local,input,1/B.tickRate,elapsed,round,s.seed,this.tiles);
       if(grounded&&!this.local.grounded&&this.local.velocity.y>5)this.cue("jump");
       if(this.local.diveReadyAt>diveReady){const boosted=prIsBoosting(this.local,elapsed);this.cue(boosted?"boost":"dive");if(boosted)this.events.emit("boost",this.local.position,me.color,elapsed);}

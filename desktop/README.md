@@ -55,7 +55,7 @@ npm run desktop:dev
 npm run desktop:dist
 ```
 
-This stages a fresh runtime and produces the NSIS installer, portable executable and `SHA256SUMS-v0.3.0.txt` under `dist-desktop/v0.3.0/`. To build only `win-unpacked`, run `npm --prefix desktop run pack`. Publish is disabled. Package metadata records the source Git revision and whether the application source tree had local changes. A build with `planetfallSourceDirty: true` is a working-tree build.
+This stages a fresh runtime and produces the NSIS installer, portable executable and `SHA256SUMS-v<version>.txt` under `dist-desktop/v<version>/`. To build only `win-unpacked`, run `npm --prefix desktop run pack`. Publish is disabled. Package metadata records the source Git revision and whether the application source tree had local changes. A build with `planetfallSourceDirty: true` is a working-tree build.
 
 ```powershell
 npm run desktop:smoke
@@ -64,6 +64,6 @@ node desktop/offline-smoke.cjs chaos
 node desktop/offline-smoke.cjs families
 ```
 
-The suites launch `dist-desktop/v0.3.0/win-unpacked/Planetfall.exe` with fresh temporary app data. Set `PLANETFALL_DESKTOP_EXE` to test an installed executable at a different path. `desktop:smoke` uses an intercepted hosted page to exercise the Electron sandbox, fullscreen, pointer lock, clipboard, recovery and guest preferences. `offline-smoke.cjs` uses real local gameplay, authoritative snapshots and match results while blocking external resolution and proxying outbound renderer traffic to an unreachable local port. The scripts print the evidence directory for each run.
+The suites launch `dist-desktop/v<version>/win-unpacked/Planetfall.exe` with fresh temporary app data. Set `PLANETFALL_DESKTOP_EXE` to test an installed executable at a different path. `desktop:smoke` uses an intercepted hosted page to exercise the Electron sandbox, fullscreen, pointer lock, clipboard, recovery and guest preferences. `offline-smoke.cjs` uses real local gameplay, authoritative snapshots and match results while blocking external resolution and proxying outbound renderer traffic to an unreachable local port. The scripts print the evidence directory for each run.
 
 The installed-build smoke uses an unreachable external proxy and blocks external name resolution. It exercises offline launch, gameplay, saved progress after restart, and return to the launcher. The online fixture checks the handoff to the hosted origin and the desktop guest controls. A manual hosted match and a disconnected Windows install are separate release checks.

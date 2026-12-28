@@ -1,3 +1,4 @@
+import {stages,type RunStage,type RoyaleStage} from "./music-stages";
 import type {PgWeaponId,PrRoundId} from "@planetfall/shared";
 import {brSpatialMix,type AudioPosition} from "./br-spatial-audio";
 import {AudioSampleBank} from "./audio-sample-bank";
@@ -25,6 +26,31 @@ export class GameAudio {
   private musicFade:ReturnType<typeof setInterval>|null=null;
   private musicTransition=0;
   private musicVolume=.8;
+  private runStage:RunStage="preview";
+  private royaleStage:RoyaleStage="preview";
+  private get stageMix():readonly [number,number] {
+    if(this.musicScene==="planet-run")return stages.run[this.runStage];
+    if(this.musicScene==="battle-royale")return stages.royale[this.royaleStage];
+    return [1,20000];
+  }
+  setRunStage(stage:RunStage):void {
+    if(this.runStage===stage)return;
+    this.runStage=stage;if(this.musicScene==="planet-run")this.updateStage();
+  }
+  setRoyaleStage(stage:RoyaleStage):void {
+    if(this.royaleStage===stage)return;
+    this.royaleStage=stage;if(this.musicScene==="battle-royale")this.updateStage();
+  }
+  private updateStage():void{
+    const active=this.activeMusic,filter=this.musicRoutes.get(active)?.filter;
+    if(filter&&this.context){
+      const t=this.context.currentTime;
+      filter.frequency.cancelScheduledValues(t);
+      filter.frequency.setValueAtTime(filter.frequency.value,t);
+      filter.frequency.linearRampToValueAtTime(this.stageMix[1],t+.42);
+    }
+    if(!active.paused)this.fadeMusic(active,this.musicTransition);
+  }
   private sfxVolume=.9;
   private urgency=0;
   private duckUntil=0;
@@ -39,11 +65,11 @@ export class GameAudio {
   constructor(){
     this.music=Object.fromEntries(Object.entries(MUSIC_TRACKS).map(([scene,track])=>[scene,this.makeMusic(track.url)])) as Record<MusicScene,HTMLAudioElement>;
   }
-  debugState(){return {...this.bank.debugState(),musicScene:this.musicScene,unlocked:this.musicUnlocked,musicElements:Object.keys(this.music).length};}
+  debugState(){return {...this.bank.debugState(),musicScene:this.musicScene,runStage:this.runStage,royaleStage:this.royaleStage,unlocked:this.musicUnlocked,musicElements:Object.keys(this.music).length};}
   private get activeMusic():HTMLAudioElement{return this.music[this.musicScene];}
   private get musicTarget():number {
     const duck=performance.now()<this.duckUntil?1-this.duckAmount:1;
-    return MUSIC_TRACKS[this.musicScene].gain*this.musicVolume*duck*(this.musicScene==="game"?1+this.urgency*.025:1);
+    return MUSIC_TRACKS[this.musicScene].gain*this.stageMix[0]*this.musicVolume*duck*(this.musicScene==="game"?1+this.urgency*.025:1);
   }
   unlock():void {
     const wasUnlocked=this.musicUnlocked;
@@ -65,6 +91,7 @@ export class GameAudio {
       void this.bank.preload(first).then(()=>this.bank.preload(Object.keys(SAMPLE_URLS)));
     }
     if(this.context.state==="suspended")void this.context.resume();
+    if(!wasUnlocked)this.updateStage();
     this.musicUnlocked=true;if(!wasUnlocked||this.activeMusic.paused)this.startMusic();
     for(const [kind,intensity] of this.desiredBrLoops)this.setBrLoop(kind,true,intensity);
     if(this.pgAmbience)this.setPgAmbience(true);
@@ -74,10 +101,11 @@ export class GameAudio {
   setMusicScene(scene:MusicScene):void {
     if(scene===this.musicScene)return;
     const previous=this.musicScene;this.musicScene=scene;this.musicTransition++;this.duckUntil=0;this.duckAmount=0;
-    if(previous==="battle-royale")this.stopBrLoops();
+    if(previous==="battle-royale"){this.stopBrLoops();this.royaleStage="preview";}
     if(previous==="game")this.bank.stopGroup("classic");
-    if(previous==="planet-run"){this.setPrAmbience(null);this.bank.stopGroup("pr");}
+    if(previous==="planet-run"){this.runStage="preview";this.setPrAmbience(null);this.bank.stopGroup("pr");}
     if(previous==="planet-gun"){this.setPgAmbience(false);this.pgBeam(false);this.bank.stopGroup("pg");}
+    this.updateStage();
     if(this.musicUnlocked)this.startMusic();else this.stopMusic(this.activeMusic);
   }
   setUrgency(level:number):void {
@@ -102,8 +130,16 @@ export class GameAudio {
   stopBrLoops():void {this.desiredBrLoops.clear();this.bank.stopGroup("br");}
   setPgAmbience(active:boolean):void {
     this.pgAmbience=active;
-    if(!active){this.bank.stopLoop("pg.outdoor");this.bank.stopLoop("pg.machinery");return;}
-    if(this.musicUnlocked)for(const key of ["pg.outdoor","pg.machinery"])this.environment(key,"pg");
+    if(!active)this.bank.stopLoop("pg.machinery");
+  }
+  pgForge(source:AudioPosition|null,listener:AudioPosition,yaw:number):void {
+    const key="pg.machinery",loop=AMBIENCE_LOOPS[key];
+    const mix=source&&brSpatialMix(source,listener,yaw,AUDIO_CUES["environment.pg.machinery"].range);
+    if(!this.pgAmbience||!this.musicUnlocked||!mix?.gain){
+      this.bank.stopLoop(key);
+      return;
+    }
+    this.bank.setLoop(key,loop.sample,{...mix,gain:loop.gain*mix.gain,priority:20,group:"pg",tag:key});
   }
   setPrAmbience(roundId:PrRoundId|null):void {
     this.prRound=roundId;const desired=roundId?PR_AMBIENCE[roundId]:null;
@@ -130,6 +166,11 @@ export class GameAudio {
   brImpact(source:AudioPosition,listener:AudioPosition,yaw:number):void {this.cue("br.impact",{source,listener,yaw},"br");}
   brFlyby(source:AudioPosition,listener:AudioPosition,yaw:number):void {this.cue("br.flyby",{source,listener,yaw},"br");}
   brLoot(crate=false):void {this.cue(crate?"br.crate":"br.loot",undefined,"br");}
+  pgTechnique(hero:import("@planetfall/shared").PgHeroId,source:AudioPosition,listener:AudioPosition,yaw:number):void {
+    const id={cairn:"br.use-shield",kepler:"movement.thrust",cinder:"br.impact",parallax:"br.scanner",solace:"br.use-health",spindle:"br.charge"}[hero];
+    this.cue(id,{source,listener,yaw},"pg",.72);
+  }
+  pgElimination():void {this.cue("pg.eliminate",undefined,"pg");}
   prCue(kind:PrAudioCue,group:"pr"|"pg"="pr"):void {this.cue(PR_AUDIO_CUES[kind],undefined,group);}
   click():void {this.cue("ui.click");}
   pickup():void {this.cue("classic.pickup");}

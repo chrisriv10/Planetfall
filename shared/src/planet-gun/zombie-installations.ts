@@ -16,15 +16,15 @@ export const PG_ZOMBIE_FORGE_SITE={
  solid:{id:"installation-overcharge-forge",kind:"utility",mantle:false,center:{x:-19,y:.95,z:12.5},half:{x:1.1,y:.95,z:.65}}satisfies PgSolid,
 }as const;
 
-/** Battery-powered street dispensers on the habitat's exterior south frontage. */
+/** One starter station inside the refuge. The service yard and garden require a sortie. */
 export const PG_ZOMBIE_TONIC_SITES=[
- {id:"perk-vitality",name:"CORE RESERVE",color:0xeea76b,price:750,position:{x:-21.8,y:0,z:0},yaw:Math.PI},
- {id:"perk-reload",name:"QUICK CIRCUIT",color:0x7be6df,price:600,position:{x:-19.6,y:0,z:0},yaw:Math.PI},
- {id:"perk-stamina",name:"VELOCITY BLEND",color:0xb2a0f0,price:450,position:{x:-17.4,y:0,z:0},yaw:Math.PI},
+ {id:"perk-vitality",name:"CORE RESERVE",color:0xeea76b,price:750,position:{x:-24.5,y:0,z:-20.05},yaw:Math.PI},
+ {id:"perk-reload",name:"QUICK CIRCUIT",color:0x7be6df,price:600,position:{x:-23.45,y:0,z:13},yaw:-Math.PI/2},
+ {id:"perk-stamina",name:"VELOCITY BLEND",color:0xb2a0f0,price:450,position:{x:-16,y:0,z:19.45},yaw:0},
 ]as const;
 export const PG_ZOMBIE_TONIC_SOCKETS=PG_ZOMBIE_TONIC_SITES.map(site=>({
- ...site,interaction:{x:site.position.x,y:0,z:1.4},
- solid:{id:`installation-${site.id}`,kind:"utility",mantle:false,center:{x:site.position.x,y:1,z:0},half:{x:.5,y:1,z:.4}}satisfies PgSolid,
+ ...site,interaction:{x:site.position.x-1.4*Math.sin(site.yaw),y:site.position.y,z:site.position.z-1.4*Math.cos(site.yaw)},
+ solid:{id:`installation-${site.id}`,kind:"utility",mantle:false,center:{...site.position,y:site.position.y+1},half:Math.abs(Math.sin(site.yaw))<.5?{x:.5,y:1,z:.4}:{x:.4,y:1,z:.5}}satisfies PgSolid,
 }));
 
 /** Backed requisition displays, with the original primary purchase approaches preserved. */

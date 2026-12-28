@@ -1,6 +1,6 @@
 import {describe,expect,it} from "vitest";
 import {PLANET_PASS_REWARDS,SHOP_CATALOG} from "./index.js";
-import {WEAPON_FINISHES} from "./weapon-finishes.js";
+import {PASS_WEAPON_FINISHES,WEAPON_FINISHES} from "./weapon-finishes.js";
 import {EXPANDED_PASS_REWARDS,EXPANDED_SHOP_CATALOG} from "./cosmetic-expansion.js";
 
 describe("expanded cosmetic and Planet Pass content",()=>{
@@ -48,7 +48,8 @@ describe("expanded cosmetic and Planet Pass content",()=>{
  });
 
  it("uses the real authored weapon finishes, identity themes, suit and planet styles",()=>{
-  expect(EXPANDED_SHOP_CATALOG.filter(item=>item.category==="weapon-skin").map(item=>item.id)).toEqual(WEAPON_FINISHES.map(finish=>finish.id));
+  expect(EXPANDED_SHOP_CATALOG.filter(item=>item.category==="weapon-skin").map(item=>item.id)).toEqual(PASS_WEAPON_FINISHES.map(finish=>finish.id));
+  expect(SHOP_CATALOG.filter(item=>item.category==="weapon-skin").map(item=>item.id)).toEqual(WEAPON_FINISHES.map(finish=>finish.id));
   const themes=["solar-vanguard","void-explorer","orbital-engineer","crown-collector","ion-runner","shatter-champion"];
   expect(EXPANDED_SHOP_CATALOG.filter(item=>item.category==="calling-card").map(item=>item.id)).toEqual(themes.map(theme=>`card-${theme}`));
   expect(EXPANDED_SHOP_CATALOG.filter(item=>item.category==="emblem").map(item=>item.id)).toEqual(themes.map(theme=>`emblem-${theme}`));

@@ -6,7 +6,7 @@ test.use({channel:"chromium"});
 test("control edits detect conflicts, support mouse/wheel and unbinding, preserve context and survive refresh",async({page})=>{
  await page.goto("/play/");await page.locator("#settings-open").click();
  const editor=page.locator(".controls-editor");await editor.locator("summary").click();
- const context=editor.locator(".controls-context");await context.selectOption("planet-gun:planetsiege");
+ const context=editor.locator(".controls-context"),family=editor.locator(".controls-family");await family.selectOption("planet-gun");await context.selectOption("planet-gun:planetsiege");
  const bind=async(action:string,key:string)=>{await editor.locator(`.controls-binding[data-action="${action}"]`).click();await page.keyboard.press(key);};
  await bind("jump","j");await expect(editor.locator('[data-action="jump"]')).toContainText("J");
  await bind("leanLeft","j");await expect(editor.locator(".controls-status")).toContainText("already assigned to Jump");
@@ -18,9 +18,9 @@ test("control edits detect conflicts, support mouse/wheel and unbinding, preserv
  await expect(editor.locator('[data-action="fire"]')).toHaveAttribute("aria-label",/RMB/);
  await editor.locator('[data-action="leanRight"]').click();await page.mouse.wheel(0,-120);
  await expect(editor.locator('[data-action="leanRight"]')).toContainText("WHEEL ↑");
- await context.selectOption("planetfall");await expect(editor.locator('[data-action="jump"]')).toContainText("SPACE");
+ await family.selectOption("planetfall");await context.selectOption("planetfall");await expect(editor.locator('[data-action="jump"]')).toContainText("SPACE");
  await page.locator("#settings-close").click();await page.reload();await page.locator("#settings-open").click();
- await editor.locator("summary").click();await context.selectOption("planet-gun:planetsiege");
+ await editor.locator("summary").click();await family.selectOption("planet-gun");await context.selectOption("planet-gun:planetsiege");
  await expect(editor.locator('[data-action="jump"]')).toContainText("J");
  await expect(editor.locator('[data-action="aim"]')).toContainText("Unbound");
  await expect(editor.locator('[data-action="fire"]')).toHaveAttribute("aria-label",/RMB/);

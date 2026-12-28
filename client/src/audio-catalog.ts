@@ -183,14 +183,19 @@ export const AUDIO_CUES:Readonly<Record<string,AudioCue>> = {
   "br.jump-ship": {"priority":70,"range":0,"limit":3,"cooldownMs":600,"duration":0.75,"layers":[{"delayMs":0,"pool":[{"sample":"kenney-sci-fi:thrusterFire_003","gain":0.14,"rate":1,"variation":0.02}]}]},
   "br.use-health": {"priority":65,"range":0,"limit":3,"cooldownMs":45,"duration":0.8,"layers":[{"delayMs":0,"pool":[{"sample":"kenney-interface:confirmation_003","gain":0.11,"rate":1,"variation":0.02}]}]},
   "br.use-shield": {"priority":65,"range":0,"limit":3,"cooldownMs":45,"duration":0.8,"layers":[{"delayMs":0,"pool":[{"sample":"kenney-sci-fi:forceField_000","gain":0.12,"rate":1,"variation":0.02}]}]},
-  "br.void": {"priority":90,"range":0,"limit":3,"cooldownMs":1400,"duration":0.7,"layers":[{"delayMs":0,"pool":[{"sample":"kenney-interface:error_005","gain":0.14,"rate":1,"variation":0.02}]}]},
-  "br.void-urgent": {"priority":95,"range":0,"limit":3,"cooldownMs":1400,"duration":0.8,"layers":[{"delayMs":0,"pool":[{"sample":"kenney-interface:error_007","gain":0.18,"rate":1,"variation":0.02}]}]},
+  "br.void": {priority:90,range:0,limit:1,cooldownMs:1800,duration:.55,layers:[{delayMs:0,pool:[
+    {sample:"kenney-sci-fi:impactMetal_003",gain:.088,rate:.76,variation:.025},
+    {sample:"kenney-sci-fi:impactMetal_004",gain:.088,rate:.79,variation:.025}]}]},
+  "br.void-urgent": {priority:95,range:0,limit:2,cooldownMs:1800,duration:.75,layers:[
+    {delayMs:0,pool:[{sample:"kenney-sci-fi:lowFrequency_explosion_000",gain:.10,rate:1.12,variation:.02},{sample:"kenney-sci-fi:lowFrequency_explosion_001",gain:.10,rate:1.12,variation:.02}]},
+    {delayMs:145,pool:[{sample:"kenney-sci-fi:impactMetal_002",gain:.072,rate:.91,variation:.02}]}]},
   "br.zone-closing": {"priority":90,"range":0,"limit":3,"cooldownMs":800,"duration":0.8,"layers":[{"delayMs":0,"pool":[{"sample":"kenney-interface:question_002","gain":0.15,"rate":1,"variation":0.02}]}]},
   "br.zone-safe": {"priority":80,"range":0,"limit":3,"cooldownMs":800,"duration":0.7,"layers":[{"delayMs":0,"pool":[{"sample":"kenney-interface:confirmation_003","gain":0.13,"rate":1,"variation":0.02}]}]},
   "br.zone-final": {"priority":95,"range":0,"limit":3,"cooldownMs":800,"duration":0.9,"layers":[{"delayMs":0,"pool":[{"sample":"kenney-interface:error_007","gain":0.19,"rate":1,"variation":0.02}]}]},
   "pr.countdown": {"priority":90,"range":0,"limit":1,"cooldownMs":400,"duration":0.22,"layers":[{"delayMs":0,"pool":[{"sample":"kenney-interface:tick_001","gain":0.14,"rate":1,"variation":0.02},{"sample":"kenney-interface:tick_002","gain":0.14,"rate":1,"variation":0.02}]}]},
   "pr.go": {"priority":95,"range":0,"limit":1,"cooldownMs":400,"duration":0.8,"layers":[{"delayMs":0,"pool":[{"sample":"kenney-interface:confirmation_004","gain":0.2,"rate":1,"variation":0.02}]}]},
-  "pr.qualify": {"priority":100,"range":0,"limit":1,"cooldownMs":1000,"duration":1.8,"layers":[{"delayMs":0,"pool":[{"sample":"dark-sci-fi:victory","gain":0.18,"rate":1,"variation":0}]}]},
+  "pg.eliminate": {"priority":65,"range":0,"limit":1,"cooldownMs":120,"duration":0.12,"layers":[{"delayMs":0,"pool":[{"sample":"kenney-interface:tick_001","gain":0.13,"rate":1,"variation":0}]}]},
+  "pr.qualify": {"priority":90,"range":0,"limit":1,"cooldownMs":1000,"duration":0.55,"layers":[{"delayMs":0,"pool":[{"sample":"kenney-interface:confirmation_002","gain":0.18,"rate":1,"variation":0}]}]},
   "pr.eliminate": {"priority":100,"range":0,"limit":1,"cooldownMs":1000,"duration":1.1,"layers":[{"delayMs":0,"pool":[{"sample":"kenney-interface:minimize_005","gain":0.18,"rate":1,"variation":0}]}]},
   "pr.checkpoint": {"priority":70,"range":0,"limit":3,"cooldownMs":45,"duration":0.35,"layers":[{"delayMs":0,"pool":[{"sample":"kenney-interface:confirmation_002","gain":0.16,"rate":1,"variation":0.02},{"sample":"kenney-interface:confirmation_003","gain":0.16,"rate":1,"variation":0.02}]}]},
   "pr.dive": {"priority":55,"range":0,"limit":3,"cooldownMs":180,"duration":0.35,"layers":[{"delayMs":0,"pool":[{"sample":"owlish:scrape1","gain":0.13,"rate":1,"variation":0.02},{"sample":"owlish:scrape2","gain":0.13,"rate":1,"variation":0.02}]},{"delayMs":0,"pool":[{"sample":"owlish:320138__owlstorm__blanket-movement-2","gain":0.035,"rate":1,"variation":0.015},{"sample":"owlish:320141__owlstorm__blanket-movement-3","gain":0.035,"rate":1,"variation":0.015}]}]},
@@ -327,9 +332,8 @@ export const AUDIO_CUES:Readonly<Record<string,AudioCue>> = {
   "environment.pr.flux": {"priority":20,"range":40,"limit":1,"cooldownMs":0,"duration":null,"layers":[{"delayMs":0,"pool":[{"sample":"kenney-sci-fi:spaceEngineLow_000","gain":0.03,"rate":1,"variation":0}]}]},
   "environment.pr.capacitor": {"priority":20,"range":35,"limit":1,"cooldownMs":0,"duration":null,"layers":[{"delayMs":0,"pool":[{"sample":"kenney-sci-fi:computerNoise_002","gain":0.025,"rate":1,"variation":0}]}]},
   "environment.pr.shatterdeck": {"priority":20,"range":35,"limit":1,"cooldownMs":0,"duration":null,"layers":[{"delayMs":0,"pool":[{"sample":"kenney-sci-fi:spaceEngineLow_002","gain":0.025,"rate":1,"variation":0}]}]},
-  "environment.pg.outdoor": {"priority":20,"range":0,"limit":1,"cooldownMs":0,"duration":null,"layers":[{"delayMs":0,"pool":[{"sample":"kenney-sci-fi:spaceEngineLow_003","gain":0.025,"rate":1,"variation":0}]}]},
   "environment.pg.indoor": {"priority":20,"range":24,"limit":1,"cooldownMs":0,"duration":null,"layers":[{"delayMs":0,"pool":[{"sample":"kenney-sci-fi:spaceEngineLow_004","gain":0.02,"rate":1,"variation":0}]}]},
-  "environment.pg.machinery": {"priority":20,"range":30,"limit":1,"cooldownMs":0,"duration":null,"layers":[{"delayMs":0,"pool":[{"sample":"kenney-sci-fi:engineCircular_003","gain":0.035,"rate":1,"variation":0}]}]},
+  "environment.pg.machinery": {"priority":20,"range":10,"limit":1,"cooldownMs":0,"duration":null,"layers":[{"delayMs":0,"pool":[{"sample":"kenney-sci-fi:spaceEngineLow_003","gain":0.035,"rate":1,"variation":0}]}]},
   "environment.pg.station-distant": {"priority":20,"range":100,"limit":1,"cooldownMs":0,"duration":null,"layers":[{"delayMs":0,"pool":[{"sample":"space-flight:spaceflight5","gain":0.022,"rate":1,"variation":0}]}]}
 };
 export const WEAPON_AUDIO = {
@@ -358,6 +362,9 @@ export const PG_AUDIO_FAMILY = {
   "helix": "helix-burst-rifle",
   "arc": "arc-blaster",
   "prism": "prism-beam",
+  "tandem": "quasar-carbine",
+  "manta": "photon-shotgun",
+  "anchor": "pulse-rifle",
   "orbit": "orbit-sidearm"
 } as const;
 export const PR_AUDIO_CUES = {
@@ -389,9 +396,8 @@ export const AMBIENCE_LOOPS:Readonly<Record<string,{sample:string;gain:number}>>
   "pr.flux": {"sample":"kenney-sci-fi:spaceEngineLow_000","gain":0.03},
   "pr.capacitor": {"sample":"kenney-sci-fi:computerNoise_002","gain":0.025},
   "pr.shatterdeck": {"sample":"kenney-sci-fi:spaceEngineLow_002","gain":0.025},
-  "pg.outdoor": {"sample":"kenney-sci-fi:spaceEngineLow_003","gain":0.025},
   "pg.indoor": {"sample":"kenney-sci-fi:spaceEngineLow_004","gain":0.02},
-  "pg.machinery": {"sample":"kenney-sci-fi:engineCircular_003","gain":0.035},
+  "pg.machinery": {"sample":"kenney-sci-fi:spaceEngineLow_003","gain":0.035},
   "pg.station-distant": {"sample":"space-flight:spaceflight5","gain":0.022}
 };
 export const MUSIC_TRACKS = {

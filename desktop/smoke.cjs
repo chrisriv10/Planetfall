@@ -7,7 +7,7 @@ const os=require('node:os');
 const path=require('node:path');
 const output=fs.mkdtempSync(path.join(os.tmpdir(),'planetfall-desktop-smoke-'));
 const profile=path.join(output,'profile');
-const executablePath=process.env.PLANETFALL_DESKTOP_EXE||path.join(__dirname,'..','dist-desktop','v0.3.0','win-unpacked','Planetfall.exe');
+const executablePath=process.env.PLANETFALL_DESKTOP_EXE||path.join(__dirname,'..','dist-desktop','v'+require('./package.json').version,'win-unpacked','Planetfall.exe');
 if(!fs.existsSync(executablePath))throw Error('Build the Windows distribution before desktop:smoke.');
 const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;
 const fixture=`<!doctype html><html><head><title>Planetfall native boundary fixture</title></head><body>

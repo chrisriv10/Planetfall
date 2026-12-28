@@ -42,3 +42,18 @@ describe("shared persistent control profile", () => {
     expect(new BindingSettingsStore({ getItem: () => { throw Error("storage disabled"); }, setItem: () => {} }).get()).toEqual(emptyBindingSettings());
   });
 });
+
+it("preserves distinct submode profiles through relaunch and mode reset", () => {
+  const data = new Map<string,string>();
+  const storage = {getItem:(key:string)=>data.get(key)??null,setItem:(key:string,value:string)=>{data.set(key,value);}};
+  const first=new BindingSettingsStore(storage);
+  expect(first.rebind("planet-gun:planetwatch","jump",["KeyJ","Mouse4"]).ok).toBe(true);
+  expect(first.rebind("planet-gun:planetsiege","jump",["KeyU"]).ok).toBe(true);
+  const relaunched=new BindingSettingsStore(storage);
+  expect(getBindingTokens(relaunched.get(),"planet-gun:planetwatch","jump")).toEqual(["KeyJ","Mouse4"]);
+  expect(getBindingTokens(relaunched.get(),"planet-gun:planetsiege","jump")).toEqual(["KeyU"]);
+  relaunched.resetContext("planet-gun:planetwatch");
+  const again=new BindingSettingsStore(storage);
+  expect(getBindingTokens(again.get(),"planet-gun:planetwatch","jump")).toEqual(["Space"]);
+  expect(getBindingTokens(again.get(),"planet-gun:planetsiege","jump")).toEqual(["KeyU"]);
+});

@@ -36,6 +36,20 @@ describe("GameInput canonical bindings", () => {
     key("ArrowDown"); expect(input.sample().menuY).toBe(1); key("Enter"); expect(input.sample().confirm.pressed).toBe(true);
     input.setGameplayBlocked(false); key("KeyP"); expect(input.sample().cancel.pressed).toBe(true);
   }));
+  it("retains the first strafe between pointer capture and its queued notification", () => bindingHarness(({ input, key, emit, lock, up }) => {
+    // Electron can expose the locked canvas and deliver D before firing pointerlockchange.
+    key("KeyD");
+    emit("pointerlockchange");
+    expect(input.sample().moveX).toBe(1);
+    expect(input.sample().moveX).toBe(1);
+    lock(false);
+    expect(input.sample().moveX).toBe(0);
+    lock(true);
+    expect(input.sample().moveX).toBe(0);
+    up("KeyD");
+    key("KeyD");
+    expect(input.sample().moveX).toBe(1);
+  }));
   it("clears holds/look on capture, blur and text focus changes", () => bindingHarness(({ input, key, emit, lock }) => {
     key("KeyW"); expect(input.sample().moveY).toBe(1); lock(false); expect(input.sample().moveY).toBe(0);
     key("KeyW"); emit("blur"); expect(input.sample().moveY).toBe(0);

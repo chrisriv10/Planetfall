@@ -1,4 +1,4 @@
-import {PG_MAP,pgRayBox} from "@planetfall/shared";
+import {PG_DEATHMATCH_MAP,pgRayBox} from "@planetfall/shared";
 import {test,expect,type Page} from "@playwright/test";
 import {selectExperimentalFamily,capturePgMouse,openLobbyConfiguration} from "./select-family";
 import {writeFile} from "node:fs/promises";
@@ -20,32 +20,32 @@ test("two opposing FPS clients traverse Nova Block, register a scoped hit and re
   await b.locator("#room-code").fill(code);await b.locator("#join-room").click();await expect(b.locator("#pg-lobby-screen")).toBeVisible();
   for(const page of [a,b]){await page.locator("#pg-loadout").selectOption("rail");await page.locator("#pg-ready").click();}
   await a.locator("#pg-start").click();for(const page of [a,b])await expect.poll(async()=>(await state(page))?.phase).toBe("playing");
-  // Spawn safety can flip anchors: route from the actual positions through the shared southern passage.
+  // Spawn safety can flip anchors: route from the actual positions through the ground-level Exchange sightline.
   for(const page of [a,b]){
    await page.bringToFront();await capturePgMouse(page);
-   let p=(await state(page)).local,d=17.4-p.position.z;
+   let p=(await state(page)).local,d=0-p.position.z;
    let key=Math.sign(d)*-Math.sin(p.yaw)>0?"d":"a";
    await page.keyboard.down(key);await page.waitForTimeout(Math.max(30,(Math.abs(d)-1)/7.2*1000));await page.keyboard.up(key);await page.waitForTimeout(550);
    await page.keyboard.down("Control");
-   for(let i=0;i<7;i++){p=(await state(page)).local;d=17.4-p.position.z;if(Math.abs(d)<.2)break;key=Math.sign(d)*-Math.sin(p.yaw)>0?"d":"a";await correctZ(page,key,d);}
+   for(let i=0;i<7;i++){p=(await state(page)).local;d=0-p.position.z;if(Math.abs(d)<.2)break;key=Math.sign(d)*-Math.sin(p.yaw)>0?"d":"a";await correctZ(page,key,d);}
    await page.keyboard.up("Control");
-   expect(Math.abs((await state(page)).local.position.z-17.4)).toBeLessThan(.25);
+   expect(Math.abs((await state(page)).local.position.z-0)).toBeLessThan(.25);
   }
 
   await a.keyboard.down("w");await b.keyboard.down("w");await a.waitForTimeout(4500);await a.keyboard.up("w");await b.keyboard.up("w");
   await expect.poll(async()=>Math.hypot((await state(a)).local.velocity.x,(await state(a)).local.velocity.z)).toBeLessThan(.1);
-  // Exit the hydroponics wall-run corner before testing a clear shot.
+  // Center both pilots on the clear lane below the Exchange deck.
   for(const page of [a,b]){
    await page.keyboard.down("Control");
-   for(let i=0;i<8;i++){const p=(await state(page)).local,d=15.6-p.position.z;if(Math.abs(d)<.2)break;const key=Math.sign(d)*-Math.sin(p.yaw)>0?"d":"a";await correctZ(page,key,d);}
+   for(let i=0;i<8;i++){const p=(await state(page)).local,d=0-p.position.z;if(Math.abs(d)<.2)break;const key=Math.sign(d)*-Math.sin(p.yaw)>0?"d":"a";await correctZ(page,key,d);}
    await page.keyboard.up("Control");
-   expect(Math.abs((await state(page)).local.position.z-15.6)).toBeLessThan(.3);
+   expect(Math.abs((await state(page)).local.position.z-0)).toBeLessThan(.3);
   }
   for(const page of [a,b])expect(await page.evaluate(()=>window.getSelection()?.toString()??"" )).toBe("");
   const shooter=(await state(a)).local,target=(await state(b)).local;expect(Math.abs(shooter.position.x)).toBeLessThan(20);expect(Math.abs(target.position.x)).toBeLessThan(20);
   const desiredYaw=Math.atan2(shooter.position.x-target.position.x,shooter.position.z-target.position.z),yawDelta=Math.atan2(Math.sin(desiredYaw-shooter.yaw),Math.cos(desiredYaw-shooter.yaw)),pitch=Math.atan2(target.position.y+1.53-shooter.position.y-1.57,Math.hypot(target.position.x-shooter.position.x,target.position.z-shooter.position.z));
   const origin={...shooter.position,y:shooter.position.y+1.57},distance=Math.hypot(target.position.x-origin.x,target.position.y+1.53-origin.y,target.position.z-origin.z),direction={x:(target.position.x-origin.x)/distance,y:(target.position.y+1.53-origin.y)/distance,z:(target.position.z-origin.z)/distance};
-  expect(PG_MAP.solids.some(s=>{const hit=pgRayBox(origin,direction,s);return hit!==null&&hit<distance;})).toBe(false);
+  expect(PG_DEATHMATCH_MAP.solids.some(s=>{const hit=pgRayBox(origin,direction,s);return hit!==null&&hit<distance;})).toBe(false);
   await a.screenshot({path:info.outputPath("rail-matched-hip.png")});await capturePgMouse(a);await a.mouse.move(640,360);await a.mouse.down({button:"right"});await expect.poll(async()=>(await state(a)).cameraFov).toBeLessThan(40);await expect.poll(async()=>(await state(a)).ads).toBeGreaterThan(.9);await a.screenshot({path:info.outputPath("rail-held-ads.png")});await a.mouse.move(640-yawDelta/(.0022*.48),360-pitch/(.0022*.48),{steps:3});await a.waitForTimeout(120);await a.mouse.down();await a.waitForTimeout(180);await a.mouse.up();await a.mouse.up({button:"right"});
   await a.screenshot({path:info.outputPath("combat-before-confirm.png")});
   await writeFile(info.outputPath("combat-debug.json"),JSON.stringify({shooter,target,afterShooter:(await state(a)).local,afterTarget:(await state(b)).local},null,2));

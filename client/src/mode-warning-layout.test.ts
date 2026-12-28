@@ -16,25 +16,15 @@ function declarations(selector: string, media?: string): Record<string, string> 
 
 // Presentation contracts; actual text fit and home-panel bounds are browser QA.
 describe('compact mode warning presentation', () => {
-  it('intercepts modal input without dimming or blurring the world preview', () => {
-    expect(declarations('#mode-warning')).toMatchObject({
-      position: 'fixed', inset: '0', 'pointer-events': 'auto',
-      background: 'transparent', 'backdrop-filter': 'none',
-      'justify-items': 'start',
-    });
+  it('leaves the preview and main actions available with no modal overlay',()=>{
+    expect(declarations('#mode-warning')).toMatchObject({position:'absolute','pointer-events':'none'});
+    expect(declarations('#mode-warning')['backdrop-filter']).toBeUndefined();
     expect(declarations('#mode-warning[hidden]').display).toBe('none');
   });
-
-  it('allows short-screen scrolling and narrow-screen text wrapping', () => {
-    expect(declarations('#mode-warning')).toMatchObject({ overflow: 'auto', 'align-items': 'safe center' });
+  it('reserves a wrapping row on narrow screens and never animates',()=>{
+    expect(declarations('#mode-warning','(max-width: 820px)')).toMatchObject({position:'static','flex-wrap':'wrap'});
     expect(declarations('#mode-warning-title')['overflow-wrap']).toBe('anywhere');
-    expect(declarations('#mode-warning-meter > *')['overflow-wrap']).toBe('anywhere');
-    expect(declarations('.mode-warning-actions', '(max-width: 440px)')['grid-template-columns']).toBe('1fr');
-  });
-
-  it('offers immediate controls and respects reduced motion', () => {
-    expect(declarations('.mode-warning-card')['animation-delay']).toBeUndefined();
-    expect(declarations('.mode-warning-card', '(prefers-reduced-motion: reduce)').animation).toBe('none');
-    expect(declarations('.mode-warning-actions .button', '(prefers-reduced-motion: reduce)').transition).toBe('none');
+    expect(declarations('#mode-warning').animation).toBeUndefined();
+    expect(declarations('#mode-warning').transition).toBeUndefined();
   });
 });

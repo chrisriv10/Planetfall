@@ -3,19 +3,19 @@ import {createPgReceiverCastingGeometry} from "./pg-receiver-casting";
 import * as THREE from "three";
 import {weaponFinishForId,type BrWeaponId,type PgWeaponId,type PgModuleId} from "@planetfall/shared";
 import {BrWeaponModelLibrary} from "../battle-royale/br-weapon-model-library";
-import {addPgWeaponPresentation,createPgOrbitModel,createPgBeveledHousingGeometry,createPgSculptedHousingGeometry} from "./pg-weapon-presentation";
+import {addPgWeaponPresentation,createPgOrbitModel,createPgPrimaryModel,createPgBeveledHousingGeometry,createPgSculptedHousingGeometry} from "./pg-weapon-presentation";
 import {createPgModuleArt} from "./pg-module-art";
 
-export const PG_PREVIEW_MODELS:Record<PgWeaponId,BrWeaponId|null>={pulse:"pulse-rifle",nova:"nova-smg",photon:"photon-shotgun",quasar:"quasar-carbine",rail:"rail-laser",comet:"comet-hand-cannon",helix:"helix-burst-rifle",arc:"arc-blaster",prism:"prism-beam",orbit:null};
+export const PG_PREVIEW_MODELS:Record<PgWeaponId,BrWeaponId|null>={pulse:"pulse-rifle",nova:"nova-smg",photon:"photon-shotgun",quasar:"quasar-carbine",rail:"rail-laser",comet:"comet-hand-cannon",helix:"helix-burst-rifle",arc:"arc-blaster",prism:"prism-beam",orbit:null,tandem:null,manta:null,anchor:null};
 export function pgPreviewKey(id:PgWeaponId,modules:readonly PgModuleId[]=[]):string{return `${id}:${[...modules].sort().join(",")}`;}
 /** Canonical models plus the exact sculpted local PG service hardware; no arms. */
 export function createPgPreviewModels(){
- const library=new BrWeaponModelLibrary(),geometry=[new THREE.BoxGeometry(1,1,1),createPgBeveledHousingGeometry(),createPgSculptedHousingGeometry(),createPgReceiverCastingGeometry()],materials=new Set<THREE.Material>();
+ const library=new BrWeaponModelLibrary(),geometry=[new THREE.BoxGeometry(1,1,1),createPgBeveledHousingGeometry(),createPgSculptedHousingGeometry(),createPgReceiverCastingGeometry(),new THREE.CylinderGeometry(1,1,1,12)],materials=new Set<THREE.Material>();
  const ownMaterial=<T extends THREE.Material>(m:T):T=>{materials.add(m);return m;};
- const r={box:geometry[0],bevel:geometry[1],sculpted:geometry[2],receiver:geometry[3],metal:ownMaterial(new THREE.MeshStandardMaterial({color:0xa4b6c6,roughness:.38,metalness:.38})),composite:ownMaterial(new THREE.MeshStandardMaterial({color:0x273749,roughness:.46,metalness:.3})),grip:ownMaterial(new THREE.MeshStandardMaterial({color:0x263b4d,roughness:.86})),ownMaterial};
+ const r={box:geometry[0],cylinder:geometry[4],bevel:geometry[1],sculpted:geometry[2],receiver:geometry[3],metal:ownMaterial(new THREE.MeshStandardMaterial({color:0xa4b6c6,roughness:.38,metalness:.38})),composite:ownMaterial(new THREE.MeshStandardMaterial({color:0x273749,roughness:.46,metalness:.3})),grip:ownMaterial(new THREE.MeshStandardMaterial({color:0x263b4d,roughness:.86})),ownMaterial};
  const models=new Map<PgWeaponId,{root:THREE.Group;modules:ReturnType<typeof createPgModuleArt>;finish:ReturnType<typeof createPgWeaponFinishArt>}>();
  let disposed=false;
- return{get(id:PgWeaponId){if(disposed)throw new Error("Preview disposed");let item=models.get(id);if(!item){const canonical=PG_PREVIEW_MODELS[id],root=canonical?library.create(canonical,0x72dbff):createPgOrbitModel(r);addPgWeaponPresentation(root,id,r);item={root,modules:createPgModuleArt(root,id,r),finish:createPgWeaponFinishArt(root)};models.set(id,item);}return item;},dispose(){if(disposed)return;disposed=true;for(const m of models.values()){m.finish.dispose();m.modules.dispose();m.root.removeFromParent();}models.clear();library.dispose();geometry.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());}};
+ return{get(id:PgWeaponId){if(disposed)throw new Error("Preview disposed");let item=models.get(id);if(!item){const canonical=PG_PREVIEW_MODELS[id],root=canonical?library.create(canonical,0x72dbff):id==="orbit"?createPgOrbitModel(r):createPgPrimaryModel(id,r);addPgWeaponPresentation(root,id,r);item={root,modules:createPgModuleArt(root,id,r),finish:createPgWeaponFinishArt(root)};models.set(id,item);}return item;},dispose(){if(disposed)return;disposed=true;for(const m of models.values()){m.finish.dispose();m.modules.dispose();m.root.removeFromParent();}models.clear();library.dispose();geometry.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());}};
 }
 /** One canvas/context for the live turntable and all cached kit thumbnails. */
 export function createPgKitPreview(host:HTMLElement){

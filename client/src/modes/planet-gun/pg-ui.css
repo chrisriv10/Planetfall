@@ -215,3 +215,5 @@
 
 #pg-active-kit { display:block; max-width:230px; overflow:hidden; text-overflow:ellipsis; color:#e1ebff; font-size:11px; line-height:1.5; }
 #pg-active-kit[hidden] { display:none; }
+
+#pg-ammo[hidden],#pg-crosshair[hidden]{display:none}

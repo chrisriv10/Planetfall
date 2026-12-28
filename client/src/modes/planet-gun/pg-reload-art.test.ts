@@ -8,6 +8,6 @@ describe("PlanetGun component reload tracks",()=>{
   for(const t of[0,1,NaN]){samplePgReload(weapon,t,-.20,-.1,-1,s);expect(s.phase).toBe("idle");expect([s.handX,s.handY,s.handZ]).toEqual([-.20,-.1,-1]);expect([s.cellX,s.cellY,s.cellZ]).toEqual([p.cellX,p.cellY,p.cellZ]);}
  });
  it("has continuous bounded hand motion and distinct authored paths",()=>{
-  const signatures=new Set<string>();for(const weapon of Object.keys(PG_RELOAD_PROFILES) as PgPresentationWeapon[]){const s=createPgReloadSample();let previous=[-.2,-.1,-1];for(let i=0;i<=1000;i++){samplePgReload(weapon,i/1000,-.2,-.1,-1,s);expect(Math.hypot(s.handX-previous[0],s.handY-previous[1],s.handZ-previous[2])).toBeLessThan(.035);previous=[s.handX,s.handY,s.handZ];}samplePgReload(weapon,.45,-.2,-.1,-1,s);signatures.add([s.cellX,s.cellY,s.cellZ].join(","));}expect(signatures.size).toBe(10);
+  const signatures=new Set<string>();for(const weapon of Object.keys(PG_RELOAD_PROFILES) as PgPresentationWeapon[]){const s=createPgReloadSample();let previous=[-.2,-.1,-1];for(let i=0;i<=1000;i++){samplePgReload(weapon,i/1000,-.2,-.1,-1,s);expect(Math.hypot(s.handX-previous[0],s.handY-previous[1],s.handZ-previous[2])).toBeLessThan(.035);previous=[s.handX,s.handY,s.handZ];}samplePgReload(weapon,.45,-.2,-.1,-1,s);signatures.add([s.cellX,s.cellY,s.cellZ].join(","));}expect(signatures.size).toBe(13);
  });
 });

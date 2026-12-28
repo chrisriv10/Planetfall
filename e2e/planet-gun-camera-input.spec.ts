@@ -51,7 +51,11 @@ for(const rtt of [0,40,80,120])test(`${mode}: captured mouse and UI recapture at
   await page.waitForTimeout(150);const recaptured=await state();
   expect(recaptured.local.guns[recaptured.local.slot].shots).toBe(beforeRecapture.local.guns[beforeRecapture.local.slot].shots);
   expect(recaptured.movement.camera.controlYaw).toBe(beforeRecapture.movement.camera.controlYaw);
-  expect(recaptured.movement.camera.owner).toBe("local");
+  if(mode==="planetsiege"&&beforeCapture.movement.camera.owner==="sensor"){
+    expect(recaptured.movement.camera.owner).toBe("sensor");
+    await page.keyboard.press("v");
+    await expect.poll(async()=>(await state()).movement.camera.owner).toBe("local");
+  }else expect(recaptured.movement.camera.owner).toBe("local");
   expect(recaptured.players).toBe(mode==="planetzombies"?4:12);
   if(rtt){expect(delayed).toBe(true);expect(recaptured.network.rttMs).toBeGreaterThanOrEqual(rtt/2);}
   await writeFile(info.outputPath("camera-input.json"),JSON.stringify({mode,addedRttMs:rtt,jitterMs:rtt?7:0,delayedSnapshot:delayed,network:recaptured.network,movement:recaptured.movement,profile:recaptured.profile},null,2));

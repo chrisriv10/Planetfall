@@ -1,3 +1,5 @@
+import {createPgQuarantineShutter} from "./pg-quarantine-art";
+import {createPgDeviceArt,createPgEffectBoundary,pgShowEffectRange,type PgTacticalArtContext} from "./pg-tactical-art";
 import {createPgZombieBarricadeArt} from "./pg-zombie-barricade-art";
 import {createPgZombieWallBuyArt} from "./pg-zombie-wall-buy-art";
 import {createPgZombieForgeArt} from "./pg-zombie-forge-art";
@@ -14,19 +16,22 @@ import type {PgInfectedKind} from "./pg-character-art";
 import {createPgInfectedIdentityArt} from "./pg-infected-identity-art";
 import {createPgModeDropArt} from "./pg-mode-drop-art";
 import {createPgObjectiveMarking} from "./pg-objective-markings";
+import {createPgWatchTechniqueArt} from "./pg-watch-technique-art";
 
 export const PG_MODE_ART_LIMITS={panels:64,effects:96,zombies:32,drones:12} as const;
 /** Presentation consumes current authoritative geometry. No collision or quality-dependent telegraphs. */
 export function createPgModeArt(){
  const group=new THREE.Group();group.name="pg-mode-art";
+ const techniques=createPgWatchTechniqueArt();
  const drops=createPgModeDropArt();group.add(drops.group);
  const box=new THREE.BoxGeometry(1,1,1),ring=new THREE.RingGeometry(.94,1,48),sphere=new THREE.IcosahedronGeometry(1,2);
  ring.rotateX(-Math.PI/2);
  const panelMaterial=new THREE.MeshStandardMaterial({color:0x576888,metalness:.5,roughness:.7});
  const reinforcedMaterial=new THREE.MeshStandardMaterial({color:0xb59b65,metalness:.7,roughness:.5});
  const glow=new THREE.MeshBasicMaterial({color:0xffbf65}),droneMaterial=new THREE.MeshStandardMaterial({color:0x849bb3,metalness:.5,roughness:.4});
- const quarantineMaterial=new THREE.MeshStandardMaterial({color:0xf2ba62,emissive:0xe7993d,emissiveIntensity:.25,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide,roughness:.4});
- const materials:THREE.Material[]=[quarantineMaterial,panelMaterial,reinforcedMaterial,glow,droneMaterial];
+ const quarantineMaterial=new THREE.MeshStandardMaterial({color:0x667b88,metalness:.45,roughness:.72});
+ const hiddenPanelMaterial=new THREE.MeshBasicMaterial({visible:false});
+ const materials:THREE.Material[]=[hiddenPanelMaterial,quarantineMaterial,panelMaterial,reinforcedMaterial,glow,droneMaterial];
  const geometries:THREE.BufferGeometry[]=[box,ring,sphere];
  // Each fixed site has its own supported edges. Build only the active sites,
  // retain them across snapshots and release them with the rest of the mode.
@@ -40,10 +45,10 @@ export function createPgModeArt(){
  const forge=createPgZombieForgeArt(PG_ZOMBIE_FORGE_SITE),tonics=createPgZombieTonicArt(PG_ZOMBIE_TONIC_SOCKETS);group.add(forge.root,tonics.root);
  const powerGuideMount=PG_ZOMBIE_WALL_BUYS.find(site=>site.id==="rack-nova");
  const power=createPgZombiePowerArt(PG_OBJECTIVES.power,powerGuideMount);power.root.visible=false;group.add(power.root);
- const panels=Array.from({length:PG_MODE_ART_LIMITS.panels},()=>{const mesh=new THREE.Mesh(box,panelMaterial),health=new THREE.Mesh(box,glow);health.name="panel-integrity";health.position.set(0,.46,0);mesh.add(health);mesh.visible=false;group.add(mesh);return mesh;});
+ const panels=Array.from({length:PG_MODE_ART_LIMITS.panels},()=>{const mesh=new THREE.Mesh<THREE.BoxGeometry,THREE.MeshStandardMaterial|THREE.MeshBasicMaterial>(box,panelMaterial),health=new THREE.Mesh(box,glow);health.name="panel-integrity";health.position.set(0,.46,0);mesh.add(health);const shutter=createPgQuarantineShutter(box,panelMaterial,quarantineMaterial,glow);shutter.visible=false;mesh.add(shutter);mesh.visible=false;group.add(mesh);return mesh;});
  const effects=Array.from({length:PG_MODE_ART_LIMITS.effects},()=>{
   const material=new THREE.MeshBasicMaterial({color:0x64d7f2,transparent:true,opacity:.35,depthWrite:false,side:THREE.DoubleSide});materials.push(material);
-  const root=new THREE.Group(),boundary=new THREE.Mesh(ring,material),volume=new THREE.Mesh(sphere,material),core=new THREE.Mesh(box,material);root.add(boundary,volume,core);root.visible=false;group.add(root);return {root,boundary,volume,core,material};
+  const root=new THREE.Group(),boundary=new THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>(ring,material),volume=new THREE.Mesh(sphere,material),core=new THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>(box,material);const deviceMaterial=new THREE.MeshStandardMaterial({color:0x73cddd,metalness:.35,roughness:.5});materials.push(deviceMaterial);const device=createPgDeviceArt(box,panelMaterial,deviceMaterial);root.add(boundary,volume,core,device.root);root.visible=false;group.add(root);return {root,boundary,volume,core,material,device,deviceMaterial,boundaryKey:""};
  });
  const markers=Array.from({length:2},(_,i)=>{const root=new THREE.Group(),material=new THREE.MeshBasicMaterial({color:0x65d8f2,transparent:true,opacity:.94,depthWrite:false,side:THREE.FrontSide});materials.push(material);const ground=new THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>(ring,material);root.add(ground);root.visible=false;root.name=`pg-objective-${i}`;group.add(root);return {root,ground,material};});
  const labels=markers.map(({root})=>{
@@ -129,7 +134,7 @@ export function createPgModeArt(){
     }
    }finally{body.clear();}
   },
-  update(snapshot:PgModeSnapshot|null,_localId:string,serverTime:number,quality:GraphicsQuality="medium",reducedMotion=false,arsenalOwner:string|null=null,forgeOwner:string|null=null,primaryEquipped=false){
+  update(snapshot:PgModeSnapshot|null,_localId:string,serverTime:number,quality:GraphicsQuality="medium",reducedMotion=false,arsenalOwner:string|null=null,forgeOwner:string|null=null,primaryEquipped=false,tacticalContext:PgTacticalArtContext={}){
    if(disposed)return;group.visible=!!snapshot;
    arsenal.update(snapshot?.id==="planetzombies"?snapshot.arsenal:null,serverTime,arsenalOwner,quality,reducedMotion);
    const survivor=snapshot?.id==="planetzombies"?snapshot.pilots[_localId]:null,job=snapshot?.id==="planetzombies"?snapshot.forge:null;
@@ -150,11 +155,14 @@ export function createPgModeArt(){
    for(const m of panels)m.visible=false;for(const e of effects)e.root.visible=false;for(const m of markers)m.root.visible=false;for(const m of drones)m.visible=false;charge.visible=false;for(const parts of infected.values())for(const p of parts){p.mesh.count=0;p.mesh.visible=false;}windup.count=0;windup.visible=false;
    if(snapshot?.id!=="planetzombies")for(const state of motion)state.id="";
    if(!snapshot)return;
-   for(let i=0;i<Math.min(snapshot.collision.panels.length,panels.length);i++){const p=snapshot.collision.panels[i],mesh=panels[i];mesh.visible=p.active&&!p.id.startsWith("installation-")&&!barricades.ownsPanel(p.id);mesh.name=`pg-panel-${p.id}`;mesh.position.copy(p.solid.center);mesh.scale.set(p.solid.half.x*2,p.solid.half.y*2,p.solid.half.z*2);mesh.material=snapshot.id==="planetzombies"&&p.maxHp>=1000000?quarantineMaterial:p.reinforced?reinforcedMaterial:panelMaterial;mesh.children[0].visible=p.maxHp<1000000;mesh.userData.hp=p.hp;mesh.userData.maxHp=p.maxHp;const fraction=Math.max(0,Math.min(1,p.hp/Math.max(1,p.maxHp)));mesh.children[0].scale.set(p.solid.half.x>p.solid.half.z?fraction*.9:1.01,.025,p.solid.half.z>p.solid.half.x?fraction*.9:1.01);}
-   let ei=0;for(const e of snapshot.effects){if(e.endsAt<=serverTime||ei>=effects.length)continue;const v=effects[ei++],warning=serverTime<e.startsAt;v.root.visible=true;v.root.name=`pg-effect-${e.kind}-${e.id}`;v.root.position.copy(e.position);v.material.color.setHex(warning?0xffc65a:colorFor(e.kind));v.material.opacity=e.kind==="smoke"?.985:warning?.35+.2*Math.sin(serverTime*.015):.52;
-    v.boundary.visible=true;v.boundary.position.y=.045;v.boundary.scale.setScalar(Math.max(.2,e.radius));v.volume.visible=e.kind==="smoke";v.volume.scale.setScalar(e.radius);v.volume.position.y=e.kind==="smoke"?1:0;v.core.visible=e.maxHp>0;v.core.position.set(0,.25,0);v.core.quaternion.identity();v.core.scale.set(.35,.5,.35);v.root.userData.hp=e.hp;v.root.userData.maxHp=e.maxHp;
+   for(let i=0;i<Math.min(snapshot.collision.panels.length,panels.length);i++){const p=snapshot.collision.panels[i],mesh=panels[i];mesh.visible=p.active&&!p.id.startsWith("installation-")&&!barricades.ownsPanel(p.id);mesh.name=`pg-panel-${p.id}`;mesh.position.copy(p.solid.center);mesh.scale.set(p.solid.half.x*2,p.solid.half.y*2,p.solid.half.z*2);mesh.material=snapshot.id==="planetzombies"&&p.maxHp>=1000000?quarantineMaterial:p.reinforced?reinforcedMaterial:panelMaterial;const quarantine=snapshot.id==="planetzombies"&&p.maxHp>=1000000;mesh.children[1].visible=quarantine;mesh.children[1].rotation.y=p.solid.half.x<p.solid.half.z?Math.PI/2:0;mesh.material=quarantine?hiddenPanelMaterial:mesh.material;mesh.children[0].visible=p.maxHp<1000000;mesh.userData.hp=p.hp;mesh.userData.maxHp=p.maxHp;const fraction=Math.max(0,Math.min(1,p.hp/Math.max(1,p.maxHp)));mesh.children[0].scale.set(p.solid.half.x>p.solid.half.z?fraction*.9:1.01,.025,p.solid.half.z>p.solid.half.x?fraction*.9:1.01);}
+   let ei=0;for(const e of snapshot.effects){if(e.endsAt<=serverTime||(e.maxHp>0&&e.hp<=0)||ei>=effects.length)continue;const v=effects[ei++],warning=serverTime<e.startsAt;v.root.visible=true;v.root.name=`pg-effect-${e.kind}-${e.id}`;v.root.position.copy(e.position);v.material.color.setHex(warning?0xffc65a:colorFor(e.kind));v.material.opacity=e.kind==="smoke"?.985:warning?.35+.2*Math.sin(serverTime*.015):.52;
+    v.boundary.visible=pgShowEffectRange(e,serverTime,_localId,tacticalContext);v.boundary.position.y=.045;v.boundary.scale.setScalar(1);
+    if(v.boundary.visible){const key=`${e.position.x},${e.position.y},${e.position.z},${e.radius}`;if(key!==v.boundaryKey){if(v.boundary.geometry!==ring)v.boundary.geometry.dispose();v.boundary.geometry=createPgEffectBoundary(e);v.boundaryKey=key;}}
+    v.device.root.visible=e.maxHp>0;v.device.update(e.kind);v.deviceMaterial.color.setHex(e.team==="solar"?0xe6ad62:0xa994e1);v.volume.visible=e.kind==="smoke";v.volume.scale.setScalar(e.radius);v.volume.position.y=e.kind==="smoke"?1:0;v.core.geometry=box;v.core.name="";v.core.visible=false;v.core.position.set(0,.25,0);v.core.quaternion.identity();v.core.scale.set(.35,.5,.35);v.root.userData.hp=e.hp;v.root.userData.maxHp=e.maxHp;
     if(e.kind==="trip"&&e.end){direction.set(e.end.x-e.position.x,e.end.y-e.position.y,e.end.z-e.position.z);const length=direction.length();v.boundary.visible=false;v.core.visible=true;v.core.position.copy(direction).multiplyScalar(.5);v.core.position.y+=.15;v.core.scale.set(.035,length,.035);if(length>0)v.core.quaternion.setFromUnitVectors(up,direction.normalize());}
     if(e.kind==="heal"&&e.end){direction.set(e.end.x-e.position.x,e.end.y-e.position.y,e.end.z-e.position.z);const length=direction.length();v.boundary.visible=false;v.volume.visible=false;v.core.visible=length>0;v.material.color.setHex(0x69d6f1);v.core.position.copy(direction).multiplyScalar(.5);v.core.position.y+=1;v.core.scale.set(.045,length,.045);if(length>0)v.core.quaternion.setFromUnitVectors(up,direction.normalize());}
+    if(snapshot.id==="planetwatch"&&techniques.update(v.core,e,serverTime,reducedMotion)){v.boundary.visible=false;v.volume.visible=false;v.device.root.visible=false;}
    }
    const marker=(index:number,site:Site,kind:"charge"|"relay"|"uplink",color:number,text:string)=>{
     let geometry=markings.get(site);
@@ -218,7 +226,7 @@ export function createPgModeArt(){
    }
    if(snapshot.id==="planetsiege"){
     marker(0,PG_OBJECTIVES.uplink[snapshot.site%2],"uplink",snapshot.capture>0?0xffb45c:0x65d8f2,"UPLINK "+(snapshot.site+1));
-    snapshot.drones.slice(0,drones.length).forEach((d,i)=>{drones[i].visible=d.hp>0;drones[i].position.copy(d.position);drones[i].rotation.y=d.yaw;});
+    snapshot.drones.slice(0,drones.length).forEach((d,i)=>{drones[i].visible=d.hp>0&&!(d.ownerId===_localId&&snapshot.pilots[_localId]?.controllingDrone);drones[i].position.copy(d.position);drones[i].position.y+=.2;drones[i].rotation.y=d.yaw;});
    }
    if(snapshot.id==="planetzombies"){
     const count=Math.min(32,snapshot.zombies.length);
@@ -242,7 +250,7 @@ export function createPgModeArt(){
     for(const parts of infected.values())for(const p of parts){p.mesh.visible=true;p.mesh.instanceMatrix.needsUpdate=true;}windup.visible=true;windup.instanceMatrix.needsUpdate=true;
    }
   },
-  dispose(){if(disposed)return;disposed=true;barricades.dispose();wallBuys.dispose();forge.dispose();power.dispose();tonics.dispose();arsenal.dispose();securityCameras.dispose();drops.dispose();group.removeFromParent();group.clear();geometries.forEach(g=>g.dispose());markings.clear();materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());for(const parts of infected.values())for(const p of parts)p.mesh.dispose();windup.dispose();}
+  dispose(){if(disposed)return;disposed=true;techniques.dispose();barricades.dispose();wallBuys.dispose();forge.dispose();power.dispose();tonics.dispose();arsenal.dispose();securityCameras.dispose();drops.dispose();group.removeFromParent();group.clear();for(const e of effects)if(e.boundary.geometry!==ring)e.boundary.geometry.dispose();geometries.forEach(g=>g.dispose());markings.clear();materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());for(const parts of infected.values())for(const p of parts)p.mesh.dispose();windup.dispose();}
  };
 }
 

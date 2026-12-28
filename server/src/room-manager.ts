@@ -16,6 +16,7 @@ type GameServer = Server<ClientToServerEvents, ServerToClientEvents>;
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 export class RoomManager {
+  localSocial?:import("./pilot-social.js").PilotSocial;
   rooms = new Map<string, GameRoom | BattleRoyaleRoom | PlanetRunRoom | PlanetGunRoom>();
   private timer: NodeJS.Timeout | null = null;
   private lastTick = Date.now();
@@ -58,6 +59,7 @@ export class RoomManager {
   }
 
   stop(): void {
+    this.localSocial?.stop();
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     for (const room of this.rooms.values()){this.profiles.capture(room.players.values());room.dispose();}
@@ -86,6 +88,16 @@ export class RoomManager {
     const profileKey=typeof socket.data.profileKey==="string"?socket.data.profileKey:undefined;
     if (!this.offline) {
       if(profileKey)this.presence.bind(socket,profileKey);
+      this.localSocial?.bind(socket,()=>{
+        const current=this.current(socket);
+        if(!current)return null;
+        const {room,playerId}=current,p=room.players.get(playerId);
+        if(!p?.connected||this.profiles.boundKey(p)!==socket.data.profileKey)return null;
+        const party=!(room instanceof GameRoom&&room.matchmaking);
+        const team="teamId" in p?p.teamId:"team" in p?p.team:undefined;
+        return {code:room.code,family:room instanceof GameRoom?"planetfall":room.family,
+          party,invite:party&&room.phase==="lobby",team:typeof team==="string"?team:undefined};
+      });
       this.publicMatches.bind(socket);
       socket.on("leaderboard:read",ack=>{
         if(typeof ack!=="function")return;

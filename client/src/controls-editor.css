@@ -31,3 +31,14 @@
   .controls-row { grid-template-columns: minmax(60px,.85fr) minmax(87px,1fr) auto; }
 }
 @media (max-height: 600px) { .controls-rows { max-height: 21dvh; } }
+
+.controls-toolbar { flex-wrap: wrap; }
+.controls-toolbar .controls-mode { flex-basis: 40%; }
+.controls-family { width: 100%; padding: 6px; }
+.controls-help { color: #b3c5da; font-size: 11px; margin: 8px 0; }
+.controls-source { display: block; font-size: 10px; color: #95acbe; font-weight: 400; }
+.controls-row { grid-template-columns: minmax(80px,1fr) minmax(62px,.8fr) minmax(62px,.8fr) auto; }
+.controls-editor .controls-secondary { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 3px; min-height: 30px; padding: 3px; font-size: 10px; }
+.controls-secondary[data-capturing=true] { border-color: #a3e7db; background: #24403f; }
+.controls-editor .controls-reset-mode { padding: 6px 9px; font-size: 11px; }
+@media (max-width: 480px) { .controls-row { grid-template-columns: minmax(65px,1fr) minmax(50px,.7fr) minmax(50px,.7fr) auto; } }

@@ -26,20 +26,20 @@ describe("Anomaly Arsenal presentation",()=>{
     expect(body.children.length).toBeLessThan(15);
     art.update(null,1,null,"medium",false);expect(art.root.visible).toBe(false);art.dispose();
   });
-  it("cycles at most eight canonical silhouettes in one translucent draw, then shows only the authoritative result",()=>{
+  it("cycles each canonical primary silhouette in one translucent draw, then shows only the authoritative result",()=>{
     const art=createPgZombieArsenalArt({...site,yaw:1.23}),stage=art.root.getObjectByName("arsenal-projection")!;
     expect(art.root.rotation.y).toBe(1.23);
     const generated=new Set<THREE.Object3D>();
-    for(let pass=0;pass<2;pass++)for(let i=0;i<8;i++) {
-      art.update(revealing,i*250,"Pilot","high",false);
+    for(let pass=0;pass<2;pass++)for(let i=0;i<PG_PRIMARY_WEAPONS.length;i++) {
+      art.update(revealing,(i+.25)*Math.min(250,PG_ZOMBIE_ARSENAL_REVEAL_MS/PG_PRIMARY_WEAPONS.length),"Pilot","high",false);
       expect(stage.children).toHaveLength(1);const image=stage.children[0] as THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
       expect(image.name).toBe('arsenal-hologram-'+PG_PRIMARY_WEAPONS[i]);generated.add(image);
       expect(image.material.transparent).toBe(true);expect(image.material.depthWrite).toBe(false);expect(image.material.opacity).toBeLessThan(.5);
     }
-    expect(generated.size).toBe(8);
+    expect(generated.size).toBe(PG_PRIMARY_WEAPONS.length);
     for(const weaponId of PG_PRIMARY_WEAPONS){
       art.update({...revealing,phase:"ready",weaponId},99999,"Pilot","medium",false);
-      expect(stage.children).toHaveLength(1);expect(stage.children[0].name).toBe('br-weapon-'+PG_PREVIEW_MODELS[weaponId]);
+      expect(stage.children).toHaveLength(1);expect(stage.children[0].name).toBe(PG_PREVIEW_MODELS[weaponId]?'br-weapon-'+PG_PREVIEW_MODELS[weaponId]:'pg-weapon-'+weaponId);
       expect(stage.getObjectByName('pg-'+weaponId+'-power-cell')).toBeDefined();
     }
     art.update(idle,100000,null,"high",false);expect(stage.children).toHaveLength(0);art.dispose();

@@ -4,10 +4,10 @@ import {createPgMuzzleArt,PG_MUZZLE_SIGNATURES} from "./pg-muzzle-art";
 import type {PgWeaponId} from "@planetfall/shared";
 
 describe("PlanetGun pooled muzzle art",()=>{
- it("has ten distinct bounded signatures and reuses nodes under repeated firing",()=>{
-  expect(new Set(Object.values(PG_MUZZLE_SIGNATURES).map(p=>p.join(","))).size).toBe(10);
+ it("has thirteen distinct bounded signatures and reuses nodes under repeated firing",()=>{
+  expect(new Set(Object.values(PG_MUZZLE_SIGNATURES).map(p=>p.join(","))).size).toBe(13);
   const art=createPgMuzzleArt(),nodes:THREE.Object3D[]=[];art.root.traverse(o=>nodes.push(o));
-  for(let i=0;i<500;i++){art.fire((Object.keys(PG_MUZZLE_SIGNATURES)as PgWeaponId[])[i%10],i*4);art.update(i*4+2);}
+  for(let i=0;i<500;i++){art.fire((Object.keys(PG_MUZZLE_SIGNATURES)as PgWeaponId[])[i%13],i*4);art.update(i*4+2);}
   const after:THREE.Object3D[]=[];art.root.traverse(o=>after.push(o));expect(after).toEqual(nodes);expect(art.root.children).toHaveLength(4);
   art.update(10000);expect(art.root.children.every(o=>!o.visible)).toBe(true);art.dispose();
  });

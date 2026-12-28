@@ -35,7 +35,8 @@ describe("TDM navigation without a mode objective",()=>{
   const p=player(point(-27.8,0)),enemy={...player(point(-24,-8),"enemy"),team:"void"} as PgPlayer,memory=pgBotMemory();
   const ctx={...context(),visible:()=>true};
   pgBotInput(p,[p,enemy],1000,"normal",memory,ctx);
-  expect(memory.path[0]).toBe(21);
+  // The Exchange now connects through the center of the west entrance.
+  expect(PG_MAP.navigation[memory.path[0]].position).toEqual(point(-24,0));
   const path=[...memory.path];
   pgBotInput(p,[p,enemy],1350,"normal",memory,ctx);
   expect(memory.path).toEqual(path);

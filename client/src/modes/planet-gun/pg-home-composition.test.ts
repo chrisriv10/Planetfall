@@ -27,7 +27,17 @@ describe('fixed arena home composition',()=>{
         expect(visible).toContain(view.root.getObjectByName('nova-block'));
         expect(visible).not.toContain(view.root.getObjectByName('orbital-structural-silhouettes'));
         expect(visible).toContain(view.root.getObjectByName('nova-neighborhood-art'));
-        expect(visible.some(node=>node.name.startsWith('foundation:'))).toBe(true);
+        // Foundation now shares a material batch with other station finishes.
+        // Confirm the actual underside slab remains visible and in the bounds.
+        const matrix=new THREE.Matrix4(),position=new THREE.Vector3(),rotation=new THREE.Quaternion(),scale=new THREE.Vector3();
+        let foundation=false;
+        for(const node of visible)if(node instanceof THREE.InstancedMesh){
+          for(let i=0;i<node.count;i++){
+            node.getMatrixAt(i,matrix);matrix.decompose(position,rotation,scale);
+            if(position.distanceTo(new THREE.Vector3(0,-2.7,0))<1e-5&&scale.distanceTo(new THREE.Vector3(88,4.4,72))<1e-5)foundation=true;
+          }
+        }
+        expect(foundation).toBe(true);
         expect(visible.some(node=>node instanceof THREE.InstancedMesh&&node.name.startsWith('body-'))).toBe(true);
       }
     }finally{view.dispose();}

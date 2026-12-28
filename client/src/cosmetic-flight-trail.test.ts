@@ -68,3 +68,14 @@ it("keeps the dark Void Wake and its violet edge visible across horizontal and v
   }
   line.traverse(object=>{const mesh=object as THREE.Mesh;mesh.geometry.dispose();(mesh.material as THREE.Material).dispose();});
 });
+
+it("renders signal packets in a paired rhythm with bounded reusable storage",()=>{
+  const line=createCosmeticFlightTrail("#ffb449","signal-flare"),ribbon=line.children[0] as THREE.Mesh,dots=line.children[1] as THREE.Points;
+  const storage=ribbon.geometry.getAttribute("position"),points=Array.from({length:12},(_,i)=>new THREE.Vector3(0,0,i));
+  for(let i=0;i<20;i++)updateCosmeticFlightTrail(line,points);
+  expect(line.material.opacity).toBe(0);expect(ribbon.geometry.drawRange.count).toBe(72);expect(dots.geometry.drawRange.count).toBe(3);
+  expect(ribbon.geometry.getAttribute("position")).toBe(storage);expect((dots.material as THREE.PointsMaterial).userData.trailShape).toBe("packet");
+  expect(dots.geometry.getAttribute("position").getZ(1)).toBe(4);
+  configureCosmeticFlightTrail(line,"cyan","default");updateCosmeticFlightTrail(line,points);expect(dots.geometry.drawRange.count).toBe(12);expect(line.material.opacity).toBe(.72);
+  line.traverse(o=>{const mesh=o as THREE.Mesh;mesh.geometry.dispose();(mesh.material as THREE.Material).dispose();});
+});

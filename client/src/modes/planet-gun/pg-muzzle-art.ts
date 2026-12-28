@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type {PgWeaponId} from "@planetfall/shared";
 /** Width, length, corona count, duration: ten deliberately different emitter signatures. */
 export const PG_MUZZLE_SIGNATURES:Record<PgWeaponId,readonly[number,number,number,number,number]>={
- pulse:[.035,.13,4,62,0x80eaff],nova:[.025,.075,2,42,0xffda73],photon:[.075,.11,8,80,0xff9d57],quasar:[.03,.18,3,56,0xb8a1ff],rail:[.022,.30,2,95,0x8ae8ff],comet:[.06,.16,6,90,0xffb67b],helix:[.038,.13,3,65,0xffdf7d],arc:[.055,.15,5,88,0x68baff],prism:[.028,.23,3,72,0xe8a2ff],orbit:[.023,.085,4,48,0xa7e9ff]
+ pulse:[.035,.13,4,62,0x80eaff],nova:[.025,.075,2,42,0xffda73],photon:[.075,.11,8,80,0xff9d57],quasar:[.03,.18,3,56,0xb8a1ff],rail:[.022,.30,2,95,0x8ae8ff],comet:[.06,.16,6,90,0xffb67b],helix:[.038,.13,3,65,0xffdf7d],arc:[.055,.15,5,88,0x68baff],prism:[.028,.23,3,72,0xe8a2ff],orbit:[.023,.085,4,48,0xa7e9ff],tandem:[.028,.15,2,52,0xb9e6ff],manta:[.065,.09,6,58,0xff8fba],anchor:[.047,.16,5,64,0xffc975]
 };
 /** Cosmetic local emitter pool. Parent places root at current camera-space muzzle.
  * No shot simulation, trails, damage, new lights, or allocations during fire/update. */

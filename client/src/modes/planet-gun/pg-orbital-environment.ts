@@ -83,29 +83,44 @@ export function createPgOrbitalEnvironment() {
     box(base,0x8fabb8,70,5,z,23,3,18);
     box(base,0x3b566c,88,3,z,35,2.5,5);
     box(base,0x70dfff,101,4.4,z,5,.45,5.5);
-    for(let y=-22;y<3;y+=6)box(detail,0x506b80,63.9,y,z,.6,1,15);
+    for(let y=-22;y<3;y+=6)box(detail,0x506b80,64.35,y,z,.6,1,14);
     for(let x=76;x<102;x+=6)box(detail,0x65808b,x,1,z,1.2,6,4,.5);
   }
   // Reuse the game's transport at a distant berth. Its complete silhouette and
   // passenger windows remain in the Low batch so the ship still reads clearly.
-  base.push(...bakeTransitCraft(54,23,-119,Math.PI*.32));
-  box(base,0x293c51,54,5,-119,70,3,26);
-  box(base,0x52697b,54,6.6,-105.7,70,.65,.75);
-  box(base,0x3d61bf,54,3,-119,58,1.2,22);
+  base.push(...bakeTransitCraft(54,22,-119,Math.PI/2));
+  box(base,0x293c51,54,5,-119,70,3,54);
+  box(base,0x52697b,54,6.6,-92.3,70,.65,.75);
+  box(base,0x3d61bf,54,3.2,-119,58,1.2,46);
   for(const x of[30,78]){
     box(base,0x263c50,x,-5,-119,6,17,16);
-    box(base,0x70dfff,x,7,-105.2,5,.35,.45);
+    box(base,0x70dfff,x,6.94,-92.3,5,.12,.45);
   }
+  // Berthing saddles contact the canonical hull belly (local y=-15).
+  // The liner lies along the pier, with its complete wing span above the deck.
+  for(const x of[44,62])box(base,0x354d64,x,6.75,-119,4,.9,11);
   // Two distant freighters: split engine banks, projecting bridge and cargo spine.
-  for(const [x,y,z,s]of [[-108,48,64,1],[123,72,128,.75]]){
+  for(const [x,y,z,s]of [[-108,8,64,1],[88,8,128,.75]]){
+    box(base,0x293c51,x,3,z,42,3,24);
+    box(base,0x354d64,x,-5,z,8,14,12);
+    // Two dock saddles reach the hull underside at every scale. Their bottom
+    // overlaps the pier; the engine crossmember remains visible at Low.
+    const keel=y-2*s;
+    for(const side of[-1,1])box(base,0x354d64,x+side*9*s,(4.4+keel)/2,z,3*s,keel-4.4+.12,6*s);
     box(base,0x53687e,x,y,z,33*s,4*s,8*s);
+    box(base,0x354d64,x-13*s,y,z,7*s,2*s,14*s);
     box(base,0xa4afb7,x-7*s,y+4*s,z,9*s,5*s,7*s);
     for(const sign of[-1,1]){
       box(base,0x23384c,x-15*s,y,z+sign*7*s,11*s,5*s,4*s);
-      box(base,0x68c7e5,x-20.6*s,y,z+sign*7*s,.3,2.2*s,2.4*s);
+      box(base,0x68c7e5,x-20.5*s,y,z+sign*7*s,.18*s,2.2*s,2.4*s);
     }
-    for(let j=0;j<4;j++)box(detail,j%2?0x917d62:0x768e9a,x+(j-1)*5*s,y+3*s,z,4*s,3*s,7*s);
-    for(let j=0;j<6;j++)box(fine,0xc9d8b4,x-10*s+j*4*s,y+5.9*s,z,1,.3,1);
+    // Cargo remains structural at Low. Each roof light sits directly on a
+    // container, rather than hanging above absent equipment at reduced detail.
+    for(let j=0;j<3;j++){
+      box(base,j%2?0x917d62:0x768e9a,x+j*5*s,y+3*s,z,4*s,3*s,7*s);
+      box(fine,0xc9d8b4,x+j*5*s,y+4.57*s,z,.85*s,.18*s,.85*s);
+    }
+    for(const sign of[-1,1])box(detail,0x68c7e5,x-7*s,y+4.6*s,z+sign*3.5*s,6*s,.55*s,.12*s);
   }
   // The west/north sightlines previously ended in stars alone. A low distant
   // habitat spine and two docked modules establish another district beyond
@@ -118,16 +133,28 @@ export function createPgOrbitalEnvironment() {
       add(base,new THREE.CylinderGeometry(6.3,6.3,1.2,12).rotateZ(Math.PI/2),0x293c51,x+side*11.5,y,z);
     box(base,0x354d64,x+8,y+6.2,z,6,2.2,7);
     box(base,0x1b2d43,x-8,y-5.5,z,7,3,8);
-    box(detail,0x6c8f9d,x,y+1.5,z+6.6,21,.5,.18);
-    for(let i=0;i<5;i++)box(detail,0x8c9b92,x-8+i*4,y+1.5,z+6.75,1.3,.35,.12);
-    box(fine,0xa5c7ba,x+9,y+14.7,z-2,.45,.25,.45);
+    box(detail,0x6c8f9d,x,y+1.5,z+5.55,21,.5,.32);
+    for(let i=0;i<5;i++)box(detail,0x8c9b92,x-8+i*4,y+1.5,z+5.73,1.3,.35,.12);
+
   }
-  box(base,0x273b51,-128,-9,-106,41,2,5,-.32);
+  // Continuous service trunks physically join the berths and habitat district.
+  // The west branch rises into the north trunk and overlaps both corners;
+  // these short elbows are structural, so quality changes cannot sever them.
+  box(base,0x273b51,-112,-12,-109,12,8,18);
+  box(base,0x273b51,65,-12,-119,12,8,10);
+  box(base,0x273b51,-112,-12,-16,12,8,176);
+  box(base,0x354d64,-112,-8,-96,9,12,12);
+  box(base,0x273b51,-129,-12,-116,46,8,9);
+  box(base,0x354d64,-146,-5,-116,9,17,9);
+  box(base,0x273b51,-24,-12,-119,176,8,10);
+  box(base,0x273b51,70,-12,4,12,8,254);
+  box(base,0x273b51,81,-12,128,34,8,12);
+  for(let z=-100;z<120;z+=12)box(detail,0xa5c7ba,64.03,-10,z,.18,1.2,4);
   // A recessed docking collar gives the foreground gantry a destination and
   // depth cue. It remains wholly beyond the competitive arena and horizon.
   box(base,0x23394f,75,-1,112,14,8,5);
-  box(detail,0x6b8a9a,75,1,114.6,10,.6,.18);
-  box(detail,0x162b40,75,-1,114.65,8,3,.18);
+  box(detail,0x6b8a9a,75,1,114.54,10,.6,.18);
+  box(detail,0x162b40,75,-1,114.54,8,3,.18);
   const batches:THREE.Mesh[]=[];
   for(const [name,list]of [["orbital-structural-silhouettes",base],["orbital-equipment",detail],["orbital-navigation-lights",fine]] as const){
     const geometry=mergeGeometries(list,false)!;for(const part of list)part.dispose();

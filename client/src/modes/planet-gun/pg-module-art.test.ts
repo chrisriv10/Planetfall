@@ -21,7 +21,7 @@ describe("PlanetGun cosmetic module sockets",()=>{
  });
  it("keeps both module apertures clear at the actual ADS sight height",()=>{
   const models=createPgPreviewModels();
-  const heights={pulse:.35,nova:.30,photon:.215,quasar:.30,rail:.37,comet:.265,helix:.23,arc:.35,prism:.35,orbit:.22};
+  const heights={pulse:.35,nova:.30,photon:.215,quasar:.30,rail:.37,comet:.265,helix:.23,arc:.35,prism:.35,orbit:.22,tandem:.32,manta:.29,anchor:.33};
   for(const weapon of Object.keys(PG_PREVIEW_MODELS)as PgWeaponId[]){const m=models.get(weapon);
    for(const module of ["reflex-array","precision-lens"]as const){m.modules.setModules([module]);m.root.updateMatrixWorld(true);
     for(const x of [-.025,0,.025]){

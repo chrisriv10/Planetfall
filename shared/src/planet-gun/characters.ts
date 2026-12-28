@@ -69,6 +69,16 @@ function freeze<T>(value:T):T {
 function ability(id:string,name:string,primitive:PgAbilityPrimitive,options:Partial<Omit<PgAbilityDefinition,"id"|"name"|"primitive">>):PgAbilityDefinition {
  return {id,name,primitive,durationMs:0,cooldownMs:12000,charges:1,recharge:"cooldown",radius:0,range:0,warningMs:0,target:"self",stacking:"strongest-only",lineOfSight:"activation",cleanup:["expiry","owner-death","round-reset","selection-change"],deployableHp:0,effect:{},...options};
 }
+// Slot 3 is independent of the ultimate. Keep costs, timing and targeting
+// visible to the same picker, action resolver and HUD as the base kit.
+export const PG_TECHNIQUES:Record<PgHeroId,PgAbilityDefinition>={
+ cairn:ability("cover-ally","Interpose","shield",{target:"ally",range:9,durationMs:2600,cooldownMs:12000,lineOfSight:"continuous",effect:{shieldCap:85}}),
+ kepler:ability("lift","Jump Well","field",{target:"ground",range:5,radius:2.6,durationMs:5000,cooldownMs:15000}),
+ cinder:ability("vent","Flash Burn","pulse",{target:"ground",range:8,radius:3.2,warningMs:650,durationMs:450,cooldownMs:9000,effect:{damage:55}}),
+ parallax:ability("echo","Echo Runner","recon",{range:10,durationMs:2600,cooldownMs:13000,deployableHp:30}),
+ solace:ability("purge","Clean Break","heal",{target:"ally",range:14,durationMs:2400,cooldownMs:13000}),
+ spindle:ability("reroute","Route Shield","shield",{target:"ally",range:14,durationMs:5500,cooldownMs:8500,lineOfSight:"continuous"}),
+};
 function silhouette(helmet:PgCharacterSilhouette["helmet"],shoulders:string,backpack:string,arms:string,legs:string,armor:string,secondary:string,emitter:string):PgCharacterSilhouette {
  return {helmet,shoulders,backpack,arms,legs,colors:{armor,secondary,emitter},teamMarkings:"shoulders-and-visor",preserveAtDistance:["helmet","shoulders","backpack","arms"]};
 }

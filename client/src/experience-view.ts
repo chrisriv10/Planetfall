@@ -11,6 +11,7 @@ export interface ExperienceViewCallbacks {
   closeGuide?(): void;
   dismissHint?(): void;
   skipGuide?(): void;
+  replayRun?():void;
   enableGuide?(): void;
   selectGuideFamily?(family: GameFamily): void;
   closeCareer?(): void;
@@ -78,7 +79,8 @@ export function createExperienceView(document: Document, callbacks: ExperienceVi
   const guideActions = element('div', 'experience-actions');
   const skipButton = button('Skip these hints', () => callbacks.skipGuide?.(), 'button button-quiet');
   const enableButton = button('Enable hints', () => callbacks.enableGuide?.(), 'button button-secondary');
-  guideActions.append(skipButton, enableButton);
+  const replayRun=button("Replay jump tip",()=>callbacks.replayRun?.(),"button button-secondary");
+  guideActions.append(skipButton, replayRun, enableButton);
   guide.panel.append(guideTabs, guideTitle, guideObjective, guideWin, guideFirst, guideColumns, mistakes, submodes, guideActions);
   const hintRoot = element('aside', 'experience-hint'); hintRoot.hidden = true;
   hintRoot.setAttribute('aria-label', 'Gameplay tip');
@@ -97,7 +99,9 @@ export function createExperienceView(document: Document, callbacks: ExperienceVi
   }
   function renderGuide(state: GuideState) {
     guideRoot.hidden = !state.open;
-    hintRoot.hidden = !state.hint || state.open;
+    hintRoot.hidden = !state.hint || state.open || (state.context.family==="planet-run" && state.context.phase!=="lobby");
+    replayRun.hidden=state.family!=="planet-run";
+    replayRun.disabled=!state.enabled;
     if (hintTitle.textContent !== (state.hint?.title ?? '')) hintTitle.textContent = state.hint?.title ?? '';
     if (hintText.textContent !== (state.hint?.text ?? '')) hintText.textContent = state.hint?.text ?? '';
     // Context updates during gameplay must not rebuild the hidden manual.

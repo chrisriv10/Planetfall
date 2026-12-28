@@ -1,9 +1,9 @@
 import type {PgLoadout,PgModuleId,PgWeaponId} from "./types.js";
 
-export const PG_PRIMARY_WEAPONS=["pulse","nova","photon","quasar","rail","helix","arc","prism"] as const;
+export const PG_PRIMARY_WEAPONS=["pulse","nova","photon","quasar","rail","helix","arc","prism","tandem","manta","anchor"] as const;
 export const PG_SECONDARY_WEAPONS=["comet","orbit"] as const;
 export interface PgModule {name:string;category:"optic"|"stability"|"energy"|"handling";description:string;weapons:readonly PgWeaponId[];}
-const allWeapons:readonly PgWeaponId[]=["pulse","nova","photon","quasar","rail","comet","helix","arc","prism","orbit"];
+const allWeapons:readonly PgWeaponId[]=[...PG_PRIMARY_WEAPONS,...PG_SECONDARY_WEAPONS];
 export const PG_MODULES:Record<PgModuleId,PgModule>={
  "reflex-array":{name:"Reflex Array",category:"optic",description:"Clear holographic aiming ring; unchanged handling.",weapons:allWeapons},
  "precision-lens":{name:"Precision Lens",category:"optic",description:"More magnification; +40ms ADS time.",weapons:allWeapons},

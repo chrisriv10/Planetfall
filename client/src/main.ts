@@ -1,3 +1,6 @@
+import {createSocialPanel} from "./social-panel";
+import {RaceAudio,royaleStage} from "./music-stages";
+import {installTouchPad,isTouchPlaying,type TouchScene} from "./touch-pad";
 import type {PgShowcaseLayerView} from "./modes/planet-gun/pg-character-showcase-layer";
 import {createControlsSettingsController} from "./controls-settings-controller";
 import {getBindingTokens,bindingTokenLabel,keyboardBindingToken,textInputOwnsBindings,type BindingAction,type BindingContext} from "./input-bindings";
@@ -23,6 +26,7 @@ import {buildRoomInvite,readRoomInvite} from "./room-invites";
 import {CAREER_ACHIEVEMENTS} from "@planetfall/shared";
 import {createModeWarningArt} from "./mode-warning-art";
 import { createPrUi } from "./modes/planet-run/pr-ui";
+import {PrFirstJump} from "./modes/planet-run/pr-first-jump";
 import type { PrRoomView, PrSnapshot } from "@planetfall/shared";
 import "./style.css";
 import "./shop-expanded.css";
@@ -91,8 +95,14 @@ async function sendPgModeAction(intent:PgModeUiAction):Promise<PgModeActionResul
 }
 
 pgModeUi.onAction=sendPgModeAction;pgModeUi.onConfigure=mode=>{account.preferences.storage.setItem(PG_MODE_PREFERENCE_KEY,mode);socket.emit("pg:room:configure",{mode});};pgModeUi.onMenuChange=open=>{captureUi(open||Boolean(activeOverlay()));};
-const modeWarning=createModeWarningArt();modeWarning.root.classList.add("overlay");if(!modeWarning.root.isConnected)document.body.append(modeWarning.root);
-let pendingFamily:GameFamily|null=null;let familyFocus:HTMLElement|null=null;
+const modeWarning=createModeWarningArt();
+const compactNotice=matchMedia("(max-width: 820px)");
+function placeModeNotice(){
+  if(compactNotice.matches)document.getElementById("home-intro")!.after(modeWarning.root);
+  else document.getElementById("home-screen")!.append(modeWarning.root);
+}
+compactNotice.addEventListener("change",placeModeNotice);
+placeModeNotice();
 const screens = {
   pgLobby:pgUi.lobby,pgHud:pgUi.hud,pgResults:pgUi.results,
   prLobby:prUi.lobby, prHud:prUi.hud, prResults:prUi.results,
@@ -184,6 +194,9 @@ const botDifficultyButtons: Record<BotDifficulty, HTMLButtonElement> = {
 };
 const shopOverlay = byId<HTMLElement>("shop-overlay");
 const shopGrid = byId("shop-grid");
+const shopOwnership = byId<HTMLSelectElement>("shop-ownership");
+const shopEmpty = byId("shop-empty");
+shopOwnership.addEventListener("change", renderShop);
 const shopCategories = byId("shop-categories");
 const shopProfile=document.createElement("div");shopProfile.className="shop-profile-identity";shopCategories.before(shopProfile);
 const shopFamilies=document.createElement("nav");shopFamilies.id="shop-families";shopFamilies.className="shop-categories";shopFamilies.setAttribute("aria-label","Cosmetic game family");shopCategories.before(shopFamilies);
@@ -256,6 +269,11 @@ const account = new AccountClient({
 const socket = createGameSocket(()=>account.credentials(), offlineServerUrl);
 account.attach(socket);
 const globalLeaderboard=createGlobalLeaderboardController(socket,open=>captureUi(open||Boolean(activeOverlay())));
+const social=createSocialPanel(socket,{
+  capture:open=>captureUi(open||Boolean(activeOverlay())),
+  canOpen:()=>!activeOverlay()&&!offlineGame,
+  join:(code,family)=>{codeInput.value=code;joinOrCreate("join",family);}
+});
 const homePresence=offlineGame ? null : createHomePresence(socket,byId("home-online-count"));
 homePresence?.setVisible(true);
 byId("ui").append(globalLeaderboard.root);
@@ -292,7 +310,7 @@ let pgLoading:Promise<void>|null=null;
 let prGame: import("./modes/planet-run/pr-game").PlanetRunGame|null=null;
 let prRoom:PrRoomView|null=null;
 let pendingPrSnapshot:PrSnapshot|null=null;
-let prAudioState={phase:"",countdown:0,status:"",checkpoint:0};
+const raceAudio=new RaceAudio();
 let prGameLoading:Promise<void>|null=null;
 let brGame: BrGame | null = null;
 let brGamePromise: Promise<BrGame> | null = null;
@@ -336,12 +354,14 @@ let brEventTimer=0;
 const brMiniTeammates = new Map<string, HTMLElement>();
 
 await game.init();
+const runLesson=new PrFirstJump();
 const playerGuide=createPlayerGuide();
 let experienceFocus:HTMLElement|null=null;
 let quickTimer:ReturnType<typeof setInterval>|undefined;
 const experienceView=createExperienceView(document,{
   cancel:()=>void leaveRoom(),
   startBots:()=>void socket.timeout(5000).emitWithAck("quick:bots").then(result=>{if(!result.ok)toast(result.error);},()=>toast("Couldn't start the match. Try again.")),
+  replayRun:()=>{runLesson.reset();playerGuide.reset("planet-run");playerGuide.close();},
   closeGuide:()=>playerGuide.close(),dismissHint:()=>playerGuide.dismissHint(),skipGuide:()=>playerGuide.skipFamily(playerGuide.getState().family),
   enableGuide:()=>playerGuide.setEnabled(!playerGuide.getState().enabled),selectGuideFamily:family=>playerGuide.open(family),closeCareer:closeCareer,
 }, offlineGame);
@@ -352,7 +372,7 @@ let guideState = playerGuide.getState();
 let firstActionCaptured = false;
 let classicCannonReady = false;
 let brGuidePlayer: BrPlayerState | null = null;
-let firstActionStage: "cannon" | "scrap" | BrPlayerState["deployment"] | null = null;
+let firstActionStage: "run-jump" | "run-success" | "cannon" | "scrap" | BrPlayerState["deployment"] | null = null;
 playerGuide.subscribe(state=>{
   guideState = state;
   experienceView.renderGuide(state);
@@ -370,15 +390,22 @@ function renderFirstAction(refresh = false): void {
     } else if (currentScreen === "brHud" && brMapOverlay.hidden && !guideState.completed["battle-royale"] && !guideState.firstActions["battle-royale"] &&
         brGuidePlayer?.alive && !brGuidePlayer.downed) {
       stage = brGuidePlayer.deployment;
+    } else if(currentScreen==="prHud"){
+      stage=runLesson.cue;
     }
   }
   if (!refresh && firstActionStage === stage) return;
   firstActionStage = stage;
   const method = game.getInputMethod();
-  const deploy = () => inputLabel("jump", method, "battle-royale");
-  const pickup = () => inputLabel("interact", method, "battle-royale");
-  const fire = () => inputLabel("fire", method);
+  const deploy = () => isTouchPlaying()?"Deploy":inputLabel("jump", method, "battle-royale");
+  const pickup = () => isTouchPlaying()?"Use":inputLabel("interact", method, "battle-royale");
+  const fire = () => isTouchPlaying()?"Fire":inputLabel("fire", method);
   switch (stage) {
+    case "run-success": return experienceView.renderFirstAction("Nice jump!");
+    case "run-jump": {
+      const key = inputLabel("jump", method, "planet-run");
+      return experienceView.renderFirstAction(isTouchPlaying()?"Tap Jump just before the edge.":key==="UNBOUND"?"Set Jump in Settings → Controls.":`Press ${key} just before the edge to jump.`);
+    }
     case "scrap": return experienceView.renderFirstAction("Collect Scrap, then stand beside your cannon.");
     case "cannon": {
       const key = fire();
@@ -467,6 +494,7 @@ if (offlineGame) {
   byId("br-fill-bots").closest<HTMLElement>("label")?.setAttribute("hidden", "");
   experienceButton("pass-home", "PLANET PASS", homeActions, openPass);
   const note = screens.home.querySelector<HTMLElement>(".service-note")!;
+  note.hidden=false;
   note.textContent = "Play with bots. Your progress stays on this PC.";
   quickButton.hidden = true;
   soloButton.classList.replace("button-secondary", "button-primary");
@@ -635,6 +663,7 @@ socket.on("br:room:state", (nextRoom) => { void applyBrRoom(nextRoom); });
 socket.on("br:match:snapshot", (snapshot) => {
   if (leaving || !brRoom || currentFamily !== "battle-royale") return;
   if (snapshot.localPlayer.id === playerId) {
+    game.audio.setRoyaleStage(royaleStage(snapshot));
     brGuidePlayer = snapshot.phase === "ship" || snapshot.phase === "combat" ? snapshot.localPlayer : null;
     // Only the server inventory confirms a weapon. Ammo, healing and failed swaps do not complete the lesson.
     if (brGuidePlayer && !guideState.firstActions["battle-royale"] &&
@@ -780,6 +809,8 @@ byId("pass-results").addEventListener("click", openPass);
 byId("pass-close").addEventListener("click", closePass);
 byId("settings-lobby").addEventListener("click", () => openSettings("screen"));
 addEventListener("keydown", (event) => {
+  if(social.root.open)return;
+  if(event.key==="Enter"&&!textInputOwnsBindings(event.target)&&document.pointerLockElement&&social.enabled()){event.preventDefault();social.open();return;}
   if(event.key==="Escape"&&(!experienceView.guideRoot.hidden||!experienceView.careerRoot.hidden)){
     event.preventDefault();game.consumeUiCancel();if(!experienceView.guideRoot.hidden)playerGuide.close();else closeCareer();return;
   }
@@ -797,7 +828,6 @@ addEventListener("keydown", (event) => {
   if((escape||menuToggle)&&pgCharacterSelection.visible){event.preventDefault();if(escape)game.consumeUiCancel();pgCharacterSelection.close();return;}
   if((escape||menuToggle)&&pgModeUi.menuOpen){event.preventDefault();if(escape)game.consumeUiCancel();pgModeUi.setMenuOpen(false);return;}
   if(event.key==="Escape"&&!pgKits.root.hidden){event.preventDefault();if(event.key==="Escape")game.consumeUiCancel();pgKits.close();return;}
-  if(event.key==="Escape"&&!modeWarning.root.hidden){event.preventDefault();if(event.key==="Escape")game.consumeUiCancel();closeModeWarning(false);return;}
   if((escape||matchesControlKey(event,"camera"))&&pgSiegeFeed.visible&&activeOverlay()===pgSiegeFeed.root){event.preventDefault();if(escape)game.consumeUiCancel();pgSiegeFeed.exit();return;}
   if(pause&&(currentFamily==="planet-run"&&currentScreen==="prHud"||currentFamily==="planet-gun"&&currentScreen==="pgHud")){
     event.preventDefault();if(escape)game.consumeUiCancel();togglePause();return;
@@ -858,23 +888,8 @@ settingsOpenButton.disabled = false; shopHomeButton.disabled = false;
 
 function requestFamilySelection(family:GameFamily):void {
   if(currentScreen!=="home"||activeOverlay()||joining||leaving)return;
-  const status=MODE_DEVELOPMENT[family];
-  if(!status.warning)return applyFamilySelection(family);
-  pendingFamily=family;familyFocus=document.activeElement as HTMLElement;
-  modeWarning.title.textContent=`${status.name} is in development`;
-  modeWarning.summary.textContent=status.summary;
-  modeWarning.stage.textContent=status.stage.toUpperCase();
-  modeWarning.meter.setAttribute("aria-label",`Development stage: ${status.stage}, ${status.maturity} of 5.`);
-  modeWarning.meter.replaceChildren(...Array.from({length:5},(_,i)=>{const pip=document.createElement("span");pip.className=i<status.maturity?"is-complete":"";pip.setAttribute("aria-hidden","true");return pip;}));
-  modeWarning.root.hidden=false;document.exitPointerLock?.();captureUi(true);focusFirst(modeWarning.root);
+  applyFamilySelection(family);
 }
-function closeModeWarning(accept:boolean):void {
-  const family=pendingFamily;pendingFamily=null;modeWarning.root.hidden=true;
-  captureUi(Boolean(activeOverlay()));familyFocus?.focus();familyFocus=null;
-  if(accept&&family)applyFamilySelection(family);
-}
-modeWarning.continueButton.addEventListener("click",()=>closeModeWarning(true));
-modeWarning.cancelButton.addEventListener("click",()=>closeModeWarning(false));
 function applyFamilySelection(family: GameFamily): void {
   selectedFamily = family;
   renderHomeBranding();
@@ -896,6 +911,10 @@ function applyFamilySelection(family: GameFamily): void {
 }
 
 function renderHomeBranding(): void {
+  const status=MODE_DEVELOPMENT[selectedFamily];
+  modeWarning.root.hidden=!status.warning;
+  modeWarning.title.textContent=status.name+" in development";
+  modeWarning.stage.textContent=status.stage.toUpperCase();
   const mode = selectedFamily === "planet-gun" ? selectedPgBrandMode ?? account.preferences.storage.getItem(PG_MODE_PREFERENCE_KEY) ?? "deathmatch"
     : selectedFamily === "planetfall" ? selectedClassicBrandMode : undefined;
   applyModeBranding(screens.home, byId("logo-title"), selectedFamily, mode);
@@ -945,7 +964,7 @@ function clearMembership():void {
   joining=false;
   const code=currentCode,family=currentFamily;
   sessionStorage.removeItem(family === "planet-gun" ? `planetfall:pg:${code}` : family === "planet-run" ? `planetfall:pr:${code}` : family === "battle-royale" ? `planetfall:br:${code}` : `planetfall:${code}`);
-  currentCode = ""; playerId = ""; room = null; brRoom = null; prRoom=null;pendingPrSnapshot=null;
+  currentCode = ""; playerId = ""; room = null; brRoom = null; prRoom=null;pendingPrSnapshot=null;runLesson.reset();
   pgGame?.deactivate();pgGame?.reset();pgRoom=null;pendingPgSnapshot=null;setPgScoreboard(false);
   prGame?.deactivate();prGame?.reset();
   pendingBrLoot = []; pendingBrCrates = [];
@@ -1590,17 +1609,35 @@ function renderShop(): void {
   const previewing = !member && (!offlineGame || !me);
   const identityName=document.createElement("strong");identityName.dataset.identityName="";identityName.textContent=`${member?.name??(nameInput.value.trim()||"PILOT")} · LEVEL ${me?.sessionLevel??1}`;shopProfile.replaceChildren(identityName);applyIdentityCosmeticPresentation(shopProfile,me?.equippedCosmetics);
   byId("shop-balance").textContent = String(me?.fallbucks ?? 0);
-  shopNote.hidden = !previewing;
+  shopNote.hidden = !previewing && !offlineGame;
+  shopNote.textContent = offlineGame ? "Offline purchases and rewards stay on this device." : "JOIN A ROOM TO EARN AND SPEND FALLBUCKS";
   const categories: { id: CosmeticCategory; label: string }[] = [
     { id: "suit", label: "SUITS" }, { id: "trail", label: "TRAILS" }, { id: "emote", label: "EMOTES" }, { id: "victory", label: "VICTORY" },{id:"planet",label:"PLANETS"},{id:"weapon-skin",label:"WEAPON FINISHES"},{id:"calling-card",label:"CALLING CARDS"},{id:"emblem",label:"EMBLEMS"}
   ];
-  shopFamilies.replaceChildren(...(["all","planetfall","battle-royale","planet-run","planet-gun"] as const).map(family=>{const button=document.createElement("button");button.type="button";button.textContent=family==="all"?"ALL":cosmeticFamilyLabels[family];button.classList.toggle("selected",shopFamilyFilter===family);button.setAttribute("aria-pressed",String(shopFamilyFilter===family));button.addEventListener("click",()=>{shopFamilyFilter=family;renderShop();});return button;}));
-  if (!categories.some((category) => category.id === shopCategory)) shopCategory = "suit";
-  shopCategories.replaceChildren(...categories.map(({ id, label }) => {
-    const button = document.createElement("button"); button.textContent = label; button.classList.toggle("selected", shopCategory === id);
-    button.addEventListener("click", () => { shopCategory = id; renderShop(); }); return button;
+  shopFamilies.replaceChildren(...(["all","planetfall","battle-royale","planet-run","planet-gun"] as const).map(family=>{const button=document.createElement("button");button.type="button";button.textContent=family==="all"?"ALL":cosmeticFamilyLabels[family];button.classList.toggle("selected",shopFamilyFilter===family);button.setAttribute("aria-pressed",String(shopFamilyFilter===family));button.addEventListener("click",()=>{shopFamilyFilter=family;renderShop();shopFamilies.querySelector<HTMLButtonElement>(".selected")?.focus({preventScroll:true});});return button;}));
+  const inventory=SHOP_CATALOG.filter(item=>!item.passLevel&&(shopFamilyFilter==="all"||cosmeticCompatible(item,shopFamilyFilter)));
+  const populated=categories.filter(category=>inventory.some(item=>item.category===category.id));
+  if (!populated.some(category=>category.id===shopCategory)) shopCategory=populated[0]?.id??"suit";
+  shopCategories.replaceChildren(...populated.map(({ id, label }) => {
+    const button = document.createElement("button"); button.textContent = label; button.classList.toggle("selected", shopCategory === id); button.setAttribute("aria-pressed",String(shopCategory===id));
+    button.addEventListener("click", () => { shopCategory = id; renderShop();shopCategories.querySelector<HTMLButtonElement>(".selected")?.focus({preventScroll:true}); }); return button;
   }));
-  shopGrid.replaceChildren(...SHOP_CATALOG.filter((item) => item.category === shopCategory && !item.passLevel && (shopFamilyFilter==="all"||cosmeticCompatible(item,shopFamilyFilter))).map((item) => {
+  const visible = inventory.filter(item => {
+    if (item.category !== shopCategory) return false;
+    const owns = me?.ownedCosmetics.includes(item.id) ?? false;
+    switch (shopOwnership.value) {
+      case "owned": return owns;
+      case "equipped": return owns && item.category !== "emote" && me?.equippedCosmetics[item.category] === item.id;
+      case "available": return !owns && (me?.fallbucks ?? 0) >= item.price;
+      case "locked": return !owns && (me?.fallbucks ?? 0) < item.price;
+      default: return true;
+    }
+  });
+  shopEmpty.hidden = visible.length > 0;
+  shopEmpty.textContent = visible.length ? "" : shopCategory === "emote" && shopOwnership.value === "equipped"
+    ? "Owned emotes are ready to use without equipping them."
+    : "No matching items in this category. Choose All items to see the full selection.";
+  shopGrid.replaceChildren(...visible.map((item) => {
     const card = document.createElement("article"); card.className = "shop-item";
     card.classList.toggle("planet-item", item.category === "planet");
     card.style.setProperty("--item-color", item.color ?? (item.category === "emote" ? "#ff8bd9" : "#70f5ff"));
@@ -1725,7 +1762,34 @@ document.addEventListener("visibilitychange", () => {
   qualitySampleAt = performance.now();
   autoQuality.sample(0, false);
 });
+const touchPad=installTouchPad(canvas,action=>{
+  if(action==="pause")togglePause();
+  if(action==="scoreboard"&&currentScreen==="pgHud")setPgScoreboard(true);
+  if(action==="buyMenu"&&currentScreen==="pgHud")togglePgModeMenu();
+});
+function touchScene():TouchScene|null{
+  if(firstActionCaptured||!socket.connected)return null;
+  if(currentScreen==="prHud"&&pendingPrSnapshot?.phase==="running"){
+    const me=pendingPrSnapshot.players.find(p=>p.id===playerId);
+    return me?{family:"planet-run",state:me.status==="active"?"play":"spectator"}:null;
+  }
+  if(currentScreen==="pgHud"&&pendingPgSnapshot&&["playing","overtime"].includes(pendingPgSnapshot.phase)){
+    const me=pendingPgSnapshot.players.find(p=>p.id===playerId),m=pendingPgSnapshot.mode;
+    const scout=m?.id==="planetsiege"&&m.pilots[playerId]?.controllingDrone;
+    return me?{family:"planet-gun",mode:m?.id??"deathmatch",state:scout?"scout":me.hp>0?"play":"spectator"}:null;
+  }
+  if(currentScreen==="brHud"&&brGuidePlayer&&brMapOverlay.hidden){
+    return {family:"battle-royale",state:!brGuidePlayer.alive?"spectator":brGuidePlayer.vehicleId?"vehicle":["attached","freefall","chute"].includes(brGuidePlayer.deployment)?"drop":"play"};
+  }
+  if(currentScreen==="hud"&&room?.phase==="playing")return {family:"planetfall",state:room.players.find(p=>p.id===playerId)?.alive?"play":"spectator"};
+  return null;
+}
 function sampleAutoQuality(now: number): void {
+  if(navigator.maxTouchPoints||isTouchPlaying()){
+    const prior=isTouchPlaying();
+    touchPad.show(touchScene());
+    if(prior!==isTouchPlaying())renderFirstAction(true);
+  }
   if(import.meta.env.DEV&&prGame&&now-prDiagnosticAt>=500){
     prDiagnosticAt=now;let output=document.getElementById("pr-dev-state");if(!output){output=document.createElement("output");output.id="pr-dev-state";output.hidden=true;document.body.append(output);}output.textContent=JSON.stringify(prGame.debugState());
   }
@@ -1788,7 +1852,7 @@ function closePause(): void {
   pauseOverlay.hidden = true;
   captureUi(Boolean(activeOverlay()));
   const gameplay = currentScreen === "hud" && (room?.phase === "playing" || room?.phase === "overtime") || currentScreen === "brHud" && (brRoom?.phase === "ship" || brRoom?.phase === "combat");
-  if (gameplay && !activeOverlay() && (currentFamily === "battle-royale" ? brGame?.getInputMethod() : game.getInputMethod()) === "keyboard") void canvas.requestPointerLock().catch(() => undefined);
+  if (gameplay && !isTouchPlaying() && !activeOverlay() && (currentFamily === "battle-royale" ? brGame?.getInputMethod() : game.getInputMethod()) === "keyboard") void canvas.requestPointerLock().catch(() => undefined);
 }
 
 function renderInputUi(method: InputMethod): void {
@@ -1890,7 +1954,6 @@ function navigateUi(action: "up" | "down" | "left" | "right" | "confirm" | "back
     if(pgStrikeBuy.visible){pgStrikeBuy.close();return;}
     if(pgCharacterSelection.visible){pgCharacterSelection.close();return;}
     if(pgUi.scoreboardVisible)return setPgScoreboard(false);
-    if(!modeWarning.root.hidden)return closeModeWarning(false);
     if (!brInventoryOverlay.hidden) return toggleBrInventory(false);
     if (!brMapOverlay.hidden) return toggleBrMap(false);
     if (!shopOverlay.hidden) return closeShop();
@@ -1936,7 +1999,7 @@ function focusFirst(root: HTMLElement): void {
 }
 
 function focusableElements(root:HTMLElement):HTMLElement[]{return [...root.querySelectorAll<HTMLElement>("button:not([disabled]):not([hidden]), input:not([disabled]):not([hidden]), select:not([disabled]):not([hidden]), summary, [tabindex]:not([tabindex='-1'])")].filter(element=>element.offsetParent!==null);}
-function activeOverlay():HTMLElement|null{return !experienceView.guideRoot.hidden?experienceView.guideRoot:!experienceView.careerRoot.hidden?experienceView.careerRoot:!globalLeaderboard.root.hidden?globalLeaderboard.root:!account.panel.root.hidden?account.panel.root:pgStrikeBuy.visible?pgStrikeBuy.root:pgCharacterSelection.visible?pgCharacterSelection.root:pgModeUi.menuOpen?pgModeUi.hudRoot.querySelector<HTMLElement>(".pg-mode-menu"):!pgKits.root.hidden?pgKits.root:pgUi.scoreboardVisible?byId("pg-scoreboard"):!modeWarning.root.hidden?modeWarning.root:!brQuickPlay.hidden?brQuickPlay:!brInventoryOverlay.hidden?brInventoryOverlay:!brMapOverlay.hidden?brMapOverlay:!shopOverlay.hidden?shopOverlay:!passOverlay.hidden?passOverlay:!settingsOverlay.hidden?settingsOverlay:!pauseOverlay.hidden?pauseOverlay:pgSiegeFeed.visible?pgSiegeFeed.root:null;}
+function activeOverlay():HTMLElement|null{return social.root.open?social.root:!experienceView.guideRoot.hidden?experienceView.guideRoot:!experienceView.careerRoot.hidden?experienceView.careerRoot:!globalLeaderboard.root.hidden?globalLeaderboard.root:!account.panel.root.hidden?account.panel.root:pgStrikeBuy.visible?pgStrikeBuy.root:pgCharacterSelection.visible?pgCharacterSelection.root:pgModeUi.menuOpen?pgModeUi.hudRoot.querySelector<HTMLElement>(".pg-mode-menu"):!pgKits.root.hidden?pgKits.root:pgUi.scoreboardVisible?byId("pg-scoreboard"):!brQuickPlay.hidden?brQuickPlay:!brInventoryOverlay.hidden?brInventoryOverlay:!brMapOverlay.hidden?brMapOverlay:!shopOverlay.hidden?shopOverlay:!passOverlay.hidden?passOverlay:!settingsOverlay.hidden?settingsOverlay:!pauseOverlay.hidden?pauseOverlay:pgSiegeFeed.visible?pgSiegeFeed.root:null;}
 
 function setGameMode(mode: GameMode): void {
   if (!room || room.hostId !== playerId || room.phase !== "lobby" || room.gameMode === mode) return;
@@ -1946,6 +2009,8 @@ function setGameMode(mode: GameMode): void {
 
 function showScreen(name: keyof typeof screens): void {
   const previousScreen=currentScreen;
+  if(name!==previousScreen)social.root.close();
+  social.setScreen(name);
   homePresence?.setVisible(name==="home");
   if(name!=="home")globalLeaderboard.close();
   if(name!==currentScreen){pgCharacterSelection.close(false);pgStrikeBuy.close(false);}
@@ -1972,6 +2037,8 @@ function showScreen(name: keyof typeof screens): void {
     document.exitPointerLock?.();
     byId("br-scope-overlay").hidden = true;
   }
+  if(name==="prLobby"||name==="home"){raceAudio.reset();game.audio.setRunStage("preview");}
+  if(name==="brLobby"||name==="brResults")game.audio.setRoyaleStage(name==="brLobby"?"preview":"results");
   game.audio.setMusicScene(musicSceneForScreen(name));
   for (const [key, screen] of Object.entries(screens)) {screen.inert=key!==name;screen.classList.toggle("active", key === name);}
   const brScreen = name === "brLobby" || name === "brHud" || name === "brResults";
@@ -2069,7 +2136,7 @@ function applyPrRoom(next:PrRoomView):void {
   }else {
     game.setActive(false);brGame?.deactivate();
     if(!prGame&&!prGameLoading)prGameLoading=import("./modes/planet-run/pr-game").then(({PlanetRunGame})=>{
-      prGame=new PlanetRunGame(game.renderer,canvas,socket,s=>prUi.renderSnapshot(s,playerId),kind=>kind==="jump"?game.audio.jump():game.audio.prCue(kind));prGame.setSettings(runtimeSettings());
+      prGame=new PlanetRunGame(game.renderer,canvas,socket,s=>prUi.renderSnapshot(s,playerId),kind=>kind==="jump"?game.audio.jump():game.audio.prCue(kind));prGame.onJumpAttempt=sequence=>runLesson.input(sequence);prGame.setSettings(runtimeSettings());
       if(import.meta.env.DEV)Object.defineProperty(window,"__PLANETFALL_PR_DEBUG__",{value:()=>prGame?.debugState(),configurable:true});
       if(currentFamily==="planet-run"&&prRoom?.phase!=="lobby"){prGame.activate(playerId);if(pendingPrSnapshot)prGame.applySnapshot(pendingPrSnapshot);}
     }).finally(()=>{prGameLoading=null;});
@@ -2078,14 +2145,16 @@ function applyPrRoom(next:PrRoomView):void {
   }
 }
 socket.on("pr:room:state",applyPrRoom);
-socket.on("pr:match:snapshot",s=>{if(currentFamily!=="planet-run")return;const me=s.players.find(p=>p.id===playerId),countdown=Math.ceil((s.phaseEndsAt-s.serverTime)/1000);
-  if(s.phase==="countdown"&&(prAudioState.phase!==s.phase||prAudioState.countdown!==countdown))game.audio.prCue("countdown");
-  if(s.phase==="running"&&prAudioState.phase!=="running")game.audio.prCue("go");
-  if(s.phase!=="results"&&me&&me.status!==prAudioState.status&&me.status!=="active")game.audio.prCue(me?.status==="qualified"?"qualify":"eliminate");
-  if(me&&me.checkpoint>prAudioState.checkpoint)game.audio.prCue("checkpoint");
-  if(s.phase==="results"&&prAudioState.phase!=="results")game.audio.result(s.winnerId===playerId);
-  prAudioState={phase:s.phase,countdown,status:me?.status??"",checkpoint:me?.checkpoint??0};
+socket.on("pr:match:snapshot",s=>{if(currentFamily!=="planet-run")return;const me=s.players.find(p=>p.id===playerId);
+  const mix=raceAudio.next(s,me);
+  if(mix){
+    game.audio.setRunStage(mix.stage);
+    if(mix.cue)game.audio.prCue(mix.cue);
+    if(mix.won!==undefined)game.audio.result(mix.won);
+  }
   if(s.roundId!==pendingPrSnapshot?.roundId||s.phase!==pendingPrSnapshot?.phase)game.audio.setPrAmbience(s.phase==="results"?null:s.roundId);
+  if(runLesson.update(s,me,guideState.enabled&&!guideState.completed["planet-run"]&&!guideState.open&&!firstActionCaptured))playerGuide.skipFamily("planet-run");
+  renderFirstAction();
   pendingPrSnapshot=s;prGame?.applySnapshot(s);});
 socket.on("pr:tiles:delta",d=>{if(currentFamily==="planet-run")prGame?.applyTiles(d);});
 socket.on("pr:error",p=>toast(p.message));
@@ -2106,7 +2175,7 @@ if(import.meta.env.DEV){
   for(const view of["player","start","hazard","center","landmark","finish","oblique"]as const){const button=document.createElement("button");button.textContent=view;button.dataset.prView=view;button.addEventListener("click",()=>prGame?.setReviewView(view==="player"?null:view));cameras.append(button);}cameras.append(createDevCanvasRecording(canvas,()=>{const s=prGame?.debugState();return `pr-${s?.roundId}-${s?.players}`;}));prUi.hud.append(cameras);
 }
 
-function setPgScoreboard(show:boolean):void{pgUi.showScoreboard(show);captureUi(show||Boolean(activeOverlay()));if(show)byId("pg-scoreboard-close").focus();}
+function setPgScoreboard(show:boolean):void{pgUi.showScoreboard(show);captureUi(show||Boolean(activeOverlay()));if(show){byId("pg-scoreboard").scrollTop=0;byId("pg-scoreboard-close").focus({preventScroll:true});}}
 function applyPgRoom(next:PgRoomView):void {
  if(currentFamily!=="planet-gun"||next.code!==currentCode)return;pgRoom=next;pgActionSequence=Math.max(pgActionSequence,next.lastActionSequence??0);pgUi.render(next,playerId);pgStartingSide.render(next,playerId);pgModeUi.render(next,playerId,next.phase==="lobby"?null:pendingPgSnapshot?.mode);pgCharacterSelection.update();pgStrikeBuy.update();pgSiegeFeed.update();
  selectedPgBrandMode = next.configuration.mode ?? "deathmatch";
@@ -2119,6 +2188,7 @@ function applyPgRoom(next:PgRoomView):void {
 }
 socket.on("pg:room:state",applyPgRoom);
 socket.on("pg:match:snapshot",s=>{if(currentFamily!=="planet-gun")return;if(pgRoom)for(const state of s.players){const existing=pgRoom.players.find(p=>p.id===state.id);if(existing)Object.assign(existing,state);}pgActionSequence=Math.max(pgActionSequence,s.mode?.controls?.[playerId]?.lastActionSequence??0);pendingPgSnapshot=s;if(import.meta.env.DEV&&s.mode){let pilots=byId("pg-dev-pilots");if(!pilots){pilots=document.createElement("div");pilots.id="pg-dev-pilots";byId("pg-dev-review").append(pilots);}const signature=s.players.map(p=>p.id+":"+s.mode?.pilots[p.id]?.characterId).join("|");if(signature!==pgPilotReviewSignature){pgPilotReviewSignature=signature;pilots.replaceChildren(...s.players.filter(p=>s.mode?.pilots[p.id]?.characterId).map(p=>{const b=document.createElement("button");b.dataset.pgPilot=p.id;b.textContent=s.mode!.pilots[p.id].characterId??p.name;b.addEventListener("click",()=>pgGame?.setReviewPilot(p.id));return b;}));}}
+ if(s.mode?.id==="planetwatch"&&s.mode.pilots[playerId])touchPad.watchTimers(s.mode.pilots[playerId],s.serverTime);
  pendingPgSnapshot=s;if(s.phase==="results")pgModeUi.setMenuOpen(false);pgGame?.applySnapshot(s);if(s.phase==="results"&&currentScreen!=="pgResults")showScreen("pgResults");});
 socket.on("pg:combat:shot",s=>{if(currentFamily==="planet-gun")pgGame?.applyShot(s);});
 socket.on("pg:error",p=>{if(pgRoom?.phase==="lobby"){pgUi.render(pgRoom,playerId);pgStartingSide.render(pgRoom,playerId);}toast(p.message);});
@@ -2132,11 +2202,13 @@ byId("pg-loadout").addEventListener("change",()=>pgKits.selectPrimaryLegacy(byId
 byId("pg-edit-kits").addEventListener("click",openPgKits);
 byId("pause-kits").addEventListener("click",openPgKits);
 byId("pg-scoreboard-toggle").addEventListener("click",()=>setPgScoreboard(true));byId("pg-scoreboard-close").addEventListener("click",()=>setPgScoreboard(false));
-if(import.meta.env.DEV){Object.defineProperty(window,"__PLANETFALL_PG_DEBUG__",{value:()=>pgGame?.debugState(),configurable:true});setInterval(()=>{if(!pgGame)return;let output=byId("pg-dev-state");if(!output){output=document.createElement("output");output.id="pg-dev-state";output.hidden=true;document.body.append(output);}output.textContent=JSON.stringify(pgGame.debugState());},500);}
+if(import.meta.env.DEV){Object.defineProperty(window,"__PLANETFALL_PG_DEBUG__",{value:(includeTrace=false)=>pgGame?.debugState(includeTrace),configurable:true});setInterval(()=>{if(!pgGame)return;let output=byId("pg-dev-state");if(!output){output=document.createElement("output");output.id="pg-dev-state";output.hidden=true;document.body.append(output);}output.textContent=JSON.stringify(pgGame.debugState());},500);}
 
 if(import.meta.env.DEV){const review=document.createElement("details");review.id="pg-dev-review";review.style.cssText="position:absolute;top:120px;left:16px;pointer-events:auto;font-size:11px;background:#08162be0;max-width:190px";const title=document.createElement("summary");title.textContent="DEV · MAP REVIEW";review.append(title);for(const name of ["player","overhead","solar","void","center","left","right","upper","wallRun","westInterior","eastInterior","serviceInterior","habitatSuite","oblique","orbit","crowd3","crowd6"]as const){const b=document.createElement("button");b.textContent=name;b.dataset.pgView=name;b.addEventListener("click",()=>pgGame?.setReviewView(name==="player"?null:name));review.append(b);}for(const enabled of [false,true]){const b=document.createElement("button");b.textContent=enabled?"Batched pilots":"Original pilots";b.dataset.pgBatching=String(enabled);b.addEventListener("click",()=>pgGame?.setPilotBatching(enabled));review.append(b);}review.append(createDevCanvasRecording(canvas,()=>`pg-${pgGame?.debugState().players}`));pgUi.hud.append(review);}
 
 bindingSettings.useStorage(account.preferences.storage);
+// The offline launcher can observe page load before the renderer finishes initializing.
+if (offlineGame) document.body.dataset.offlineConnecting = 'true';
 account.start();
 const invited=offlineGame ? null : readRoomInvite(location.href);
 if(invited){

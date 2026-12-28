@@ -38,6 +38,22 @@ describe("PlanetZombies authority",()=>{
   expect(g.mode.botGoal(g.p,1)).toEqual(expected.position);
  });
 
+ it("splits support between separated humans and sends a single reachable rescuer",()=>{
+  const {mode,players,p}=setup(4);
+  const [,ally,a,b]=[...players.values()];
+  p.position={...PG_OBJECTIVES.power};
+  mode.action(p,{kind:"interact",targetId:"power",held:true,sequence:1,lifeId:p.lifeId},1000);mode.update(0,3000);
+  p.position={x:0,y:0,z:24};ally.position={x:0,y:0,z:8};
+  a.position={...p.position};b.position={...ally.position};
+  for(const bot of [a,b]){bot.isBot=true;Object.assign(internals(mode).pilots.get(bot.id)!,{primaryUnlocked:true,upgrade:3,points:0});}
+  for(const [bot,human]of [[a,p],[b,ally]]){
+   const goal=mode.botGoal(bot,3001)!;
+   expect(Math.hypot(goal.x-human.position.x,goal.z-human.position.z)).toBeLessThan(4);
+  }
+  internals(mode).pilots.get(p.id)!.life="downed";
+  expect(mode.botGoal(a,3002)).toEqual(p.position);
+  expect(mode.botGoal(b,3002)).not.toEqual(p.position);
+ });
  it("assigns distinct clear escort goals while retaining rescue priority",()=>{
   const {mode,players,p,world}=setup(4);p.position={x:-20.041755,y:0,z:-3.589629};
   p.position={...PG_OBJECTIVES.power};mode.action(p,{kind:"interact",targetId:"power",held:true,sequence:1,lifeId:p.lifeId},1000);mode.update(0,3000);

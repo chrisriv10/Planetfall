@@ -24,6 +24,20 @@ class Owner {active:Element|null=null;created=0;createElement(tag:string){this.c
 function setup(){const owner=new Owner(),screen=createPgCharacterSelectionScreen(owner as unknown as Document);return {owner,screen,root:screen.root as unknown as Element};}
 const base=():PgCharacterSelectionView=>({mode:"planetwatch",side:"attack",catalog:Object.values(PG_HEROES),draftId:"cairn",selectedId:null,primary:"photon",team:[{id:"me",name:"Pilot",characterId:null,ready:false,local:true}],reserved:new Map(),phaseLabel:"Choose your hero",secondsLeft:20,canConfirm:true,reason:"",pending:false});
 describe("dedicated character selection presentation",()=>{
+ it("keeps equipment summaries visible and expands facts without stale binding hints",()=>{
+  const {screen,root}=setup(),view=base();screen.render(view);
+  expect(root.find("pg-selection-reason").hidden).toBe(true);
+  expect(root.find("pg-selection-confirm").attrs.get("aria-label")).toBe("Confirm Cairn");
+  const details=root.find("pg-selection-details");
+  expect(details.children[1].children[0].textContent).toBe("ABILITY");
+  expect(details.children[1].children[2].textContent).toBeTruthy();
+  expect(details.children[1].find("pg-selection-facts").tag).toBe("details");
+  screen.render({...view,controls:{ability1:"Mouse 4",ability2:"UNBOUND",ultimate:"T"}});
+  expect(details.children[1].children[0].textContent).toBe("Mouse 4 · ABILITY");
+  expect(details.children[2].children[0].textContent).toBe("ABILITY");
+  expect(details.children[3].children[0].textContent).toBe("T · ULTIMATE");
+  screen.dispose();
+ });
  it("keeps drafting separate from confirmation and obeys authority/pending",()=>{
   const {screen,root}=setup(),view=base();expect(root.hidden).toBe(true);expect(root.parent).toBe(null);expect(root.attrs.get("aria-modal")).toBe("true");screen.render(view);
   const draft=vi.fn(),confirm=vi.fn();screen.onDraft=draft;screen.onConfirm=confirm;

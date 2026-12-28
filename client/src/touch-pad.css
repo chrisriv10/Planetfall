@@ -1,0 +1,163 @@
+/* Presentation only. Visibility, gestures and held states belong to the caller. */
+#touch-pad {
+  --touch-scale: 1;
+  --touch-size: 52px;
+  --touch-gap: 7px;
+  --touch-edge: 14px;
+  --touch-bottom: 122px;
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  color: #eaf5ff;
+  font-family: inherit;
+}
+#touch-pad[hidden], #touch-pad [hidden] { display: none !important; }
+#touch-pad .touch-stick {
+  position: absolute;
+  left: max(var(--touch-edge), env(safe-area-inset-left));
+  bottom: calc(var(--touch-bottom) + env(safe-area-inset-bottom));
+  width: 112px;
+  height: 112px;
+  box-sizing: border-box;
+  border: 1px solid #c4e6ff62;
+  border-radius: 50%;
+  background: radial-gradient(circle, #8dcced0d 0 38%, #091c304f 39% 68%, #c4e6ff12 69%);
+  box-shadow: inset 0 0 0 9px #06101c20, 0 2px 12px #0002;
+  pointer-events: auto;
+  touch-action: none;
+  transform: scale(var(--touch-scale));
+  transform-origin: bottom left;
+}
+#touch-pad .touch-stick i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border: 1px solid #d4efff9c;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: #91cae75c;
+  box-shadow: 0 2px 8px #0005, inset 0 1px 0 #effaff55;
+  pointer-events: none;
+}
+#touch-pad .touch-actions {
+  position: absolute;
+  right: max(var(--touch-edge), env(safe-area-inset-right));
+  bottom: calc(var(--touch-bottom) + env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: repeat(3, var(--touch-size));
+  gap: var(--touch-gap);
+  align-items: center;
+  transform: scale(var(--touch-scale));
+  transform-origin: bottom right;
+}
+#touch-pad button {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  width: var(--touch-size);
+  height: var(--touch-size);
+  margin: 0;
+  padding: 3px;
+  border: 1px solid #b7d7ec68;
+  border-radius: 50%;
+  background: #07182ca8;
+  color: #eaf5ff;
+  box-shadow: inset 0 1px 0 #f2faff16, 0 2px 8px #0003;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: .01em;
+  text-align: center;
+  text-transform: uppercase;
+  text-shadow: 0 1px 2px #000b;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+}
+#touch-pad .touch-actions button:first-child {
+  border: 2px solid #9cecffb3;
+  background: #255c7799;
+  color: #fff;
+  box-shadow: inset 0 0 0 3px #061a2b5c, 0 2px 10px #0004;
+}
+#touch-pad button.held, #touch-pad .touch-actions button:first-child.held {
+  background: #84d9f5c9;
+  border-color: #e0faff;
+  color: #061c2b;
+  text-shadow: none;
+  box-shadow: inset 0 0 0 3px #e0faff3d;
+}
+#touch-pad .touch-stick.held { border-color: #c3f4ff; background-color: #4c9bb32b; }
+#touch-pad button:focus-visible, #touch-pad .touch-stick:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+#touch-pad button:disabled { opacity: .4; cursor: default; }
+#touch-pad .touch-utilities {
+  position: absolute;
+  top: max(var(--touch-edge), env(safe-area-inset-top));
+  left: max(var(--touch-edge), env(safe-area-inset-left));
+  display: grid;
+  grid-template-columns: repeat(2, 46px);
+  gap: 5px;
+  transform: scale(var(--touch-scale));
+  transform-origin: top left;
+}
+#touch-pad .touch-utilities button { width: 46px; height: 44px; border-radius: 9px; font-size: 9px; background: #091a2cc2; }
+#touch-pad[data-family="planet-run"] { --touch-bottom: 40px; }
+#touch-pad[data-family="planetfall"] { --touch-bottom: 104px; }
+@media (min-width: 900px) and (min-height: 600px) {
+  #touch-pad { --touch-edge: 26px; --touch-size: 60px; --touch-gap: 10px; --touch-bottom: 132px; }
+  #touch-pad .touch-stick { width: 128px; height: 128px; }
+}
+@media (max-height: 420px) and (orientation: landscape) {
+  #touch-pad { --touch-size: 46px; --touch-gap: 5px; --touch-edge: 10px; --touch-bottom: 104px; }
+  #touch-pad .touch-stick { width: 96px; height: 96px; }
+  #touch-pad .touch-utilities { grid-template-columns: repeat(4, 44px); gap: 4px; }
+  #touch-pad .touch-utilities button { width: 44px; height: 44px; }
+  #touch-pad[data-family="planet-run"] { --touch-bottom: 24px; }
+}
+@media (prefers-contrast: more) {
+  #touch-pad button, #touch-pad .touch-utilities button { background: #07182ce8; border-color: #eaf5ff; }
+  #touch-pad .touch-stick { border-color: #eaf5ff; }
+}
+
+canvas.touch-look{touch-action:none;-webkit-touch-callout:none;user-select:none}
+.touch-playing #pr-controls,.touch-playing .pg-capture-hint{display:none}
+
+.touch-playing #pr-hud .pr-hud-top {padding-left:56px;gap:6px;}
+.touch-playing #pr-hud .pr-hud-objective,.touch-playing #pr-hud .pr-hud-stats {padding:6px 9px;max-width:48%;gap:6px;}
+.touch-playing #pr-hud #pr-objective,.touch-playing #pr-hud #pr-leave-game {display:none}
+.touch-playing #pr-hud #pr-player-status {font-size:11px;padding:5px 9px}
+.touch-playing #pr-hud .pr-hud-bottom {justify-content:center;bottom:8px;left:0;right:0}
+.touch-playing #pr-hud #pr-round-name {font-size:14px;margin:2px 0;}
+.touch-playing #pr-hud #pr-timer {font-size:18px}
+.touch-playing #pr-hud #pr-qualification,.touch-playing #pr-hud #pr-round-number {font-size:10px;letter-spacing:0}
+.touch-playing #pr-hud.active~.experience-first-action {max-width:200px}
+@media(max-width:500px){.touch-playing #pr-hud #pr-round-number{display:none}}
+
+.touch-playing #pg-hud .pg-edge-controls,.touch-playing #pg-hud .pg-mode-help,
+.touch-playing #br-map-button{display:none}
+.touch-playing #pg-hud .pg-mode-hud:not(:has(.pg-mode-menu:not([hidden]))) {
+ left:50%;top:5px;transform:translateX(-50%);width:min(44vw,320px);padding:4px 8px;max-height:25dvh;
+}
+.touch-playing #pg-hud .pg-mode-hud > .pg-mode-abilities { display:none }
+.touch-playing #pg-hud .pg-mode-presentation .pg-mode-title,
+.touch-playing #pg-hud .pg-mode-presentation .pg-mode-status {display:none}
+.touch-playing #pg-hud .pg-mode-presentation .pg-mode-objective {margin:1px 0;font-size:11px}
+.touch-playing #pg-hud .pg-hud-bottom {left:10px;right:10px;bottom:6px;transform:scale(.72);transform-origin:bottom left;width:135%}
+.touch-playing #br-hud .br-vitals {bottom:8px;left:6px;transform:scale(.65);transform-origin:bottom left}
+.touch-playing #br-inventory {bottom:5px;transform:translateX(-50%) scale(.57);transform-origin:bottom center}
+.touch-playing #br-hud:has(#br-altitude:not([hidden])) #br-inventory {display:none}
+@media(max-height:500px){
+ #touch-pad[data-family="planet-gun"]{--touch-bottom:82px}
+ .touch-playing #pg-hud .pg-mode-hud:not(:has(.pg-mode-menu:not([hidden]))) {width:39vw;}
+ .touch-playing #pg-hud .pg-mode-presentation {font-size:10px}
+ .touch-playing #pg-hud .pg-mode-presentation p:not(.pg-mode-objective){display:none}
+}

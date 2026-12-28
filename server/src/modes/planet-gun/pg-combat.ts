@@ -1,4 +1,4 @@
-import {pgLeanEye,pgCoolModeGun,pgHeatModeGun,type PgCombatModifiers,PG_BALANCE as B,PG_MAP,pgGunProfile,pgUpdateGunHeat,pgDamage,pgFinishReload,pgPilotHit,pgRayBox,pgShotAim,pgSpread,type PgFireRequest,type PgPlayer,type PgShot,type PgSolid} from "@planetfall/shared";
+import {pgLeanEye,pgCoolModeGun,pgHeatModeGun,type PgCombatModifiers,PG_BALANCE as B,PG_DEATHMATCH_MAP,pgGunProfile,pgUpdateGunHeat,pgDamage,pgFinishReload,pgPilotHit,pgRayBox,pgShotAim,pgSpread,type PgFireRequest,type PgPlayer,type PgShot,type PgSolid} from "@planetfall/shared";
 import {PgHistory} from "./pg-history.js";
 import type {PgModeTarget} from "./pg-mode-runtime.js";
 export interface PgCombatEnvironment {
@@ -31,7 +31,7 @@ export class PgCombat {
     for(let pellet=0;pellet<w.pellets;pellet++){
       const direction=pgShotAim(raw.yaw,raw.pitch,spread,gun.shots*31+pellet);
       let nearest=w.range,target:PgPlayer|null=null,entity:PgModeTarget|null=null,headshot=false;
-      for(const solid of environment?.solids??PG_MAP.solids){const t=pgRayBox(origin,direction,solid);if(t!==null&&t<nearest){nearest=t;entity=environment?.targets.find(e=>e.id===solid.id)??null;}}
+      for(const solid of environment?.solids??PG_DEATHMATCH_MAP.solids){const t=pgRayBox(origin,direction,solid);if(t!==null&&t<nearest){nearest=t;entity=environment?.targets.find(e=>e.id===solid.id)??null;}}
       for(const p of all){
         if(p.id===shooter.id||p.hp<=0)continue;
         const historical=this.history.sample(p.id,p.lifeId,Math.min(now,raw.clientTime));

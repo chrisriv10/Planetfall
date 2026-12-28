@@ -4,7 +4,7 @@ import {PG_BALANCE,PG_ZOMBIE_ARSENAL_SITE,PG_ZOMBIE_FORGE_SITE,pgCapsuleClear,pg
 import {PgZombieNavigation} from "../server/src/modes/planet-gun/pg-zombie-navigation";
 import {selectExperimentalFamily} from "./select-family";
 test.use({channel:"chromium",video:"on"});
-import {state,clear,friendlyBlocks,pointerCoordinates,moveMouse,lookAt,go,route} from "./pg-world-route";
+import {captureRouteMouse,state,clear,friendlyBlocks,pointerCoordinates,moveMouse,lookAt,route} from "./pg-world-route";
 
 test("a real survivor fights finite waves, buys equipment, powers and upgrades the station",async({page,browser},info)=>{
  test.setTimeout(360000);
@@ -15,14 +15,38 @@ test("a real survivor fights finite waves, buys equipment, powers and upgrades t
  for(const [p,name]of[[anchor,"Survival Squad Anchor"],[page,"Survival Playtest"]]as const){await p.setViewportSize({width:960,height:540});await p.goto("/play/");await p.getByLabel("Name",{exact:true}).fill(name);await selectExperimentalFamily(p,"planet-gun");await p.locator("#settings-open").click();await p.locator("#graphics-quality").selectOption("low");await p.locator("#settings-close").click();}
  await anchor.locator("#create-room").click();await anchor.getByLabel("PlanetGun submode").selectOption("planetzombies");const code=await anchor.locator("#pg-code").innerText();await page.locator("#room-code").fill(code);await page.locator("#join-room").click();await page.locator("#pg-ready").click();await anchor.locator("#pg-ready").click();await anchor.locator("#pg-start").click();await expect.poll(async()=>(await state(page))?.mode?.id).toBe("planetzombies");
  await route(page,{x:-19,y:0,z:-10},info.outputPath("initial-survivor-route-failure.json"));const records:unknown[]=[];let mx=480,my=270,bought=false,powered=false,upgraded=false,sawDowned=false,sawRevived=false,sawCombat=false,arsenalBought=false,arsenalClaimed=false,previousLife="alive",nextRecord=0;let rescueNav:PgZombieNavigation|null=null,rescueRevision=-1;const started=Date.now();
- const walkToward=async(p:Page,destination:Vec3)=>{const local=(await state(p)).local,dx=destination.x-local.position.x,dz=destination.z-local.position.z;if(Math.hypot(dx,dz)<.65){await p.waitForTimeout(300);return;}const c=Math.cos(local.yaw),sn=Math.sin(local.yaw),mx=dx*c-dz*sn,mz=dx*sn+dz*c,key=Math.abs(mx)>Math.abs(mz)?mx>0?"d":"a":mz>0?"s":"w";await p.keyboard.down(key);await p.waitForTimeout(250);await p.keyboard.up(key);};
+ const walkToward=async(p:Page,destination:Vec3)=>{
+  // Face each path segment instead of repeatedly strafing into a diagonal corner.
+  await captureRouteMouse(p);
+  const local=(await state(p)).local,dx=destination.x-local.position.x,dz=destination.z-local.position.z;
+  const distance=Math.hypot(dx,dz);
+  if(distance<.1){await p.waitForTimeout(100);return;}
+  const yaw=Math.atan2(-dx,-dz),turn=Math.atan2(Math.sin(yaw-local.yaw),Math.cos(yaw-local.yaw));
+  const pointer=pointerCoordinates.get(p)!;
+  await moveMouse(p,pointer.x-turn/.0022,pointer.y);
+  if(p===page){mx=pointerCoordinates.get(p)!.x;my=pointer.y;}
+  await p.keyboard.down("w");
+  try{await p.waitForTimeout(Math.min(200,Math.max(30,distance*130)));}finally{await p.keyboard.up("w");}
+ };
  const buy=async(label:RegExp)=>{await page.keyboard.press("b");await expect(page.getByRole("dialog",{name:"Mode equipment and character"})).toBeVisible();await page.locator(".pg-mode-menu").getByRole("button",{name:label}).click();await page.keyboard.press("b");mx=480;my=270;await page.locator("#game-canvas").click({button:"right",position:{x:480,y:270}});pointerCoordinates.set(page,{x:480,y:270});};
  while(Date.now()-started<280000){
   let s=await state(page),me=s.mode.pilots[s.local.id];if(s.phase==="results")break;
   if(Date.now()>nextRecord){records.push({elapsedMs:Date.now()-started,wave:s.mode.wave,remaining:s.mode.remaining,life:me.life,hp:s.local.hp,points:me.points,purchases:me.purchases,upgrade:me.upgrade,contribution:me.contribution,power:s.mode.power,position:s.local.position,remote:s.remotePilots,anchor:anchor.isClosed()?null:(await state(anchor)).local});await writeFile(info.outputPath("survival-live-progress.json"),JSON.stringify(records,null,2));nextRecord=Date.now()+5000;}
   if(!sawCombat&&me.contribution>0){sawCombat=true;await page.screenshot({path:info.outputPath("survivor-combat-confirmed.png")});}
   const revision=s.mode.collision.topologyRevision??s.mode.collision.revision;if(revision!==rescueRevision){rescueNav=new PgZombieNavigation(pgCollisionMap(s.mode.collision));rescueRevision=revision;}
-  if(me.life==="downed"){if(!sawDowned)await page.screenshot({path:info.outputPath("survivor-downed.png")});sawDowned=true;previousLife="downed";if(!anchor.isClosed()){const destination=rescueNav!.destination((await state(anchor)).local.position,s.local.position);if(destination)await go(anchor,destination.x,destination.z);}await page.waitForTimeout(250);continue;}
+  if(me.life==="downed"){if(!sawDowned)await page.screenshot({path:info.outputPath("survivor-downed.png")});sawDowned=true;previousLife="downed";if(!anchor.isClosed()){
+    await anchor.bringToFront();
+    const from=(await state(anchor)).local.position,to=s.local.position;
+    if(Math.hypot(from.x-to.x,from.y-to.y,from.z-to.z)<2.2){
+     await lookAt(anchor,{...to,y:to.y+.65});
+     await anchor.keyboard.down("e");
+     try {await expect.poll(async()=>(await state(page)).mode.pilots[s.local.id].life,{timeout:8000}).toBe("alive");}
+     finally {await anchor.keyboard.up("e");}
+    }else{
+     const destination=rescueNav!.destination(from,to);
+     if(destination)await walkToward(anchor,destination);
+    }
+   }await page.waitForTimeout(250);continue;}
   if(previousLife==="downed"&&me.life==="alive"){sawRevived=true;await page.screenshot({path:info.outputPath("survivor-revived-by-teammate.png")});await anchor.close();await page.bringToFront();await page.locator("#game-canvas").click({button:"right",position:{x:480,y:270}});pointerCoordinates.set(page,{x:480,y:270});mx=480;my=270;}previousLife=me.life;
   if(me.life!=="alive"){await page.waitForTimeout(500);continue;}
   if(!me.primaryUnlocked&&me.points>=700&&s.mode.power){await route(page,{x:-22,y:0,z:6},info.outputPath("pulse-route-failure.json"));await buy(/^Pulse Rifle ·/);await expect.poll(async()=>{const v=await state(page);return v.mode.pilots[v.local.id].primaryUnlocked;}).toBe(true);bought=true;await page.screenshot({path:info.outputPath("survivor-purchased-pulse.png")});continue;}
@@ -50,7 +74,10 @@ test("a real survivor fights finite waves, buys equipment, powers and upgrades t
    continue;
   }
   if(upgraded&&sawRevived&&s.mode.wave>=4&&me.points>=850){
-   await route(page,PG_ZOMBIE_ARSENAL_SITE.interaction,info.outputPath("arsenal-route-failure.json"));await page.bringToFront();await lookAt(page,{...PG_ZOMBIE_ARSENAL_SITE.position,y:1.1});
+   // Round the west side of the intact barricade post before walking up to the console.
+   const counter=PG_ZOMBIE_ARSENAL_SITE.interaction;
+   await route(page,{...counter,x:counter.x-.8},info.outputPath("arsenal-approach-failure.json"));
+   await route(page,counter,info.outputPath("arsenal-route-failure.json"));await page.bringToFront();await lookAt(page,{...PG_ZOMBIE_ARSENAL_SITE.position,y:1.1});
    // A held purchase is a single intent; it must not auto-claim or buy again.
    await page.keyboard.down("e");
    try{

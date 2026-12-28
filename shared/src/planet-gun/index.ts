@@ -17,3 +17,5 @@ export * from "./zombie-arsenal.js";
 export * from "./zombie-installations.js";
 export * from "./zombie-forge.js";
 export * from "./zombie-barricade-sites.js";
+
+export * from "./routes.js";

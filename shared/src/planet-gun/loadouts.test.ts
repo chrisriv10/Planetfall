@@ -18,7 +18,7 @@ describe("PlanetGun Combat Kit contracts",()=>{
   for(const extra of [{damage:999},{primary:{id:"pulse",damage:999}},{primary:"comet"},{secondary:"pulse"},{primary:"constructor"},{kitId:5},{kitId:-1},{kitId:1.5},{kitId:"0"},{name:""},{name:"a".repeat(25)},{name:"test\nkit"},{secondaryModules:[{id:"reflex-array",damage:999}]}])expect(pgValidateLoadout({...base,...extra})).toBeNull();
  });
  it("offers eight primary identities and two complementary sidearms",()=>{
-  expect(PG_PRIMARY_WEAPONS).toHaveLength(8);expect(PG_SECONDARY_WEAPONS).toEqual(["comet","orbit"]);
+  expect(PG_PRIMARY_WEAPONS).toEqual(["pulse","nova","photon","quasar","rail","helix","arc","prism","tandem","manta","anchor"]);expect(PG_SECONDARY_WEAPONS).toEqual(["comet","orbit"]);
   expect(PG_WEAPONS.helix.burstShots).toBe(3);expect(PG_WEAPONS.prism.heatPerShot).toBeGreaterThan(0);
   expect(PG_WEAPONS.arc.adsMs).toBeLessThan(PG_WEAPONS.pulse.adsMs);expect(PG_WEAPONS.orbit.damage).toBeLessThan(PG_WEAPONS.comet.damage);expect(PG_WEAPONS.orbit.intervalMs).toBeLessThan(PG_WEAPONS.comet.intervalMs);
  });

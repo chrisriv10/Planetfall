@@ -3,13 +3,14 @@ import {finishPgRearAssembly,fitPgReceiverCasting} from "./pg-receiver-casting";
 import {PG_RELOAD_PROFILES,type PgPresentationWeapon,type PgReloadSample} from "./pg-reload-art";
 
 /** Local weapon scale only; integration must use the resulting scale for sights and wrists. */
-export const PG_WEAPON_PRESENCE:Record<PgPresentationWeapon,number>={pulse:1.15,nova:1.18,photon:1.12,quasar:1.15,rail:1.12,comet:1.14,helix:1.15,arc:1.14,prism:1.14,orbit:1.18};
+export const PG_WEAPON_PRESENCE:Record<PgPresentationWeapon,number>={pulse:1.15,nova:1.18,photon:1.12,quasar:1.15,rail:1.12,comet:1.14,helix:1.15,arc:1.14,prism:1.14,orbit:1.18,tandem:1.13,manta:1.13,anchor:1.11};
 
 export interface PgWeaponArtResources {
  box:THREE.BufferGeometry;metal:THREE.Material;composite:THREE.Material;grip:THREE.Material;
  bevel?:THREE.BufferGeometry;
  sculpted?:THREE.BufferGeometry;
  receiver?:THREE.BufferGeometry;
+ cylinder?:THREE.BufferGeometry;
  ownMaterial<T extends THREE.Material>(material:T):T;
 }
 /** Shared unit housing: clipped corners and tapered end shoulders, 60 triangles. */
@@ -47,6 +48,73 @@ export function createPgOrbitModel(r:PgWeaponArtResources):THREE.Group{
   part(model,r,"orbit-rear-sight",r.metal,side*.055,.16,-.10,.025,.065,.045);
   for(let i=0;i<3;i++)part(model,r,"orbit-slide-serration",r.composite,side*.097,.06,-.14-i*.045,.008,.065,.012);
  }
+ return model;
+}
+
+/** Original primary receivers share canonical grip/bore axes and owned unit
+ * buffers. The same construction is used by previews and world-held models. */
+export function createPgPrimaryModel(weapon:PgPresentationWeapon,r:PgWeaponArtResources):THREE.Group{
+ if(weapon!=="tandem"&&weapon!=="manta"&&weapon!=="anchor")throw new Error(`No original primary model for ${weapon}`);
+ const model=new THREE.Group();model.name=`pg-weapon-${weapon}`;
+ const long=weapon==="anchor",wide=weapon==="manta";
+ const end=long?-1.56:wide?-1.16:-1.48,sight=long?.33:wide?.29:.32;
+ model.userData.muzzle=new THREE.Vector3(0,.02,end);
+ const shell=r.ownMaterial(new THREE.MeshStandardMaterial({color:long?0x817d69:wide?0x85718b:0x91adbc,metalness:.3,roughness:.49}));
+ const led=r.ownMaterial(new THREE.MeshStandardMaterial({color:PG_RELOAD_PROFILES[weapon].accent,emissive:PG_RELOAD_PROFILES[weapon].accent,emissiveIntensity:.22,roughness:.38,metalness:.2}));
+ const housing=(name:string,material:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number)=>{
+  const mesh=part(model,r,`${weapon}-${name}`,material,x,y,z,w,h,d);mesh.geometry=r.bevel??r.box;return mesh;
+ };
+ const stock=housing("shoulder-stock",r.composite,0,-.04,.14,wide?.19:.18,.15,wide?.29:.45);
+ stock.geometry=r.sculpted??r.bevel??r.box;
+ housing("recoil-pad",r.grip,0,-.05,wide?.285:.365,.15,.13,.045);
+ const grip=housing("trigger-grip",r.grip,0,-.25,-.25,.14,.29,.16);grip.rotation.x=-.16;
+ housing("receiver",shell,0,-.015,-.46,wide?.43:long?.38:.27,.24,wide?.72:.82);
+ housing("lower-frame",r.composite,0,-.13,-.43,wide?.31:.21,.055,.56);
+ housing("bore",r.composite,0,.02,end+.20,wide?.29:.12,wide?.12:.12,.40);
+ housing("emitter-rim",r.metal,0,.02,end+.035,wide?.33:.16,wide?.155:.16,.07);
+ // The dark inset ends on the actual muzzle plane, with a tiny energy aperture.
+ housing("emitter-aperture",r.grip,0,.02,end-.001,wide?.24:.105,wide?.075:.105,.004);
+ housing("emitter-core",led,0,.02,end-.004,wide?.15:.04,.025,.003);
+ if(weapon==="tandem"){
+  for(const side of[-1,1]){
+   const fork=housing("fork-receiver",shell,side*.11,.055,-.95,.085,.18,.64);fork.rotation.y=-side*.035;
+   housing("fork-channel",r.grip,side*.11,.15,-.95,.035,.009,.42);
+   housing("burst-index",led,side*.156,.04,-.58,.008,.045,.06);
+   housing("burst-index",led,side*.156,.04,-.67,.008,.045,.06);
+  }
+  housing("fork-forward-bridge",r.metal,0,.01,-1.26,.29,.09,.07);
+  housing("handguard",r.grip,0,-.10,-.91,.19,.075,.29);
+ }else if(weapon==="manta"){
+  for(const side of[-1,1]){
+   const cheek=housing("sweeper-cheek",shell,side*.20,.015,-.76,.18,.21,.45);cheek.rotation.y=-side*.18;
+   housing("shroud-port",r.grip,side*.285,.02,-.72,.012,.065,.20);
+   housing("charge-tab",led,side*.24,.13,-.52,.045,.012,.12);
+  }
+  housing("shroud-bridge",r.metal,0,.105,-.94,.46,.04,.10);
+  housing("handguard",r.grip,0,-.12,-.78,.27,.075,.28);
+ }else{
+  housing("barrel-jacket",r.composite,0,.015,-1.10,.29,.25,.63);
+  for(const side of[-1,1]){
+   housing("jacket-spine",shell,side*.14,.03,-1.08,.04,.17,.58);
+   for(let i=0;i<4;i++)housing("cooling-port",r.grip,side*.163,.04,-.90-i*.11,.011,.07,.055);
+   housing("feed-lug",r.metal,side*.17,-.135,-.55,.065,.12,.23);
+  }
+  housing("jacket-collar",r.metal,0,.015,-1.37,.31,.27,.07);
+  housing("handguard",r.grip,0,-.12,-1.02,.22,.075,.32);
+  housing("heat-indicator",led,.195,.045,-.55,.012,.025,.13);
+ }
+ // Thin open optics keep the sight ray unobstructed. Modules hide this group
+ // as a unit, so there is no second overlapping sight after equipping one.
+ const optic=new THREE.Group();optic.name=`${weapon}-optic`;model.add(optic);
+ const opticPart=(name:string,x:number,y:number,z:number,w:number,h:number,d:number,material=r.metal)=>{
+  const m=part(optic,r,name,material,x,y,z,w,h,d);m.geometry=r.bevel??r.box;return m;
+ };
+ const radius=weapon==="tandem"?.075:.09,depth=weapon==="tandem"?.18:.065;
+ for(const side of[-1,1])opticPart("optic-side",side*(radius+.012),sight,-.34,.018,radius*2,depth);
+ opticPart("optic-top",0,sight+radius,-.34,radius*2+.04,.018,depth);
+ opticPart("optic-base",0,sight-radius,-.34,radius*2+.04,.018,depth,r.composite);
+ opticPart("optic-saddle",0,sight-radius-.04,-.34,.12,.07,.13,r.composite);
+ opticPart("optic-emitter",0,sight-radius+.015,-.34,.018,.012,.018,led);
  return model;
 }
 function refineLocalRearHousing(model:THREE.Group,weapon:PgPresentationWeapon,r:PgWeaponArtResources){
@@ -105,10 +173,11 @@ function refineLocalRearHousing(model:THREE.Group,weapon:PgPresentationWeapon,r:
 /** Adds FP service hardware without modifying any shared library geometry/material. */
 export function addPgWeaponPresentation(model:THREE.Group,weapon:PgPresentationWeapon,r:PgWeaponArtResources){
  const p=PG_RELOAD_PROFILES[weapon];
- refineLocalRearHousing(model,weapon,r);
+ const original=weapon==="tandem"||weapon==="manta"||weapon==="anchor";
+ if(!original)refineLocalRearHousing(model,weapon,r);
  if(r.receiver){
   fitPgReceiverCasting(model,weapon,r.receiver,r.ownMaterial);
-  finishPgRearAssembly(model,weapon,r);
+  if(!original)finishPgRearAssembly(model,weapon,r);
  }
  const energy=r.ownMaterial(new THREE.MeshStandardMaterial({color:p.accent,emissive:p.accent,emissiveIntensity:.16,roughness:.30,metalness:.25}));
  // Replace the old local power-cell silhouette, including its floating rarity ring.
@@ -117,15 +186,20 @@ export function addPgWeaponPresentation(model:THREE.Group,weapon:PgPresentationW
  for(const o of model.children)if(o instanceof THREE.Mesh&&o.geometry instanceof THREE.TorusGeometry&&Math.abs(o.position.z+.14)<1e-6&&o.position.x===0&&o.position.y===0)o.visible=false;
  if(weapon==="quasar")for(const o of model.children)if(o instanceof THREE.Mesh&&Math.abs(o.position.y+.22)<1e-6&&Math.abs(o.position.z+.6)<1e-6)o.visible=false;
  const cell=new THREE.Group();cell.name=`pg-${weapon}-power-cell`;cell.position.set(p.cellX,p.cellY,p.cellZ);model.add(cell);
- part(cell,r,"cell-composite-shell",r.composite,0,0,0,p.width,p.height,p.depth);
- part(cell,r,"cell-metal-base",r.metal,0,-p.height*.43,0,p.width*1.08,.045,p.depth*1.05);
+ if(weapon==="anchor"&&r.cylinder){
+  const drum=new THREE.Mesh(r.cylinder,r.composite);drum.name="anchor-feed-drum";drum.rotation.z=Math.PI/2;drum.scale.set(p.height/2,p.width,p.depth/2);cell.add(drum);
+  for(const side of[-1,1]){const cap=new THREE.Mesh(r.cylinder,r.metal);cap.name="anchor-drum-cap";cap.rotation.z=Math.PI/2;cap.position.x=side*p.width*.49;cap.scale.set(p.height*.51,.025,p.depth*.51);cell.add(cap);}
+ }else{
+  const shell=part(cell,r,"cell-composite-shell",r.composite,0,0,0,p.width,p.height,p.depth);shell.geometry=r.bevel??r.box;
+  part(cell,r,"cell-metal-base",r.metal,0,-p.height*.43,0,p.width*1.08,.045,p.depth*1.05);
+ }
  part(cell,r,"cell-energy-window",energy,-p.width*.51,0,0,.008,p.height*.46,p.depth*.55);
- for(const z of[-1,1])part(cell,r,"cell-contact-band",r.metal,0,p.height*.3,z*p.depth*.37,p.width*1.02,.035,.025);
+ if(weapon!=="anchor")for(const z of[-1,1])part(cell,r,"cell-contact-band",r.metal,0,p.height*.3,z*p.depth*.37,p.width*1.02,.035,.025);
  const chamber=new THREE.Group();chamber.name=`pg-${weapon}-chamber`;chamber.position.set(p.cellX,p.cellY+p.height*.5,p.cellZ);model.add(chamber);
  part(chamber,r,"service-hatch",r.metal,-.025,.025,0,p.width+.035,.035,p.depth+.04);
  const latch=part(model,r,`pg-${weapon}-latch`,r.metal,p.cellX-p.width*.5-.01,p.cellY+.055,p.cellZ,.09,.045,.07);
  // Two purposeful layered receiver panels with inset fasteners, below all sightlines.
- const receiverSide=({pulse:.148,nova:.198,photon:.238,quasar:.128,rail:.118,comet:.168,helix:.133,arc:.158,prism:.183,orbit:.118}as const)[weapon];
+ const receiverSide=({pulse:.148,nova:.198,photon:.238,quasar:.128,rail:.118,comet:.168,helix:.133,arc:.158,prism:.183,orbit:.118,tandem:.135,manta:.215,anchor:.19}as const)[weapon];
  if(weapon!=="rail")for(const side of[-1,1]){
   part(model,r,"receiver-composite-panel",r.composite,side*receiverSide,-.025,-.45,.016,.095,.25);
   part(model,r,"receiver-metal-edge",r.metal,side*(receiverSide+.011),-.07,-.45,.012,.018,.26);

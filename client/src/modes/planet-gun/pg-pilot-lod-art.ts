@@ -113,10 +113,10 @@ export function createPgPilotLodArt() {
       part(1, index, side + 3, sign * .48, 1.02 - crouch - Math.cos(armPitch) * .61, -Math.sin(armPitch) * .61, .18, .18, .18);
       part(4, index, side + 2, sign * .57, 1.02 - crouch, 0, .31, .19, .27);
     }
-    const weaponLength = pose.weapon === "rail" || pose.weapon === "prism" ? .95 : pose.weapon === "nova" ? .5 : .7;
+    const weaponLength = pose.weapon === "rail" || pose.weapon === "prism" || pose.weapon === "anchor" || pose.weapon === "tandem" ? .95 : pose.weapon === "nova" || pose.weapon === "manta" ? .5 : .7;
     const weaponScale = pose.weapon ? 1 : 0;
-    part(5, index, 1, .32, .76 - crouch, .67, .16 * weaponScale, .18 * weaponScale, weaponLength * weaponScale);
-    part(5, index, 2, .32, .65 - crouch, .47, .1 * weaponScale, .24 * weaponScale, .15 * weaponScale);
+    part(5, index, 1, .32, .76 - crouch, .67, (pose.weapon==="manta"?.26:pose.weapon==="anchor"?.23:.16) * weaponScale, .18 * weaponScale, weaponLength * weaponScale);
+    part(5, index, 2, .32, .65 - crouch, .47, (pose.weapon==="anchor"?.27:.1) * weaponScale, (pose.weapon==="anchor"?.28:.24) * weaponScale, (pose.weapon==="anchor"?.29:.15) * weaponScale);
     color.set(pose.suitColor);
     batches[4]!.setColorAt(index * 4, color);
     batches[4]!.setColorAt(index * 4 + 2, color);

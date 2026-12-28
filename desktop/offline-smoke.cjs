@@ -5,10 +5,22 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const executablePath = process.env.PLANETFALL_DESKTOP_EXE || path.resolve(__dirname, '../dist-desktop/v0.3.0/win-unpacked/Planetfall.exe');
+const executablePath = process.env.PLANETFALL_DESKTOP_EXE || path.resolve(__dirname, '../dist-desktop', 'v'+require('./package.json').version, 'win-unpacked', 'Planetfall.exe');
 const journey = process.argv[2] || 'classic';
-const output = fs.mkdtempSync(path.join(os.tmpdir(), `planetfall-v03-${journey}-`));
-const profile = path.join(output, 'user-data');
+const output = fs.mkdtempSync(path.join(os.tmpdir(), `planetfall-desktop-${journey}-`));
+// The release runner passes only its own isolated profile for the upgrade check.
+const upgrade = journey === 'upgrade';
+const profile = upgrade ? process.env.PLANETFALL_UPGRADE_PROFILE : path.join(output, 'user-data');
+if (upgrade) {
+  assertRunnerProfile();
+  function assertRunnerProfile() {
+    const fromTemp = path.relative(process.env.RUNNER_TEMP || os.tmpdir(), profile || '');
+    if (process.env.RUNNER_ENVIRONMENT !== 'github-hosted' || !fromTemp || fromTemp.startsWith('..') ||
+        path.isAbsolute(fromTemp) || !fs.existsSync(path.join(profile, 'offline', 'player-profiles.json'))) {
+      throw new Error('Upgrade verification needs the isolated runner save.');
+    }
+  }
+}
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
 const external = new Set();
@@ -80,7 +92,7 @@ async function launch() {
 async function goToFamily(page, family) {
   const button = page.locator(family);
   await button.click({ timeout: 15_000 });
-  if (family !== '#family-planetfall') await page.locator('#mode-warning-continue').click({ timeout: 15_000 });
+  if (family !== '#family-planetfall') await page.locator('#mode-warning[role=status]').waitFor({ timeout: 15_000 });
   await expect(button).toHaveClass(/\bselected\b/);
   await page.locator('#play-solo').click({ timeout: 15_000 });
 }
@@ -223,7 +235,16 @@ async function run() {
   let current = await launch();
   try {
     record('Fresh profile launched the offline game with the external resolver and proxy blocked');
-    if (journey === 'families') {
+    if (upgrade) {
+      const old = JSON.parse(fs.readFileSync(process.env.PLANETFALL_UPGRADE_RESULT, 'utf8'));
+      const expected = old.checks.find(c => c.xp > 0);
+      expect(expected).toBeDefined();
+      await expect.poll(() => current.events.get('profile:ready')?.profile?.sessionTotalXp).toBe(expected.xp);
+      const actual = current.events.get('profile:ready').profile;
+      expect(actual.fallbucks).toBe(expected.fallbucks);
+      expect(actual.career.families.planetfall.completions).toBe(1);
+      record('The upgraded app loaded the original earned XP, balance and completion');
+    } else if (journey === 'families') {
       await families(current);
     } else {
       const progress = await classic(current, journey === 'chaos');

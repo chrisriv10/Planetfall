@@ -192,6 +192,31 @@ describe("PlanetSiege authority",()=>{
  it("Shroud obscures sensing and bot visibility after warning, without blocking shots or movement",()=>{
   const g=setup({a:"rivet",b:"shroud"});start(g);g.b.position={x:2,y:0,z:-16};const from={x:0,y:1.3,z:-16},to={x:0,y:1.3,z:-22};expect(deploy(g,g.b,{x:0,y:0,z:-19}).ok).toBe(true);g.mode.update(.1,35599);expect(g.mode.visible(from,to)).toBe(true);g.mode.update(.001,35600);expect(g.mode.visible(from,to)).toBe(false);expect(g.ctx.world.visible(from,to)).toBe(true);expect(pgCapsuleClear({x:0,y:0,z:-19},1.95,g.ctx.world.map)).toBe(true);g.mode.update(.1,45600);expect(g.mode.visible(from,to)).toBe(true);
  });
+ it("gives all six attacking scouts independent forward sightlines",()=>{
+  const g=setup(undefined,Array.from({length:5},(_,i)=>["bot"+i,"solar",true] as [string,PgTeam,boolean]));
+  const drones=snap(g.mode).drones;
+  expect(drones).toHaveLength(6);
+  for(const a of drones)for(const b of drones)if(a.id!==b.id){
+   expect(Math.abs(a.position.z-b.position.z)).toBeGreaterThan(2);
+  }
+ });
+ it("opens the attacking scout, respects exit, and rejects delayed steering at the action handoff",()=>{
+  const g=setup(),a=g.a,mode=g.mode;
+  const active=()=>snap(mode).pilots[a.id].controllingDrone;
+  expect(active()).toBe(true);
+  expect(snap(mode).pilots[g.b.id].controllingDrone).toBe(false);
+  const drive=(control:boolean,steering:boolean,now:number)=>mode.action(a,{kind:"drone",lifeId:a.lifeId,sequence:now,control,steering,moveX:1,moveZ:0,yaw:0,pitch:0},now);
+  expect(drive(false,false,150).ok).toBe(true);
+  expect(active()).toBe(false);
+  expect(drive(true,true,180).ok).toBe(false);
+  expect(drive(true,false,300).ok).toBe(true);
+  expect(drive(true,true,34990).ok).toBe(true);
+  mode.update(.016,35000);
+  expect(active()).toBe(false);
+  expect(drive(true,true,35001).ok).toBe(false);
+  expect(mode.canMove(a)).toBe(true);
+  expect(mode.canFire(a)).toBe(true);
+ });
  it("drone control holds the vulnerable body stationary and cannot fire, escapes control immediately, and rejects malformed input",()=>{
   const g=setup();start(g);const before={...g.a.position};const control=(control:boolean,x=0)=>g.mode.action(g.a,{kind:"drone",control,moveX:x,moveZ:-1,yaw:0,pitch:0,sequence:1,lifeId:g.a.lifeId},35100);
   expect(control(true,NaN).ok).toBe(false);expect(control(true).ok).toBe(true);expect(g.mode.canMove(g.a)).toBe(false);expect(g.mode.canFire(g.a)).toBe(false);g.mode.update(.1,35200);expect(g.a.position).toEqual(before);expect(g.mode.damage(g.a,g.b,10,35200)).toBe(10);expect(control(false).ok).toBe(true);expect(g.mode.canMove(g.a)).toBe(true);

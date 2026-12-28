@@ -16,12 +16,18 @@ describe("canonical cosmetic pose vocabulary",()=>{
   });
   it("composes each new victory over the celebration and retains old hero, pump, spin and ace behavior",()=>{
     const signatures=new Set<string>();
-    for(const id of ["orbit-salute","zero-g-bow","champion","hero","double-pump","spin","ace"]){
+    for(const id of ["safe-landing","orbit-salute","zero-g-bow","champion","hero","double-pump","spin","ace"]){
       const r=rig();applyCosmeticEmotePose(r,"celebrate",360);const before=pose(r);
       const yaw=applyCosmeticVictoryPose(r,id,.36);signatures.add([...pose(r),yaw].join(","));
       if(id==="spin")expect(yaw).toBeCloseTo(.36*4.2);
       if(id==="ace")expect(pose(r)).toEqual(before);
     }
-    expect(signatures.size).toBe(7);
+    expect(signatures.size).toBe(8);
   });
+});
+
+it("signals safe landing with synchronized mirrored arms",()=>{
+  const a=rig(),b=rig();applyCosmeticVictoryPose(a,"safe-landing",0);applyCosmeticVictoryPose(b,"safe-landing",1);
+  for(const r of [a,b]){expect(r.leftArm.rotation.x).toBe(r.rightArm.rotation.x);expect(r.leftArm.rotation.z).toBe(-r.rightArm.rotation.z);expect(pose(r).every(Number.isFinite)).toBe(true);}
+  expect(a.leftArm.rotation.x).not.toBe(b.leftArm.rotation.x);
 });

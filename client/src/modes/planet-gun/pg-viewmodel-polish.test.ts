@@ -7,7 +7,7 @@ const weapons:PgWeaponId[]=["pulse","nova","photon","quasar","rail","comet"];
 function settle(vm:ReturnType<typeof createPgViewmodel>,weapon:PgWeaponId,ads=1){for(let i=0;i<180;i++)vm.update({weapon,ads,recoil:0,reload:0,speed:0,mode:"ground",time:i*1000/60});vm.root.updateMatrixWorld(true);}
 describe("PlanetGun first-person composition",()=>{
   it("keeps cuff edges outside the rounded sleeve in hip and ADS across the roster",()=>{
-    for(const weapon of["pulse","nova","photon","quasar","rail","comet","helix","arc","prism","orbit"]as const){
+    for(const weapon of["pulse","nova","photon","quasar","rail","comet","helix","arc","prism","orbit","tandem","manta","anchor"]as const){
       const vm=createPgViewmodel();
       try{for(const ads of[0,1]){
         settle(vm,weapon,ads);

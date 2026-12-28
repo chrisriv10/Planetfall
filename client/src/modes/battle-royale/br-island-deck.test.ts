@@ -1,8 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { BR_ISLAND_OUTLINE, BR_SUNKEN_REGIONS, brBaseDeckPolygons } from "@planetfall/shared";
-import { buildBrIslandDeckGeometry } from "./br-island-deck";
+import { buildBrIslandDeckGeometry, buildBrIslandHull } from "./br-island-deck";
+import * as THREE from "three";
 
 describe("island deck skin", () => {
+  it("leaves Transit Court open down to its deck and retains the hull underside",()=>{
+    const material=new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
+    const hull=new THREE.Mesh(buildBrIslandHull(),material);
+    const deck=new THREE.Mesh(buildBrIslandDeckGeometry(),material);
+    try{
+      for(const [x,z,height] of [[137.5,92.5,-3],[122,99.5,-3],[174,132,-3],[139,137,-3],
+        [131,98,-3],[137.5,130,-3],[137.5,140,-3],[137.5,148,0],[91,92.5,0]]){
+        const ray=new THREE.Raycaster(new THREE.Vector3(x,12,z),new THREE.Vector3(0,-1,0));
+        expect(ray.intersectObject(hull)[0]?.point.y).toBeCloseTo(-28,4);
+        const hit=ray.intersectObjects([deck,hull])[0];
+        expect(hit.object).toBe(deck);
+        expect(hit.point.y).toBeCloseTo(height+.006,4);
+      }
+    }finally{material.dispose();hull.geometry.dispose();deck.geometry.dispose();}
+  });
   it("covers exactly the island polygon with upward-facing triangles and no tile overhang", () => {
     const geometry = buildBrIslandDeckGeometry();
     const positions = geometry.getAttribute("position");

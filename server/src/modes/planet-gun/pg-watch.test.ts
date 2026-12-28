@@ -16,7 +16,7 @@ function fixture(selections?:ReadonlyMap<string,string>,bots:readonly string[]=[
  mode=new PgWatch(ctx);mode.start(10000);mode.update(0,time);
  const hero=(id:PgHeroId,team:PgTeam="solar")=>players.get(`${team}-${PG_HERO_IDS.indexOf(id)}`)!;
  const sequence=new Map<string,number>();
- const ability=(id:PgHeroId,slot:0|1|2,target?:PgPlayer,position?:Vec3,team:PgTeam="solar")=>{const p=hero(id,team),n=(sequence.get(p.id)??0)+1;sequence.set(p.id,n);return mode.action(p,{kind:"ability",sequence:n,lifeId:p.lifeId,slot,targetId:target?.id,position},time);};
+ const ability=(id:PgHeroId,slot:0|1|2|3,target?:PgPlayer,position?:Vec3,team:PgTeam="solar")=>{const p=hero(id,team),n=(sequence.get(p.id)??0)+1;sequence.set(p.id,n);return mode.action(p,{kind:"ability",sequence:n,lifeId:p.lifeId,slot,targetId:target?.id,position},time);};
  const tick=(seconds:number)=>{const steps=Math.ceil(seconds*10);for(let i=0;i<steps;i++){time+=100;mode.update(.1,time);}};
  const jump=(milliseconds:number)=>{time+=milliseconds;mode.update(0,time);};
  const earn=(id:PgHeroId)=>{
@@ -240,5 +240,62 @@ describe("PlanetWatch authoritative hero and relay gameplay",()=>{
   const before=f.mode.snapshot().pilots[p.id].ultimate;expect(f.mode.damage(ally,p,200,f.now())).toBe(0);
   enemy.protectedUntil=f.now()+10000;expect(f.mode.damage(enemy,p,200,f.now())).toBe(0);
   expect(f.mode.snapshot().pilots[p.id].ultimate).toBe(before);near(p,-10);near(ally,-6);expect(f.ability("solace",0,ally).ok).toBe(true);f.tick(2);expect(f.mode.snapshot().pilots[p.id].ultimate).toBe(before);
+ });
+});
+
+describe("Watch techniques",()=>{
+ it("intercepts a single forward hit, releasing the guard after use",()=>{
+  const f=fixture(),guard=f.hero("cairn"),ally=f.hero("kepler"),enemy=f.hero("cinder","void");
+  near(guard,0);near(ally,-1);near(enemy,6);guard.yaw=-Math.PI/2;
+  expect(f.ability("cairn",3,enemy).ok).toBe(false);
+  expect(f.ability("cairn",3,ally).ok).toBe(true);
+  expect(f.mode.movement(guard).maxSpeed).toBeLessThan(5);
+  const hp=ally.hp,shield=f.mode.snapshot().pilots[ally.id].shield;
+  expect(f.mode.damage(ally,enemy,40,f.now())).toBe(0);
+  expect(ally.hp).toBe(hp);expect(f.mode.snapshot().pilots[ally.id].shield).toBe(shield);
+  expect(f.mode.damage(ally,enemy,40,f.now())).toBeGreaterThan(0);
+  expect(f.mode.movement(guard).maxSpeed).toBeGreaterThan(10);
+  expect(f.ability("cairn",3,ally).ok).toBe(false);
+ });
+ it("offers lift only to allies on a live pad",()=>{
+  const f=fixture(),p=f.hero("kepler"),other=f.hero("kepler","void");near(p,0);near(other,1);
+  expect(f.ability("kepler",3,undefined,{x:60,y:0,z:0}).ok).toBe(false);
+  expect(f.ability("kepler",3,undefined,p.position).ok).toBe(true);
+  expect(f.mode.movement(p).liftJump).toBe(true);
+  expect(f.mode.movement(other).liftJump).toBeFalsy();
+  f.tick(5.2);expect(f.mode.movement(p).liftJump).toBeFalsy();
+ });
+ it("requires heat and warns before a single damaging burst",()=>{
+  const f=fixture(),p=f.hero("cinder"),enemy=f.hero("parallax","void");near(p,0);near(enemy,4);
+  expect(f.ability("cinder",3,undefined,enemy.position).ok).toBe(false);
+  f.mode.damage(enemy,p,10,f.now());const before=enemy.hp;
+  expect(f.ability("cinder",3,undefined,enemy.position).ok).toBe(true);
+  f.tick(.6);expect(enemy.hp).toBe(before);f.tick(.2);expect(enemy.hp).toBe(before-55);
+  f.tick(.4);expect(enemy.hp).toBe(before-55);
+ });
+ it("projects a moving decoy visible to opponents without adding a player",()=>{
+  const f=fixture(),p=f.hero("parallax");near(p,0);p.yaw=-Math.PI/2;
+  expect(f.ability("parallax",3).ok).toBe(true);f.tick(.8);
+  const view=f.mode.snapshot("void-0");expect(view.effects.find(e=>e.technique==="parallax")!.position.x).toBeGreaterThan(1);
+  expect(Object.keys(view.pilots)).toHaveLength(12);f.tick(2);expect(f.mode.snapshot().effects).toHaveLength(0);
+ });
+ it("breaks an enemy slow for a limited time",()=>{
+  const f=fixture(),p=f.hero("solace"),ally=f.hero("cinder"),enemy=f.hero("kepler","void");
+  near(p,0);near(ally,2);near(enemy,6);
+  expect(f.ability("solace",3,ally).ok).toBe(false);
+  expect(f.ability("kepler",0,undefined,ally.position,"void").ok).toBe(true);
+  f.tick(.8);const slow=f.mode.movement(ally).maxSpeed;
+  expect(f.ability("solace",3,ally).ok).toBe(true);
+  expect(f.mode.movement(ally).maxSpeed).toBeGreaterThan(slow);
+  f.tick(2.5);expect(f.mode.movement(ally).maxSpeed).toBe(slow);
+ });
+ it("moves the existing shield charge and breaks the connection out of range",()=>{
+  const f=fixture(),p=f.hero("spindle"),a=f.hero("solace"),b=f.hero("parallax");
+  near(p,0);near(a,2);near(b,5);
+  expect(f.ability("spindle",3,a).ok).toBe(false);
+  expect(f.ability("spindle",0,a).ok).toBe(true);
+  expect(f.ability("spindle",3,b).ok).toBe(true);
+  expect(f.mode.snapshot().pilots[a.id].shield).toBe(0);expect(f.mode.snapshot().pilots[b.id].shield).toBe(40);
+  near(b,19);f.tick(.1);expect(f.mode.snapshot().pilots[b.id].shield).toBe(0);
  });
 });

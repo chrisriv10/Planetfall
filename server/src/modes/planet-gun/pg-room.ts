@@ -1,3 +1,4 @@
+import {pgNextCallsign} from "./pg-callsigns.js";
 import {newCareerSettlement,type CareerSettlement} from "../../career-settlement.js";
 import {randomBytes,randomUUID} from "node:crypto";
 import {reconcilePassRewards} from "../../pass-reconciliation.js";
@@ -6,7 +7,8 @@ import {DEFAULT_COSMETICS,SHOP_CATALOG,PLANET_PASS_REWARDS,PG_BALANCE as B,pgGun
 import {buyCosmetic,equipCosmetic} from "../../cosmetic-shop.js";
 import {PgCombat} from "./pg-combat.js";
 import {PgMatch} from "./pg-match.js";
-import {pgChooseSpawn,type PgSpawnDanger} from "./pg-spawns.js";
+import {PG_ZOMBIE_SURVIVOR_SPAWNS} from "@planetfall/shared";
+import {pgFindSpawn,type PgSpawnDanger} from "./pg-spawns.js";
 import {pgBotInput,pgBotMemory,type PgBotMemory} from "./pg-bots.js";
 import {pgCoolModeGun,pgValidateHeroLoadout,pgValidateOperatorLoadout,pgValidateModeAction,pgModeId,PG_MODES,PG_HERO_IDS,PG_HEROES,PG_OPERATOR_IDS,PG_OPERATORS,type PgModeAction,type PgModeActionResult,type PgTeam,type PgWeaponId} from "@planetfall/shared";
 import {PgModeWorld} from "./pg-mode-world.js";
@@ -17,11 +19,14 @@ import {PgSiege} from "./pg-siege.js";
 import {PgZombies} from "./pg-zombies.js";
 type GameServer=Server<ClientToServerEvents,ServerToClientEvents>;
 type GameSocket=Socket<ClientToServerEvents,ServerToClientEvents>;
-interface Pilot extends PgPlayer {socketId:string|null;sessionToken:string;disconnectedAt:number|null;input:PgInput;lastInputAt:number;receivedInputSequence:number;bot:PgBotMemory;fireSequence:number;}
+interface Pilot extends PgPlayer {movementQueue:{input:PgInput;at:number}[];socketId:string|null;sessionToken:string;disconnectedAt:number|null;input:PgInput;lastInputAt:number;receivedInputSequence:number;bot:PgBotMemory;fireSequence:number;}
 const INPUT_TIMEOUT_MS=400;
+// The client predicts one command per fixed tick. Keep short delivery bursts
+// in order without allowing a client to buy extra simulation time.
+const MAX_BUFFERED_INPUTS=8;
 const SNAPSHOT_PERIOD_MS=1000/B.snapshotRate;
 const idle=():PgInput=>({sequence:0,moveX:0,moveZ:0,yaw:0,pitch:0,jump:false,sprint:false,crouch:false,ads:false});
-const publicPlayer=(p:Pilot):PgPlayer=>{const {socketId,sessionToken,disconnectedAt,input,lastInputAt,receivedInputSequence,bot,fireSequence,career,...state}=p;return structuredClone(state);};
+const publicPlayer=(p:Pilot):PgPlayer=>{const {socketId,sessionToken,disconnectedAt,input,lastInputAt,movementQueue,receivedInputSequence,bot,fireSequence,career,...state}=p;return structuredClone(state);};
 export class PlanetGunRoom {
   readonly family="planet-gun" as const;readonly players=new Map<string,Pilot>();
   hostId="";configuration:PgConfiguration={targetPlayers:12,fillBots:true,botDifficulty:"normal",scoreLimit:75};
@@ -100,32 +105,62 @@ export class PlanetGunRoom {
     if(id!==this.hostId||this.phase!=="lobby")return false;const humans=[...this.players.values()].filter(p=>!p.isBot&&p.connected);if(!humans.length||humans.some(p=>!p.ready))return false;if(humans.length>this.configuration.targetPlayers){this.error(id,"Raise the player limit to fit everyone before starting.");return false;}
     if(this.configuration.mode==="planetstrike"){const error=this.strikeBalanceError([...this.players.values()].filter(p=>!p.isBot).map(p=>p.team),this.configuration.targetPlayers,this.configuration.fillBots);if(error){this.error(id,error);return false;}}
     for(const [key,p]of this.players)if(p.isBot)this.players.delete(key);
-    if(this.configuration.fillBots)while(this.players.size<this.configuration.targetPlayers){const p=this.makePlayer(`Nova ${this.players.size+1}`,true);this.players.set(p.id,p);}
+    if(this.configuration.fillBots)while(this.players.size<this.configuration.targetPlayers){const p=this.makePlayer(pgNextCallsign(this.code,this.players.values()),true);this.players.set(p.id,p);}
     if(this.players.size<(this.configuration.mode==="planetzombies"?1:2))return false;
     this.careerSettlementId=newCareerSettlement();
     this.careerEligible=false;
     this.match=new PgMatch(this.configuration.scoreLimit);this.match.start(now);this.startedAt=now;this.rewarded=false;this.feed=[];this.deathDanger=[];this.combat.clear();this.accumulator=0;
     this.nextSnapshotAt=null;
-    this.actionSequences.clear();this.modeStarted=false;this.world.reset([],now);
-    const context:PgModeContext={players:this.players,world:this.world,selections:this.selections,selectedLoadouts:this.selectedLoadouts,emitShot:shot=>this.io.to(this.code).emit("pg:combat:shot",shot),respawn:(p,at,loadout,position)=>{this.respawn(this.players.get(p.id)!,at,loadout,position);},damage:(target,attacker,amount,at)=>this.modeDamage(target,attacker,amount,at),finish:winner=>this.match.finish(winner)};
+    this.actionSequences.clear();this.modeStarted=false;this.world.reset([],now,this.configuration.mode??"deathmatch");
+    // Existing positions belong to the previous life until that pilot has been
+    // placed. Each successful placement immediately becomes a live reservation.
+    const beginSpawnBatch=()=>{this.awaitingPlacement=new Set(this.players.keys());};
+    beginSpawnBatch();
+    const context:PgModeContext={beginSpawnBatch,players:this.players,world:this.world,selections:this.selections,selectedLoadouts:this.selectedLoadouts,emitShot:shot=>this.io.to(this.code).emit("pg:combat:shot",shot),respawn:(p,at,loadout,position)=>{return this.respawn(this.players.get(p.id)!,at,loadout,position);},damage:(target,attacker,amount,at)=>this.modeDamage(target,attacker,amount,at),finish:winner=>this.match.finish(winner)};
     this.mode=this.configuration.mode==="planetstrike"?new PgStrike(context):this.configuration.mode==="planetwatch"?new PgWatch(context):this.configuration.mode==="planetsiege"?new PgSiege(context):this.configuration.mode==="planetzombies"?new PgZombies(context):null;
-    let i=0;for(const p of this.players.values()){if(!this.mode)p.team=i++%2?"void":"solar";if(this.configuration.mode==="planetzombies")p.team="solar";if(this.mode&&!this.savedKits.has(p.id))this.savedKits.set(p.id,structuredClone(p.loadout));p.hp=0;p.kills=0;p.deaths=0;this.respawn(p,now);}
+    // Pair the free kits across opposing teams. Operator modes keep their own arsenals.
+    const rotation=["pulse","tandem","manta","anchor","nova"] as const;
+    const botIndex={solar:0,void:0};
+    let i=0;for(const p of this.players.values()){
+      if(!this.mode){
+        p.team=i++%2?"void":"solar";
+        if(p.isBot)p.loadout.primary=rotation[botIndex[p.team]++%rotation.length]!;
+      }
+      if(this.configuration.mode==="planetzombies")p.team="solar";if(this.mode&&!this.savedKits.has(p.id))this.savedKits.set(p.id,structuredClone(p.loadout));p.hp=0;p.kills=0;p.deaths=0;this.respawn(p,now);}
     this.combat.history.record(this.players.values(),now);this.emitRoom();return true;
   }
   setInput(id:string,raw:unknown):void {
     const p=this.players.get(id),input=pgSanitizeInput(raw);
     if(!p||p.isBot||p.hp<=0||!input||!["playing","overtime"].includes(this.phase)||input.sequence<=Math.max(p.receivedInputSequence,p.lastInputSequence,p.input.sequence))return;
+    const revision=this.world.revision,receivedAt=Date.now();
+    if(this.mode&&p.input.collisionRevision!==revision||receivedAt-p.lastInputAt>INPUT_TIMEOUT_MS){
+      this.discardQueuedInput(p);
+    }
     p.receivedInputSequence=input.sequence;
-    const revision=this.world.revision;
-    const pending=p.input.sequence>p.lastInputSequence&&(!this.mode||p.input.collisionRevision===revision);
     if(this.mode&&input.collisionRevision!==revision){
       // Publish the disposition only when it cannot cover a valid input still awaiting simulation.
-      if(!pending)p.lastInputSequence=input.sequence;
+      if(!p.movementQueue.length)p.lastInputSequence=input.sequence;
       return;
     }
-    input.jump||=pending&&p.input.jump;
+    // Keep newest aim for shots that arrive before their movement tick.
     p.input=input;
-    p.lastInputAt=Date.now();
+    p.lastInputAt=receivedAt;
+    // Identical neutral samples after a full stop are heartbeats. Keep the
+    // newest timestamp/sequence in the same queue slot. A press, its release,
+    // or a stance, aim or topology change must still get its own movement tick.
+    const tail=p.movementQueue.at(-1)?.input;
+    if(tail && p.grounded && p.mode==="ground" && !p.crouched && !p.jumpHeld &&
+      p.velocity.x===0 && p.velocity.y===0 && p.velocity.z===0 &&
+      !input.moveX && !input.moveZ && !input.jump && !input.sprint && !input.crouch && !input.ads && !input.lean &&
+      !tail.moveX && !tail.moveZ && !tail.jump && !tail.sprint && !tail.crouch && !tail.ads && !tail.lean &&
+      tail.yaw===input.yaw && tail.pitch===input.pitch && tail.collisionRevision===input.collisionRevision){
+      p.movementQueue[p.movementQueue.length-1]={input,at:receivedAt};
+      return;
+    }
+    if(p.movementQueue.length===MAX_BUFFERED_INPUTS){
+      p.lastInputSequence=p.movementQueue.shift()!.input.sequence;
+    }
+    p.movementQueue.push({input,at:receivedAt});
   }
   fire(id:string,request:PgFireRequest,now=Date.now()):void {
     if(!["playing","overtime"].includes(this.phase))return;
@@ -171,14 +206,24 @@ export class PlanetGunRoom {
   private step(dt:number,now:number):void {
     const shots:{id:string;sequence:number}[]=[];
     for(const p of this.players.values()){
-      if(p.hp<=0){if(!this.mode&&now>=p.respawnAt)this.respawn(p,now);else continue;}
+      if(p.hp<=0){if(this.mode||now<p.respawnAt||!this.respawn(p,now))continue;}
       let input=p.input;
-      if(p.isBot){this.mode?.botAction(p,now);const goal=this.mode?.botGoal(p,now)??null;const decision=pgBotInput(p,this.players.values(),now,this.configuration.botDifficulty,p.bot,this.mode?{map:this.world.map,goal,...(this.mode.botWaypoint?{steering:this.mode.botWaypoint(p,goal)}:{}),grounded:this.configuration.mode!=="planetwatch",combatArea:this.mode.botCombatArea?.(p)??undefined,allowCombatReposition:this.mode.canMove(p)&&this.mode.canFire(p),visible:(a,b)=>this.world.visible(a,b)&&(this.mode?.visible?.(a,b)??true)}:undefined);input=decision.input;if(decision.fire)shots.push({id:p.id,sequence:++p.fireSequence});if(p.guns[p.slot].magazine===0)this.reload(p.id,now);}
-      else if(!p.connected||now-p.lastInputAt>INPUT_TIMEOUT_MS)input={...idle(),sequence:p.input.sequence,yaw:p.yaw,pitch:p.pitch};
+      if(p.isBot){this.mode?.botAction(p,now);const goal=this.mode?.botGoal(p,now)??null;const decision=pgBotInput(p,this.players.values(),now,this.configuration.botDifficulty,p.bot,this.mode?{map:this.world.map,goal,...(this.mode.botWaypoint?{steering:this.mode.botWaypoint(p,goal)}:{}),grounded:this.configuration.mode!=="planetwatch",combatArea:this.mode.botCombatArea?.(p)??undefined,allowCombatReposition:this.mode.canMove(p)&&this.mode.canFire(p),visible:(a,b)=>this.world.visible(a,b)&&(this.mode?.visible?.(a,b)??true)}:{map:this.world.map,goal:null,visible:(a,b)=>this.world.visible(a,b)});input=decision.input;if(decision.fire)shots.push({id:p.id,sequence:++p.fireSequence});if(p.guns[p.slot].magazine===0)this.reload(p.id,now);}
+      else {
+        if(!p.connected||now-p.lastInputAt>INPUT_TIMEOUT_MS||this.mode&&
+          (input.collisionRevision!==this.world.revision||!this.mode.canMove(p))){
+          if(p.movementQueue.length||p.lastInputAt)this.discardQueuedInput(p);
+          input={...idle(),sequence:p.lastInputSequence,yaw:p.yaw,pitch:p.pitch};
+        }else{
+          while(p.movementQueue.length&&now-p.movementQueue[0].at>INPUT_TIMEOUT_MS)p.movementQueue.shift();
+          input=p.movementQueue.shift()?.input??p.input;
+        }
+      }
       if(this.mode&&p.isBot)input.collisionRevision=this.world.revision;if(this.mode&&!p.isBot&&input.collisionRevision!==this.world.revision)input={...idle(),sequence:input.sequence,yaw:p.yaw,pitch:p.pitch};
       const wasSprint=p.mode==="sprint";if(!this.mode||this.mode.canMove(p))pgStepMovement(p,input,dt,now,this.world.map,this.mode?.movement(p));else {p.velocity={x:0,y:0,z:0};p.lean=0;}
-      // A step settles the latest retained command and any newer inputs already discarded.
-      p.lastInputSequence=p.isBot?input.sequence:Math.max(p.lastInputSequence,p.receivedInputSequence);
+      // Only acknowledge trailing discarded packets once all earlier moves
+      // were simulated or explicitly retired.
+      p.lastInputSequence=p.isBot||p.movementQueue.length?input.sequence:p.receivedInputSequence;
       if(wasSprint&&p.mode!=="sprint")p.fireReadyAt=Math.max(p.fireReadyAt,now+pgGunProfile(p.guns[p.slot]).sprintDelayMs);
       if(input.ads&&p.mode!=="sprint"){if(!p.adsSince)p.adsSince=now;}else p.adsSince=0;
       for(const gun of p.guns){pgFinishReload(gun,now);pgUpdateGunHeat(gun,now);const modifiers=this.mode?.weaponModifiers?.(p,now);if(modifiers)pgCoolModeGun(gun,modifiers,now);gun.recoil=Math.max(0,gun.recoil-dt*.09);}
@@ -196,8 +241,20 @@ export class PlanetGunRoom {
     victim.hp=0;victim.deaths++;victim.deadAt=now;victim.respawnAt=now+B.respawnMs;victim.velocity={x:0,y:0,z:0};for(const gun of victim.guns)gun.burstRemaining=0;this.deathDanger.push({position:{...victim.position},at:now});
     if(killer&&killer.team!==victim.team){killer.kills++;this.feed.push({id:this.feed.length?this.feed.at(-1)!.id+1:1,at:now,killerId:killer.id,victimId:victim.id,weapon,headshot});if(this.feed.length>8)this.feed.shift();}
   }
-  private respawn(p:Pilot,now:number,loadout?:PgLoadout,position?:PgPlayer["position"]):void {if(loadout)p.loadout=structuredClone(loadout);else if(!this.mode&&p.queuedLoadout){p.loadout=p.queuedLoadout;delete p.queuedLoadout;}const s=pgChooseSpawn(p.team,this.players.values(),this.deathDanger,now);Object.assign(p,pgSpawnMotion(position??s.position,s.yaw));p.hp=100;p.lifeId++;p.deadAt=0;p.respawnAt=0;p.protectedUntil=now+1000;p.lastDamageAt=now;p.lastAttacker=null;p.guns=[pgCreateGun(p.loadout.primary,p.loadout.primaryModules),pgCreateGun(p.loadout.secondary,p.loadout.secondaryModules)];p.slot=0;p.adsSince=0;p.fireReadyAt=now+150;this.discardQueuedInput(p);p.bot=pgBotMemory();}
+  private awaitingPlacement=new Set<string>();
+  private respawn(p:Pilot,now:number,loadout?:PgLoadout,position?:PgPlayer["position"]):boolean {
+    const bodies=[...this.players.values()].filter(other=>other!==p&&!this.awaitingPlacement.has(other.id));
+    const s=pgFindSpawn(p.team,bodies,this.deathDanger,now,this.world.map,position,
+      this.configuration.mode==="planetzombies"?PG_ZOMBIE_SURVIVOR_SPAWNS:[]);
+    if(!s){p.respawnAt=now+250;return false;}
+    this.awaitingPlacement.delete(p.id);
+    if(loadout)p.loadout=structuredClone(loadout);else if(!this.mode&&p.queuedLoadout){p.loadout=p.queuedLoadout;delete p.queuedLoadout;}
+    Object.assign(p,pgSpawnMotion(s.position,s.yaw));p.hp=100;p.lifeId++;p.deadAt=0;p.respawnAt=0;p.protectedUntil=now+1000;p.lastDamageAt=now;p.lastAttacker=null;p.guns=[pgCreateGun(p.loadout.primary,p.loadout.primaryModules),pgCreateGun(p.loadout.secondary,p.loadout.secondaryModules)];p.slot=0;p.adsSince=0;p.fireReadyAt=now+150;this.discardQueuedInput(p);p.bot=pgBotMemory();
+    return true;
+  }
   private discardQueuedInput(p:Pilot):void {
+    p.movementQueue.length=0;
+    p.lastInputAt=0;
     p.lastInputSequence=Math.max(p.lastInputSequence,p.receivedInputSequence);
     p.input={...idle(),sequence:p.lastInputSequence,yaw:p.yaw};
   }
@@ -215,7 +272,7 @@ export class PlanetGunRoom {
   disconnect(id:string):void{const p=this.players.get(id);if(p){p.connected=false;p.socketId=null;p.disconnectedAt=Date.now();this.discardQueuedInput(p);if(this.hostId===id)this.migrateHost();this.emitRoom();}}
   isEmpty():boolean{return ![...this.players.values()].some(p=>!p.isBot&&(p.connected||p.disconnectedAt!==null&&Date.now()-p.disconnectedAt<B.disconnectGraceMs));}
   dispose():void{this.onProgress?.(this.players.values());this.players.clear();this.combat.clear();}
-  returnToLobby(id:string):void{if(id!==this.hostId||this.phase!=="results")return;for(const [key,p]of this.players)if(p.isBot)this.players.delete(key);else {p.ready=false;const kit=this.savedKits.get(p.id);if(kit)p.loadout=structuredClone(kit);}this.savedKits.clear();this.mode=null;this.modeStarted=false;this.world.reset([],Date.now());this.match=new PgMatch(this.configuration.scoreLimit);this.emitRoom();}
+  returnToLobby(id:string):void{if(id!==this.hostId||this.phase!=="results")return;for(const [key,p]of this.players)if(p.isBot)this.players.delete(key);else {p.ready=false;const kit=this.savedKits.get(p.id);if(kit)p.loadout=structuredClone(kit);}this.savedKits.clear();this.mode=null;this.modeStarted=false;this.world.reset([],Date.now(),"deathmatch");this.match=new PgMatch(this.configuration.scoreLimit);this.emitRoom();}
   buyShopItem(id:string,itemId:string):{ok:boolean;error?:string}{const result=buyCosmetic(this.players.get(id),this.phase,itemId);if(result.ok)this.emitRoom();return result;}
   equipShopItem(id:string,itemId:string):{ok:boolean;error?:string}{const result=equipCosmetic(this.players.get(id),this.phase,itemId,"planet-gun");if(!result.ok)return result;if(result.changed)this.emitRoom();return {ok:true};}
   private hideEquipment(state:Pick<PgPlayer,"loadout"|"queuedLoadout"|"guns"|"slot"|"hp">):void{state.hp=state.hp>0?100:0;state.loadout={primary:"pulse",secondary:"orbit"};delete state.queuedLoadout;state.slot=0;state.guns=[pgCreateGun("pulse"),pgCreateGun("orbit")];for(const gun of state.guns){gun.magazine=0;gun.reserve=0;}}
@@ -228,7 +285,7 @@ export class PlanetGunRoom {
     const p=this.players.get(id),a=pgValidateModeAction(raw);if(!p||!a)return {ok:false,error:"Invalid action."};
     if(!Number.isSafeInteger(a.sequence)||a.sequence<0||a.sequence<=(this.actionSequences.get(id)??-1)||a.lifeId!==p.lifeId||!["select","buy","interact","ability","deploy","drone","camera","pickup"].includes(a.kind))return {ok:false,error:"That action couldn't be used. Try again."};
     this.actionSequences.set(id,a.sequence);
-    if(a.kind==="ability"&&(![0,1,2].includes(a.slot)||a.position&&![a.position.x,a.position.y,a.position.z].every(Number.isFinite)))return {ok:false,error:"Invalid ability target."};
+    if(a.kind==="ability"&&(!(a.slot===3&&this.configuration.mode==="planetwatch")&&![0,1,2].includes(a.slot)||a.position&&![a.position.x,a.position.y,a.position.z].every(Number.isFinite)))return {ok:false,error:"Invalid ability target."};
     if(this.phase==="lobby"&&a.kind==="select"){
       const mode=this.configuration.mode,side=p.team==="solar"?"attack":"defend",ids=mode==="planetwatch"?PG_HERO_IDS:mode==="planetsiege"?PG_OPERATOR_IDS.filter(i=>PG_OPERATORS[i].side===side):[];
       if(!(ids as readonly string[]).includes(a.characterId))return {ok:false,error:"Choose a character available to your team."};
@@ -236,5 +293,5 @@ export class PlanetGunRoom {
     }
     if(!this.mode||!this.modeStarted||!["playing","overtime"].includes(this.phase))return {ok:false,error:"This action is unavailable."};return this.mode.action(p,a,now);
   }
-  private makePlayer(name:string,isBot:boolean):Pilot {const team=this.configuration.mode==="planetzombies"?"solar":[...this.players.values()].filter(p=>p.team==="solar").length<=[...this.players.values()].filter(p=>p.team==="void").length?"solar":"void";return {...pgSpawnMotion({x:0,y:0,z:0}),id:`pg-${randomUUID().slice(0,12)}`,name,color:team==="solar"?"#ffba62":"#80dfff",team,isBot,connected:!isBot,ready:isBot,hp:100,kills:0,deaths:0,lifeId:0,deadAt:0,respawnAt:0,protectedUntil:0,lastDamageAt:0,lastAttacker:null,lastInputSequence:-1,loadout:{primary:"pulse",secondary:"comet"},slot:0,guns:[pgCreateGun("pulse"),pgCreateGun("comet")],adsSince:0,fireReadyAt:0,fallbucks:0,crowns:0,sessionTotalXp:0,sessionLevel:1,sessionXp:0,ownedCosmetics:[],equippedCosmetics:{...DEFAULT_COSMETICS},unlockedPassRewards:["default"],socketId:null,sessionToken:randomBytes(24).toString("base64url"),disconnectedAt:null,input:idle(),lastInputAt:0,receivedInputSequence:-1,bot:pgBotMemory(),fireSequence:0};}
+  private makePlayer(name:string,isBot:boolean):Pilot {const team=this.configuration.mode==="planetzombies"?"solar":[...this.players.values()].filter(p=>p.team==="solar").length<=[...this.players.values()].filter(p=>p.team==="void").length?"solar":"void";return {...pgSpawnMotion({x:0,y:0,z:0}),id:`pg-${randomUUID().slice(0,12)}`,name,color:team==="solar"?"#ffba62":"#80dfff",team,isBot,connected:!isBot,ready:isBot,hp:100,kills:0,deaths:0,lifeId:0,deadAt:0,respawnAt:0,protectedUntil:0,lastDamageAt:0,lastAttacker:null,lastInputSequence:-1,loadout:{primary:"pulse",secondary:"comet"},slot:0,guns:[pgCreateGun("pulse"),pgCreateGun("comet")],adsSince:0,fireReadyAt:0,fallbucks:0,crowns:0,sessionTotalXp:0,sessionLevel:1,sessionXp:0,ownedCosmetics:[],equippedCosmetics:{...DEFAULT_COSMETICS},unlockedPassRewards:["default"],socketId:null,sessionToken:randomBytes(24).toString("base64url"),disconnectedAt:null,input:idle(),lastInputAt:0,movementQueue:[],receivedInputSequence:-1,bot:pgBotMemory(),fireSequence:0};}
 }

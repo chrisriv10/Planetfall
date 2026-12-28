@@ -13,7 +13,7 @@ const crossesLine=(from:Vec3,to:Vec3,a:Vec3,b:Vec3,radius:number)=>{const dx=to.
 import {PG_SIEGE_CAMERAS} from "@planetfall/shared";
 export {PG_SIEGE_CAMERAS} from "@planetfall/shared";
 interface Gadget extends PgModeEffect {primitive:string;disabledUntil:number;pool:number;nextPulse:number;direction:Vec3;damageByTarget?:Map<string,number>;previousPositions?:Map<string,Vec3>;}
-interface Scout extends PgDrone {input:{x:number;z:number;at:number};}
+interface Scout extends PgDrone {velocity:{x:number;z:number};input:{x:number;z:number;at:number};}
 /** One-life compound control. Public/team intel is projected separately for each recipient. */
 export class PgSiege implements PgModeRuntime {
  readonly id="planetsiege" as const;
@@ -32,6 +32,7 @@ export class PgSiege implements PgModeRuntime {
  constructor(private ctx:PgModeContext){}
  start(now:number){this.series=new PgRoundSeries(3);this.pilots.clear();this.serial=0;this.beginRound(now);}
  private beginRound(now:number){
+  this.ctx.beginSpawnBatch?.();
   this.botSteering.clear();this.assaultCommits.clear();
   this.now=now;this.subphase="prepare";this.deadline=now+35000;this.capture=0;this.vacantAt=0;this.site=(this.series.round-1)%2;this.defensePosts=null;this.defensePatrol.clear();this.retakers=[];this.defenseNextSense=now;this.defenseLastCapture=0;this.defenseResetAt=null;this.gadgets.clear();this.scouts.clear();this.pendingBreaches=[];this.slowed.clear();this.intel.set("solar",[]);this.intel.set("void",[]);this.common.clear();this.camerasDisabledUntil.clear();this.cameraHealth=new Map(PG_SIEGE_CAMERAS.map(camera=>[camera.id,35]));this.ctx.world.reset([],now);
   const used=new Map<PgTeam,Set<string>>([["solar",new Set()],["void",new Set()]]);
@@ -40,15 +41,24 @@ export class PgSiege implements PgModeRuntime {
    const preferred=old?.characterId??this.ctx.selections?.get(p.id);const reserved=new Set([...this.ctx.players.values()].filter(other=>other.id!==p.id&&!other.isBot&&other.team===p.team&&!this.pilots.has(other.id)).map(other=>this.ctx.selections?.get(other.id)));const id=preferred&&available.includes(preferred as typeof available[number])?preferred as typeof available[number]:available.find(id=>!reserved.has(id))??available[0];if(!id)continue;used.get(p.team)!.add(id);
    const op=PG_OPERATORS[id],s:PgSiegePilot={...pgModePilot(p,op.maxHp),side,characterId:id,charges:[op.signature.charges,side==="attack"?1:2],droneId:null,cameraId:null,reinforcements:side==="defend"?2+(id==="brace"?1:0):0,controllingDrone:false};this.pilots.set(p.id,s);this.common.set(p.id,{breaches:side==="attack"?1:0,barricades:side==="defend"?2:0,repairs:side==="defend"?1:0});
    const anchor=side==="defend"?PG_OBJECTIVES.uplink[this.site].position:PG_MAP.spawns.find(sp=>sp.team===p.team)!.position;
-   const index=[...used.get(p.team)!].length-1,position={x:anchor.x+(index%3-1)*1.2,y:anchor.y,z:anchor.z+Math.floor(index/3)*1.2};
+   const index=used.get(p.team)!.size-1;
+   // Uplink 1's western column is a partition. Form up on its open east side.
+   const column=side==="defend"&&this.site===0?[2,0,1][index%3]:index%3-1;
+   // Face down separate lanes rather than pointing a low scout lens at a teammate.
+   const position=side==="attack"
+    ?{x:anchor.x,y:anchor.y,z:anchor.z+[0,2.4,-2.4,4.8,-4.8,7.2][index]}
+    :{x:anchor.x+column*1.2,y:anchor.y,z:anchor.z+Math.floor(index/3)*1.2};
    this.ctx.respawn(p,now,pgValidateOperatorLoadout(op.id,this.ctx.selectedLoadouts?.get(p.id))??pgCharacterDefaultLoadout(op),pgCapsuleClear(position,1.95,this.ctx.world.map)?position:anchor);p.hp=op.maxHp;p.protectedUntil=this.deadline;
-   if(side==="attack"){const drone:Scout={id:`drone-${p.id}`,ownerId:p.id,position:{...p.position},yaw:p.yaw,pitch:0,hp:35,disabledUntil:0,input:{x:0,z:0,at:Number.NEGATIVE_INFINITY}};this.scouts.set(drone.id,drone);s.droneId=drone.id;}
+   if(side==="attack"){const drone:Scout={velocity:{x:0,z:0},id:`drone-${p.id}`,ownerId:p.id,position:{...p.position},yaw:p.yaw,pitch:0,hp:35,disabledUntil:0,input:{x:0,z:0,at:Number.NEGATIVE_INFINITY}};this.scouts.set(drone.id,drone);s.droneId=drone.id;s.controllingDrone=!p.isBot;}
   }
  }
  private roundEnd(winner:PgTeam,now:number){if(this.subphase!=="action"&&this.subphase!=="prepare")return;this.series.resolve(winner);for(const p of this.pilots.values())p.interaction=null;if(this.series.done){this.subphase="complete";this.deadline=0;this.ctx.finish(this.series.winner);}else{this.subphase="intermission";this.deadline=now+5000;}}
  update(dt:number,now:number){
   this.now=now;if(this.subphase==="intermission"){if(now>=this.deadline)this.beginRound(now);return;}if(this.subphase==="complete")return;
-  if(this.subphase==="prepare"&&now>=this.deadline){this.subphase="action";this.deadline=now+150000;for(const p of this.ctx.players.values())p.protectedUntil=now;}
+  if(this.subphase==="prepare"&&now>=this.deadline){this.subphase="action";this.deadline=now+150000;for(const p of this.ctx.players.values())p.protectedUntil=now;
+   // A packet sent while scouting cannot put an attacker back into the feed.
+   for(const d of this.scouts.values())this.releaseScout(d);
+  }
   for(const b of this.pendingBreaches.filter(b=>now>=b.at)){this.ctx.world.damage(b.id,1000,now,b.reinforced);const p=this.ctx.players.get(b.ownerId);if(p){const state=this.pilots.get(p.id);if(state)state.contribution+=30;if(b.reinforced){const socket=PG_PANEL_SOCKETS.find(s=>s.id===b.id);if(socket)for(const target of this.ctx.players.values())if(dist(target.position,socket.solid.center)<=2&&this.ctx.world.visible(eye(socket.solid.center),eye(target.position)))this.ctx.damage(target,p,35,now);}}}this.pendingBreaches=this.pendingBreaches.filter(b=>now<b.at);
   for(const scout of this.scouts.values())this.stepDrone(scout,dt,now);
   const panels=this.ctx.world.snapshot().panels;for(const gadget of this.gadgets.values()){if(gadget.primitive==="barrier"||gadget.primitive==="shutter"){const panel=panels.find(p=>p.id===(gadget.primitive==="shutter"?gadget.id.slice(6):gadget.id));if(panel)gadget.hp=Math.min(gadget.hp,panel.hp);}this.stepGadget(gadget,dt,now);}
@@ -72,9 +82,19 @@ export class PgSiege implements PgModeRuntime {
  canFire(p:PgPlayer){return this.subphase==="action"&&this.canMove(p);}
  viewOrigin(p:PgPlayer):Vec3|null{const state=this.pilots.get(p.id);if(state?.cameraId){const camera=PG_SIEGE_CAMERAS.find(c=>c.id===state.cameraId);return camera&&this.cameraValid(p.team,camera,this.now)?{...camera.position}:null;}if(this.controlling(p.id)){const drone=this.scouts.get(`drone-${p.id}`);return drone&&drone.hp>0&&drone.disabledUntil<=this.now&&this.sensorValid(p.team,drone.position,this.now)?{...drone.position,y:drone.position.y+.25}:null;}return pgLeanEye(p);}
  private cameraValid(team:PgTeam,camera:typeof PG_SIEGE_CAMERAS[number],now:number){return (this.cameraHealth.get(camera.id)??0)>0&&(this.camerasDisabledUntil.get(camera.id)??0)<=now&&this.sensorValid(team,camera.position,now);}
- private controlling(id:string){return (this.scouts.get(`drone-${id}`)?.input.at??Number.NEGATIVE_INFINITY)>this.now-500;}
+ private releaseScout(d:Scout){
+  const pilot=this.pilots.get(d.ownerId);
+  if(pilot)pilot.controllingDrone=false;
+  d.input.at=Number.NEGATIVE_INFINITY;
+  d.velocity.x=d.velocity.z=0;
+ }
+ private controlling(id:string){
+  const d=this.scouts.get(`drone-${id}`);
+  return !!d&&d.hp>0&&!!this.pilots.get(id)?.controllingDrone&&
+    (this.subphase==="prepare"||this.subphase==="action"&&d.input.at>this.now-500);
+ }
  damage(p:PgPlayer,attacker:PgPlayer|null,amount:number,now:number){const s=this.pilots.get(p.id);return s&&this.subphase==="action"?pgRawModeDamage(p,s,amount,now,attacker):0;}
- eliminated(p:PgPlayer,_killer:PgPlayer|null,_weapon:PgWeaponId,now:number){const s=this.pilots.get(p.id);if(!s)return;s.life="eliminated";s.interaction=null;s.cameraId=null;p.respawnAt=Number.MAX_SAFE_INTEGER;p.deadAt=now;const drone=this.scouts.get(`drone-${p.id}`);if(drone)drone.input.at=Number.NEGATIVE_INFINITY;}
+ eliminated(p:PgPlayer,_killer:PgPlayer|null,_weapon:PgWeaponId,now:number){const s=this.pilots.get(p.id);if(!s)return;s.life="eliminated";s.interaction=null;s.cameraId=null;p.respawnAt=Number.MAX_SAFE_INTEGER;p.deadAt=now;const drone=this.scouts.get(`drone-${p.id}`);if(drone)this.releaseScout(drone);}
  action(p:PgPlayer,a:PgModeAction,now:number):PgModeActionResult{
   this.now=now;const s=this.pilots.get(p.id);if(!s)return error("Join the match first.");
   if(a.kind==="select"){
@@ -132,15 +152,21 @@ export class PgSiege implements PgModeRuntime {
  }
  private droneAction(p:PgPlayer,s:PgSiegePilot,a:Extract<PgModeAction,{kind:"drone"}>,now:number){
   const drone=this.scouts.get(s.droneId??"");if(s.side!=="attack"||!drone||drone.hp<=0)return error("Drone unavailable.");
-  if(!a.control){drone.input.at=Number.NEGATIVE_INFINITY;s.controllingDrone=false;return ok();}if(![a.moveX,a.moveZ,a.yaw,a.pitch].every(Number.isFinite)||Math.abs(a.moveX)>1||Math.abs(a.moveZ)>1||Math.abs(a.pitch)>1.45)return error("Invalid drone input.");
+  if(!a.control){this.releaseScout(drone);return ok();}
+  if(a.steering&&!this.controlling(p.id))return error("Scout control ended.");
+  if(s.life!=="alive"||p.hp<=0||!["prepare","action"].includes(this.subphase))return error("No active operator.");
+  if(![a.moveX,a.moveZ,a.yaw,a.pitch].every(Number.isFinite)||Math.abs(a.moveX)>1||Math.abs(a.moveZ)>1||Math.abs(a.pitch)>1.45)return error("Invalid drone input.");
   if(drone.disabledUntil>now)return error("Drone is jammed.");s.cameraId=null;s.controllingDrone=true;drone.input={x:a.moveX,z:a.moveZ,at:now};drone.yaw=Math.atan2(Math.sin(a.yaw),Math.cos(a.yaw));drone.pitch=a.pitch;return ok();
  }
  private stepDrone(d:Scout,dt:number,now:number){
   if(d.hp<=0)return;
   if([...this.gadgets.values()].some(g=>g.primitive==="jammer"&&g.team!==this.ctx.players.get(d.ownerId)?.team&&g.hp>0&&g.disabledUntil<=now&&dist(g.position,d.position)<g.radius))d.disabledUntil=now+500;
-  if(now>d.input.at+500||d.disabledUntil>now)return;
-  const c=Math.cos(d.yaw),s=Math.sin(d.yaw),n=Math.max(1,Math.hypot(d.input.x,d.input.z)),dx=(d.input.x*c+d.input.z*s)/n*4*dt,dz=(-d.input.x*s+d.input.z*c)/n*4*dt;
-  for(const [axis,delta]of [["x",dx],["z",dz]]as const){const point={...d.position,[axis]:d.position[axis]+delta};if(Math.abs(point.x)<45&&Math.abs(point.z)<37&&pgCapsuleClear(point,.45,this.ctx.world.map))d.position=point;}
+  if(now>d.input.at+300||d.disabledUntil>now){d.velocity.x=d.velocity.z=0;return;}
+  const c=Math.cos(d.yaw),s=Math.sin(d.yaw),n=Math.max(1,Math.hypot(d.input.x,d.input.z)),blend=1-Math.exp(-Math.min(.1,dt)*18);
+  d.velocity.x+=((d.input.x*c+d.input.z*s)/n*4-d.velocity.x)*blend;
+  d.velocity.z+=((-d.input.x*s+d.input.z*c)/n*4-d.velocity.z)*blend;
+  const dx=d.velocity.x*Math.min(dt,.1),dz=d.velocity.z*Math.min(dt,.1);
+  for(const [axis,delta]of [["x",dx],["z",dz]]as const){const point={...d.position,[axis]:d.position[axis]+delta};if(Math.abs(point.x)<45&&Math.abs(point.z)<37&&pgCapsuleClear(point,.45,this.ctx.world.map))d.position=point;else d.velocity[axis]=0;}
   const owner=this.ctx.players.get(d.ownerId);if(owner&&this.sensorValid(owner.team,d.position,now))this.scan(owner.team,d.position,d.yaw,14,now,false,.25);
  }
  private sensorValid(team:PgTeam,position:Vec3,now:number){return ![...this.gadgets.values()].some(g=>g.team!==team&&g.primitive==="jammer"&&g.hp>0&&g.disabledUntil<=now&&dist(position,g.position)<g.radius);}
@@ -175,7 +201,7 @@ export class PgSiege implements PgModeRuntime {
   }
   for(const g of this.gadgets.values())if(g.hp>1&&g.team!==shooter.team)targets.push({id:g.id,kind:"gadget",position:{...g.position,y:g.position.y+.4},half:{x:.35,y:.4,z:.35},damage:(amount,_who,now)=>{if(!Number.isFinite(amount)||amount<=0)return 0;const snapshot=this.ctx.world.snapshot(),panel=snapshot.panels.find(p=>p.id===(g.primitive==="shutter"?g.id.slice(6):g.id));if(panel&&(g.primitive==="shutter"||g.primitive==="barrier")){const n=this.ctx.world.damage(panel.id,amount,now),current=this.ctx.world.snapshot().panels.find(p=>p.id===panel.id)!;g.hp=current.hp;g.maxHp=current.maxHp;return n;}const n=Math.min(g.hp,amount);g.hp-=n;return n;}});
   for(const g of this.gadgets.values())if(g.end&&g.hp>1&&g.team!==shooter.team){const start=targets.find(t=>t.id===g.id);if(start)targets.push({...start,id:`${g.id}-end`,position:{...g.end,y:g.end.y+.4}});}
-  for(const drone of this.scouts.values())if(drone.hp>0&&this.ctx.players.get(drone.ownerId)?.team!==shooter.team)targets.push({id:drone.id,kind:"gadget",position:{...drone.position,y:drone.position.y+.2},half:{x:.3,y:.2,z:.3},damage:amount=>{const n=Math.min(drone.hp,amount);drone.hp-=n;return n;}});return targets;
+  for(const drone of this.scouts.values())if(drone.hp>0&&this.ctx.players.get(drone.ownerId)?.team!==shooter.team)targets.push({id:drone.id,kind:"gadget",position:{...drone.position,y:drone.position.y+.2},half:{x:.3,y:.2,z:.3},damage:amount=>{const n=Math.min(drone.hp,amount);drone.hp-=n;if(!drone.hp)this.releaseScout(drone);return n;}});return targets;
  }
  botCombatArea(p:PgPlayer){const point=PG_OBJECTIVES.uplink[this.site];return dist(p.position,point.position)<=point.radius?point:null;}
  botGoal(p:PgPlayer,now:number):Vec3|null{
@@ -478,7 +504,7 @@ export class PgSiege implements PgModeRuntime {
   const origin=viewer?this.viewOrigin(viewer):null;const known=(p:PgPlayer)=>!!viewer&&(p.team===team||!!origin&&this.visible(origin,eye(p.position)));
   const pilots:Record<string,PgSiegePilot>={};for(const [id,s]of this.pilots){const p=this.ctx.players.get(id);if(!p)continue;pilots[id]={...structuredClone(s),controllingDrone:this.controlling(id)};if(!known(p)){pilots[id].characterId=null;pilots[id].maxHp=100;pilots[id].charges=[0,0];pilots[id].droneId=null;pilots[id].cameraId=null;pilots[id].reinforcements=0;pilots[id].controllingDrone=false;}}
   const effects=[...this.gadgets.values()].filter(g=>g.kind==="smoke"||g.kind==="breach"||g.team===team||origin&&(dist(origin,g.position)<20&&this.visible(origin,eye(g.position))||!!g.end&&dist(origin,g.end)<20&&this.visible(origin,eye(g.end)))).map(({primitive,disabledUntil,pool,nextPulse,direction,damageByTarget,previousPositions,...g})=>structuredClone(g));
-  const drones=[...this.scouts.values()].filter(d=>this.ctx.players.get(d.ownerId)?.team===team||origin&&this.visible(origin,{...d.position,y:d.position.y+.25})).map(({input,...d})=>structuredClone(d));
+  const drones=[...this.scouts.values()].filter(d=>this.ctx.players.get(d.ownerId)?.team===team||origin&&this.visible(origin,{...d.position,y:d.position.y+.25})).map(({input,velocity,...d})=>structuredClone(d));
   return {id:this.id,collision:this.ctx.world.snapshot(),effects,pilots,round:this.series.round,subphase:this.subphase,deadline:this.deadline,attackTeam:this.series.attackTeam,roundScores:{...this.series.scores},capture:this.capture,site:this.site,drones,cameras:PG_SIEGE_CAMERAS.map(camera=>({id:camera.id,hp:this.cameraHealth.get(camera.id)??0,maxHp:35,disabled:!!team&&!this.cameraValid(team,camera,this.now),disabledUntil:this.camerasDisabledUntil.get(camera.id)??0})),intel:team?structuredClone(this.intel.get(team)??[]):[]};
  }
  leave(id:string,now:number){this.assaultCommits.delete(id);this.botSteering.delete(id);this.pilots.delete(id);this.common.delete(id);for(const [key,g]of this.gadgets)if(g.ownerId===id){this.ctx.world.damage(g.primitive==="shutter"?g.id.slice(6):g.id,100000,now,true);this.gadgets.delete(key);}this.scouts.delete(`drone-${id}`);}

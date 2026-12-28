@@ -38,6 +38,52 @@ function fixture(mode:"planetsiege"|"deathmatch"="planetsiege"){
 }
 
 describe("PlanetGun movement disposition watermark",()=>{
+  it.each([
+    {moveZ:-1}, {moveX:1,moveZ:-1}, {moveZ:-1,sprint:true}, {moveX:-1,crouch:true},
+  ])("preserves a short input delivered alongside its release %j",motion=>{
+    const normal=fixture("deathmatch"), burst=fixture("deathmatch");
+    const start={...burst.pilot.position};
+    normal.receive(10,undefined,motion);
+    normal.tick();
+    burst.receive(10,undefined,motion);
+    burst.receive(11,undefined);
+    burst.tick();
+    expect(burst.pilot.position).toEqual(normal.pilot.position);
+    expect(burst.pilot.position).not.toEqual(start);
+    expect(burst.ack()).toBe(10);
+    normal.receive(11,undefined);
+    normal.tick();
+    burst.tick();
+    expect(burst.pilot.position).toEqual(normal.pilot.position);
+    expect(burst.pilot.velocity).toEqual(normal.pilot.velocity);
+    expect(burst.ack()).toBe(11);
+  });
+
+  it("retires redundant idle samples on the next tick without losing a press or its release",()=>{
+    const f=fixture("deathmatch");
+    f.tick();
+    for(let n=1;n<=7;n++)f.receive(n,undefined);
+    expect(f.ack()).toBeLessThan(1);
+    f.receive(8,undefined,{moveX:1});
+    f.receive(9,undefined);
+    f.tick();expect(f.ack()).toBe(7);
+    f.tick();expect(f.ack()).toBe(8);
+    f.tick();expect(f.ack()).toBe(9);
+  });
+
+  it("bounds backlog, keeps queued intent private and advances at most one command per tick",()=>{
+    const f=fixture("deathmatch");
+    for(let i=1;i<=20;i++)f.receive(i,undefined,{moveX:i%2?1:-1});
+    expect(f.ack()).toBe(12);
+    expect(f.pilot.movementQueue).toHaveLength(8);
+    const visible=f.room.snapshot(f.now()).players.find(p=>p.id===f.pilot.id)!;
+    expect(visible).toBeDefined();
+    expect(visible).not.toHaveProperty("movementQueue");
+    expect(f.room.view(f.host.playerId).players.find(p=>p.id===f.pilot.id)).not.toHaveProperty("movementQueue");
+    for(let i=13;i<=20;i++){f.tick();expect(f.ack()).toBe(i);}
+    expect(f.pilot.movementQueue).toHaveLength(0);
+  });
+
   it("keeps the discarded sequence in the next snapshot after a Siege topology change",()=>{
     const f=fixture(),revision=f.world.revision,yaw=f.pilot.yaw;
     f.receive(10,revision);

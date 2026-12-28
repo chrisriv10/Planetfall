@@ -47,7 +47,7 @@ async function createLobby(page:Page){
  await expect(page.locator("#lobby-screen")).toBeVisible();
 }
 
-test("global Shop exposes all 47 purchasable cosmetics with canonical previews and compatibility",async({page})=>{
+test("global Shop exposes all 51 purchasable cosmetics with canonical previews and compatibility",async({page})=>{
  const errors=await observeRendering(page);await page.goto("/play/");
  await expect.poll(async()=>(await contextCounts(page)).webgl).toBeGreaterThan(0);
  const before=await contextCounts(page);await openHomeShop(page);
@@ -69,8 +69,8 @@ test("global Shop exposes all 47 purchasable cosmetics with canonical previews a
    await expect(cards.locator("canvas")).toHaveCount(0);
   }else await expectRenderedPreview(cards.first().locator("canvas"));
  }
- expect(SHOP_CATALOG).toHaveLength(52);expect(purchasable).toHaveLength(47);
- expect(ids.sort()).toEqual(purchasable.map(item=>item.id).sort());expect(new Set(ids).size).toBe(47);
+ expect(SHOP_CATALOG).toHaveLength(56);expect(purchasable).toHaveLength(51);
+ expect(ids.sort()).toEqual(purchasable.map(item=>item.id).sort());expect(new Set(ids).size).toBe(51);
  expect((await contextCounts(page)).cardWebgl).toBe(0);
  await expect(page.locator("#shop-overlay [data-preview-unavailable]")).toHaveCount(0);
  await page.locator("#shop-close").click();await expect(page.locator("#shop-overlay")).toBeHidden();expect(errors).toEqual([]);
@@ -84,9 +84,20 @@ test("a PlanetGun home selection can browse global planets while the PlanetGun f
  await expect(planet).toBeVisible();await expect(planet.locator(".shop-compatibility")).toHaveText("PLANETFALL");await expect(planet.getByRole("button")).toBeDisabled();
  await expectRenderedPreview(planet.locator("canvas"));
  await page.locator("#shop-families").getByRole("button",{name:"PLANETGUN",exact:true}).click();
- await expect(page.locator("#shop-grid .shop-item")).toHaveCount(0);
+ await expect(planet).toHaveCount(0);
+ await expect(page.locator("#shop-categories").getByRole("button",{name:"PLANETS",exact:true})).toHaveCount(0);
+ await expect(page.locator("#shop-categories .selected")).toHaveText("SUITS");
+ await expect(page.locator("#shop-grid .shop-item").first()).toBeVisible();
  await page.locator("#shop-categories").getByRole("button",{name:"WEAPON FINISHES",exact:true}).click();
- await expect(page.locator("#shop-grid .shop-item")).toHaveCount(5);
+ await expect(page.locator("#shop-grid .shop-item")).toHaveCount(6);
+ const filter=page.locator("#shop-ownership");
+ await filter.selectOption("equipped");
+ await expect(page.locator("#shop-grid .shop-item")).toHaveCount(0);
+ await expect(page.locator("#shop-empty")).toBeVisible();
+ await filter.selectOption("locked");
+ await expect(page.locator("#shop-grid .shop-item")).toHaveCount(6);
+ await filter.selectOption("all");
+ await expect(page.locator("#shop-empty")).toBeHidden();
  const finish=page.locator('#shop-grid .shop-item[data-cosmetic-id="finish-solar-alloy"]');
  await expect(finish.locator(".shop-compatibility")).toHaveText("PLANETGUN");await expectRenderedPreview(finish.locator("canvas"));
  await expect(page.locator('#shop-grid [data-cosmetic-id="finish-orbital-champion"]')).toHaveCount(0);

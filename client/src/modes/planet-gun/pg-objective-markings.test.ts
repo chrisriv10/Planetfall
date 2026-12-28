@@ -11,7 +11,9 @@ const sites = [
   { name: "Site B", kind: "charge", site: PG_OBJECTIVES.strike[1],
     open: [[0, 180], [0, 90]], blocked: [[0, 0], [0, 340]] },
   { name: "central relay", kind: "relay", site: PG_OBJECTIVES.relay[0],
-    open: [[0, 90], [4.25, 90], [4.25, 180]], blocked: [[0, 270], [4.25, 270]] },
+    // The rebuilt exchange's west pier occupies 180 degrees on the gallery.
+    // Keep the boundary visible on the adjacent approach and absent in the pier.
+    open: [[0, 90], [4.25, 90], [4.25, 160]], blocked: [[0, 270], [4.25, 270], [4.25, 180]] },
   { name: "west relay", kind: "relay", site: PG_OBJECTIVES.relay[1],
     open: [[0, 50], [2.4, 177], [3.5, 310]], blocked: [[0, 0], [0, 180]] },
   { name: "east relay", kind: "relay", site: PG_OBJECTIVES.relay[2],

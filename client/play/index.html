@@ -57,8 +57,8 @@
           <div id="home-controls" class="control-strip" aria-label="Game controls">
             <span><kbd>WASD</kbd> Move</span><span><kbd>E</kbd> Interact</span><span><kbd>RMB</kbd> Grapple</span>
           </div>
+          <p class="service-note" hidden></p>
           <p id="home-presence" class="home-presence" role="status" aria-live="polite" aria-atomic="true"><span>Players Online</span><strong id="home-online-count">Unavailable</strong></p>
-          <p class="service-note">Server may need a moment to wake up.</p>
         </div>
       </section>
 
@@ -269,9 +269,20 @@
 
       <section id="shop-overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="shop-title" hidden>
         <div class="overlay-card shop-card glass">
-          <div class="shop-heading"><h2 id="shop-title">Shop</h2><strong><span id="shop-balance">0</span> FALLBUCKS</strong></div>
+          <div class="shop-heading"><h2 id="shop-title">Shop</h2><strong><span id="shop-balance">0</span> FALLBUCKS</strong>
+            <label class="shop-ownership">Show
+              <select id="shop-ownership">
+                <option value="all">All items</option>
+                <option value="owned">Owned</option>
+                <option value="equipped">Equipped</option>
+                <option value="available">Available</option>
+                <option value="locked">Locked</option>
+              </select>
+            </label>
+          </div>
           <p id="shop-note" class="shop-note" hidden>JOIN A ROOM TO EARN AND SPEND FALLBUCKS</p>
           <div id="shop-categories" class="shop-categories"></div>
+          <p id="shop-empty" role="status" hidden></p>
           <div id="shop-grid" class="shop-grid"></div>
           <button id="shop-close" class="button button-primary">Done</button>
         </div>

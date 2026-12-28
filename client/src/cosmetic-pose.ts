@@ -37,6 +37,13 @@ export function applyCosmeticEmotePose(rig: CosmeticPoseRig, emote: EmoteType, n
 
 /** Returns spin yaw so the caller retains ownership of its world orientation. */
 export function applyCosmeticVictoryPose(rig: CosmeticPoseRig, id: string, seconds: number): number {
+  if (id === "safe-landing") {
+    const signal=.5-.5*Math.cos(seconds*2.4);
+    rig.leftArm.rotation.set(-2.35+signal*.8, -.12, -.75+signal*.38);
+    rig.rightArm.rotation.set(-2.35+signal*.8, .12, .75-signal*.38);
+    rig.torso.rotation.set(.06,0,0);
+    return 0;
+  }
   if (id === "hero") rig.leftArm.rotation.x = rig.rightArm.rotation.x = -2.25;
   if (id === "double-pump") {
     const pump = Math.sin(seconds * 9) * .28;

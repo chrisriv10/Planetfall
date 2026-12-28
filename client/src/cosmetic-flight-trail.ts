@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 export function cosmeticTrailStyle(id:string):{width:number;dashed:boolean;particles:number} {
+  if(id==="signal-flare")return {width:.13,dashed:true,particles:.23};
   if(id==="warp-spark"||id==="sparks")return {width:.085,dashed:true,particles:id==="sparks"?.24:.18};
   if(id==="plasma-helix")return {width:.10,dashed:false,particles:0};
   if(id==="solar-petals")return {width:.036,dashed:false,particles:.35};
@@ -35,7 +36,7 @@ export function configureCosmeticFlightTrail(line:THREE.Line,color:THREE.ColorRe
   const glow=line.children[0] as THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
   const strands=id==="plasma-helix"||id==="void-wake";
   const core=line.material as THREE.LineBasicMaterial;
-  core.opacity=id==="void-wake"?0:id==="plasma-helix" ? .18 : .72;
+  core.opacity=id==="void-wake"||id==="signal-flare"?0:id==="plasma-helix" ? .18 : .72;
   core.depthWrite=id!=="void-wake";
   glow.material.opacity=id==="void-wake" ? .76 : .56;
   const blend=id==="void-wake"?THREE.NormalBlending:THREE.AdditiveBlending;
@@ -56,11 +57,13 @@ export function configureCosmeticFlightTrail(line:THREE.Line,color:THREE.ColorRe
   }
   const particles=line.children[1] as THREE.Points<THREE.BufferGeometry,THREE.PointsMaterial>;
   particles.material.size=cosmeticTrailStyle(id).particles;particles.visible=particles.material.size>0;
-  const shape=id==="solar-petals"?"petals":id==="bubbles"?"ring":id==="sparks"||id==="stardust"?"star":"glow";
+  const shape=id==="signal-flare"?"packet":id==="solar-petals"?"petals":id==="bubbles"?"ring":id==="sparks"||id==="stardust"?"star":"glow";
   if(particles.material.userData.trailShape!==shape){
     particles.material.userData.trailShape=shape;
     particles.material.onBeforeCompile=shader=>{
-      const mask=shape==="ring"
+      const mask=shape==="packet"
+        ?"1.0-smoothstep(.28,.42,abs(p.x)+abs(p.y))"
+        :shape==="ring"
         ?"(1.0-smoothstep(.38,.49,r))*smoothstep(.25,.34,r)"
         :shape==="petals"
         ?"1.0-smoothstep(.34,.47,r/(.44+.56*abs(cos(3.0*atan(p.y,p.x)))))"
@@ -98,7 +101,7 @@ export function updateCosmeticFlightTrail(line: THREE.Line, points: readonly THR
   const ribbon=(line.children[0] as THREE.Mesh).geometry,positions=ribbon.getAttribute("position") as THREE.BufferAttribute;
   let vertex=0;
   for(let i=0;i<count-1;i++){
-    if(style.dashed&&i%3===1)continue;
+    if(id==="signal-flare" ? i%4>1 : style.dashed&&i%3===1)continue;
     const a=samples[i],b=samples[i+1];tangent.copy(b).sub(a).normalize();
     normal.crossVectors(tangent,up);if(normal.lengthSq()<.001)normal.set(1,0,0);else normal.normalize();cross.crossVectors(tangent,normal).normalize();
     for(let plane=0;plane<2;plane++)for(let corner=0;corner<6;corner++){
@@ -114,7 +117,10 @@ export function updateCosmeticFlightTrail(line: THREE.Line, points: readonly THR
   }
   positions.needsUpdate=true;ribbon.setDrawRange(0,vertex);ribbon.computeBoundingSphere();
   const dots=(line.children[1] as THREE.Points).geometry,dotPositions=dots.getAttribute("position") as THREE.BufferAttribute;
+  let dotCount=0;
   for(let i=0;i<count;i++){
+    if(id==="signal-flare"){if(i%4===0){const p=samples[i];dotPositions.setXYZ(dotCount++,p.x,p.y,p.z);}continue;}
+    dotCount++;
     const p=samples[i],spread=style.particles*.65;
     if(id==="solar-petals"){
       tangent.copy(samples[Math.min(i+1,count-1)]).sub(samples[Math.max(0,i-1)]).normalize();
@@ -125,5 +131,5 @@ export function updateCosmeticFlightTrail(line: THREE.Line, points: readonly THR
       dotPositions.setXYZ(i,p.x+normal.x*n+cross.x*c,p.y+normal.y*n+cross.y*c,p.z+normal.z*n+cross.z*c);
     }else dotPositions.setXYZ(i,p.x,p.y+Math.sin(i*2.4)*spread,p.z+Math.cos(i*1.7)*spread);
   }
-  dotPositions.needsUpdate=true;dots.setDrawRange(0,count);dots.computeBoundingSphere();
+  dotPositions.needsUpdate=true;dots.setDrawRange(0,dotCount);dots.computeBoundingSphere();
 }

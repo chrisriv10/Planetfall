@@ -84,7 +84,7 @@ export function createAccountPanel(onAction: (action: AccountAction) => void) {
       if (avatar.getAttribute("src") !== avatarUrl) { avatar.src = avatarUrl; avatar.hidden = false; initials.hidden = true; }
     } else { avatar.removeAttribute("src"); avatar.hidden = true; initials.hidden = false; }
     description.textContent = desktopGuestOnly ? "Play as a guest in this app. Browser accounts stay separate."
-      : signedIn ? "Your progress follows you across devices and game modes."
+      : signedIn ? ""
       : conflict ? "This account already has progress. Choose a profile to use. Both profiles keep their progress."
       : busy ? "Checking your account…"
       : state === "disabled" ? "Google sign-in is not enabled here. You can still play as a guest."
@@ -104,8 +104,9 @@ export function createAccountPanel(onAction: (action: AccountAction) => void) {
       node.disabled = (busy && action !== "close") || Boolean(view.retryDelayed && ["google","account","retry","switch","signout"].includes(action));
     }
     buttons.get("guest")!.textContent = conflict ? "Keep guest progress" : "Continue as Guest";
+    note.hidden = signedIn;
     note.textContent = desktopGuestOnly ? "To sign in with Google, choose Planetfall → Open browser version. This opens the game in your browser and does not link this app's guest progress. Clearing app data can remove access to guest progress."
-      : signedIn ? "Sign out before someone else uses this device."
+      : signedIn ? ""
       : conflict ? "You can switch profiles later."
       : busy ? "This may take a moment."
       : "This browser remembers your guest profile. Clearing browser storage can remove access to your progress.";

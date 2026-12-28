@@ -1,3 +1,5 @@
+import {connectConcourse,PG_CONCOURSE,PG_CONCOURSE_ENTRIES} from "./concourse.js";
+import {PG_STATION_WINGS} from "./routes.js";
 import {buildStationRooms} from "./interiors.js";
 import {furnitureHulls} from "../interior-kit.js";
 import {PG_BALANCE as B} from "./balance.js";
@@ -86,7 +88,7 @@ box("ion-vent-tower","structure",16,7.85,31.2,1.0,1.35,1.05,true);
 // islands. Trunks block players and shots; high foliage is presentation only.
 box("habitat-garden-terrace","landscape",-12,.6,-24,5,.6,2,true);
 for(let i=0;i<4;i++)box(`habitat-garden-step-${i}`,"stair",-12,(i+1)*.15,-28.1+i*.6,2,(i+1)*.15,.3,true);
-for(const [id,x,z,base]of [["terrace-west",-15.5,-24,1.2],["terrace-east",-8.5,-24,1.2],["habitat-court",-32,20,0],["observation-grove",28,-27,0]]as const){
+for(const [id,x,z,base]of [["terrace-west",-15.5,-24,1.2],["terrace-east",-8.5,-24,1.2],["habitat-court",-32,20,0],["observation-grove",32,-20,0]]as const){
  box(`garden-bed-${id}`,"planter",x,base+.3,z,1.25,.3,1.2,true);
  box(`garden-tree-${id}`,"tree",x,base+3.65,z,.23,3.05,.23);
 }
@@ -106,6 +108,7 @@ for(const room of PG_INTERIORS)for(const [i,item] of room.items.entries()){
     box("installed/"+room.id+"/"+item.kind+"-"+i+"-"+k,"structure",p.x,p.y,p.z,d.x/2,d.y/2,d.z/2);
   }
 }
+solids.push(...PG_STATION_WINGS,...PG_CONCOURSE);
 const spawns:PgSpawn[]=[];for(const team of ["solar","void"] as const)for(let i=0;i<6;i++)spawns.push({id:`${team}-${i}`,team,position:v((team==="solar"?-1:1)*(i<3?40:36),0,[-27,0,29][i%3]),yaw:team==="solar"?-Math.PI/2:Math.PI/2});
 // Ground waypoints are visibility-linked once at map construction, not searched in 3D each frame.
 const ground:Vec3[]=[];
@@ -121,6 +124,16 @@ for(const [x,z] of [[-30.5,-13.38],[-33.65,-15.9],[-25,-15],[-22,-6.8],[-19,-4.6
   [-22,8.15],[-25,6.8],[24,9.8],[30.8,10],[27,19],[32,19],[30,24],[0,24],[-4,25.5]]){
   const p=v(x,0,z);if(free(p))ground.push(p);
 }
+// Walk both sides of the return bays, including the rail-side bypass.
+for(const unit of PG_STATION_WINGS)for(const sx of [-1,1])for(const sz of [-1,1]){
+ const p=v(unit.center.x+sx*(unit.half.x+.9),0,unit.center.z+sz*(unit.half.z+.9));
+ if(Math.abs(p.x)<44.6&&Math.abs(p.z)<36.6&&free(p))ground.push(p);
+}
+ground.push(v(7,0,5));
+for(const p of PG_CONCOURSE_ENTRIES)if(free(p))ground.push(p);
+for(const side of [-1,1])for(const [x,z] of [[-36.5,23.7],[-32,23.7],[-27,23.7],[-32,28.2],[-26,28.2],[-26,32],[-29,18],[-22,19],[-35,-27],[-31,-27],[-24.7,-27],[-24.7,-23],[-30,-23]]){
+ const p=v(x*side,0,z*side);if(free(p))ground.push(p);
+}
 const navigation:PgNavNode[]=ground.map((position,id)=>({id,position,links:[]}));
 for(let a=0;a<navigation.length;a++)for(let b=a+1;b<navigation.length;b++){
  const from=navigation[a].position,to=navigation[b].position,dx=to.x-from.x,dz=to.z-from.z,d=Math.hypot(dx,dz);if(d>12||d<.1)continue;
@@ -131,8 +144,9 @@ for(let a=0;a<navigation.length;a++)for(let b=a+1;b<navigation.length;b++){
 const nearest=(p:Vec3)=>navigation.filter(n=>n.position.y===0).sort((a,b)=>Math.hypot(a.position.x-p.x,a.position.z-p.z)-Math.hypot(b.position.x-p.x,b.position.z-p.z))[0].id;
 const addTraversal=(position:Vec3,from:number,kind:"jump"|"mantle"|"wall-run")=>{const id=navigation.length;navigation.push({id,position,links:[{to:from,kind}]});navigation[from].links.push({to:id,kind});return id;};
 const west=addTraversal(v(-25,3.5,-15),nearest(v(-31,0,-2)),"mantle");
-const crossover=addTraversal(v(0,4.25,1),nearest(v(-8,0,3)),"jump");
 addTraversal(v(-8,1.5,3),nearest(v(-8,0,7)),"mantle");
+// A standing jump clears the 1.3 m ticket planter from the north aisle.
+addTraversal(v(7,1.3,8),nearest(v(7,0,5)),"jump");
 const east=addTraversal(v(28,3.5,23),nearest(v(32,0,4)),"mantle");
 // Route the galleries through the actual stair flights, rather than fictitious
 // direct jumps across the transit plaza. Bots and audits share these anchors.
@@ -156,5 +170,6 @@ for(const route of [
  let previous=nearest(route.base);
  for(const position of [...route.steps,route.end]){const id=navigation.length;navigation.push({id,position,links:[{to:previous,kind:"walk"}]});navigation[previous].links.push({to:id,kind:"walk"});previous=id;}
 }
+connectConcourse(navigation);
 export const PG_MAP:PgMap={id:"nova-block",name:"Nova Block",halfWidth:46,halfDepth:38,solids,spawns,navigation};
 export const PG_REVIEW_VIEWS={overhead:{position:v(0,95,4),target:v(0,0,0)},solar:{position:v(-40,1.57,0),target:v(0,1.57,0)},void:{position:v(40,1.57,0),target:v(0,1.57,0)},center:{position:v(-10,1.57,-12),target:v(-2,3,-7)},left:{position:v(-18,1.57,-28),target:v(-9,2.8,-23)},right:{position:v(9,1.57,16),target:v(15,3.5,27)},upper:{position:v(0,5.82,1),target:v(25,3.5,17)},wallRun:{position:v(-18,2,-27),target:v(10,2,-28)},westInterior:{position:v(-25,1.57,-17),target:v(-15,1.57,-13)},eastInterior:{position:v(28,1.57,23),target:v(26,1.57,14)},serviceInterior:{position:v(14.2,5.07,24.5),target:v(16.6,4.2,29.8)},habitatSuite:{position:v(-23.8,5.07,-15.2),target:v(-29,4.3,-17.3)},oblique:{position:v(-62,48,57),target:v(0,1,0)},orbit:{position:v(-38,5,-10),target:v(160,28,55)}} as const;

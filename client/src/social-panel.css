@@ -1,0 +1,209 @@
+/* Account social tools share the existing menu palette and use the browser's
+   modal top layer. Input capture and visibility remain controller-owned. */
+.pilot-social {
+  --social-line: rgba(151, 174, 245, .24);
+  --social-muted: #b8c7eb;
+  width: min(640px, calc(100% - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  margin: auto;
+  padding: 22px;
+  color: #f7fbff;
+  background: linear-gradient(145deg, #151e4e, #080d29 70%);
+  border: 1px solid var(--social-line);
+  border-top: 3px solid var(--cyan, #70f5ff);
+  border-radius: 6px 20px 20px 20px;
+  box-shadow: 0 24px 80px #0009, inset 0 1px #ffffff0a;
+  font: 400 1rem/1.45 "Trebuchet MS", system-ui, sans-serif;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  color-scheme: dark;
+}
+.pilot-social[open] {
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  gap: 12px;
+}
+.pilot-social::backdrop { background: rgba(2, 4, 17, .8); }
+.pilot-social > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.pilot-social h2 {
+  margin: 0;
+  font: 900 clamp(1.3rem, 3vw, 1.7rem)/1.15 "Arial Black", sans-serif;
+  letter-spacing: -.035em;
+}
+.pilot-social h3 { margin: 18px 0 8px; font-size: 1rem; }
+.pilot-social p { margin: 0; overflow-wrap: anywhere; }
+.pilot-social button, #social-toggle {
+  min-height: 44px;
+  padding: 9px 14px;
+  border: 1px solid rgba(151, 174, 245, .32);
+  border-radius: 9px;
+  color: #f7fbff;
+  background: #202c59;
+  font: 800 .875rem/1.25 "Trebuchet MS", system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color .12s ease, border-color .12s ease;
+}
+.pilot-social button:disabled, #social-toggle:disabled {
+  color: #a0abc8;
+  background: #18203e;
+  border-color: #56617c;
+  cursor: default;
+}
+.pilot-social > header button { flex: 0 0 auto; min-width: 44px; }
+.pilot-social > nav { display: flex; gap: 8px; }
+.pilot-social > nav button { flex: 1; }
+.pilot-social > nav button[aria-pressed="true"] {
+  color: #071026;
+  background: var(--cyan, #70f5ff);
+  border-color: var(--cyan, #70f5ff);
+}
+.pilot-social .social-status {
+  padding: 9px 12px;
+  color: var(--social-muted);
+  background: #070c25;
+  border-left: 3px solid var(--violet, #8d6cff);
+  border-radius: 3px 8px 8px 3px;
+  font-size: .875rem;
+}
+.pilot-social .social-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 3px 5px 6px 3px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #566ba5 #0b1234;
+  scrollbar-gutter: stable;
+}
+.pilot-social .social-body > p { color: var(--social-muted); font-size: .9rem; }
+.pilot-social .social-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 12px;
+  background: #111a3d;
+  border: 1px solid var(--social-line);
+  border-radius: 11px;
+  overflow-wrap: anywhere;
+}
+.pilot-social .social-row > strong,
+.pilot-social .social-row > span,
+.pilot-social .social-row > p,
+.pilot-social .social-row > div:not(.social-actions) {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.pilot-social .social-row strong { color: #fff; font-size: .95rem; }
+.pilot-social .social-row small { display: block; color: var(--social-muted); font-size: .8rem; }
+.pilot-social .social-row button { flex: 0 0 auto; }
+.pilot-social .social-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.pilot-social form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.pilot-social input:not([type="checkbox"]),
+.pilot-social select {
+  flex: 1 1 160px;
+  width: auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #6476aa;
+  border-radius: 9px;
+  background: #070c25;
+  color: #fff;
+  font: inherit;
+  font-size: 1rem;
+  box-shadow: none;
+}
+.pilot-social input::placeholder { color: #a5b3d6; opacity: 1; }
+.pilot-social label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--social-muted);
+  font-size: .9rem;
+}
+.pilot-social input[type="checkbox"] {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  appearance: auto;
+  accent-color: var(--cyan, #70f5ff);
+  box-shadow: none;
+}
+.pilot-social .social-messages { display: grid; gap: 8px; min-width: 0; }
+.pilot-social .social-messages article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 12px;
+  padding: 12px;
+  background: #0b1230;
+  border-left: 2px solid #6576aa;
+  border-radius: 3px 10px 10px 3px;
+}
+.pilot-social .social-messages article > strong { align-self: center; color: var(--cyan, #70f5ff); overflow-wrap: anywhere; font-size: .875rem; }
+.pilot-social .social-messages article > p { grid-column: 1 / -1; grid-row: 2; white-space: pre-wrap; }
+.pilot-social .social-messages article > button { grid-column: 2; grid-row: 1; font-size: .8rem; background: #17213f; }
+.pilot-social :is(button, input, select):focus-visible,
+#social-toggle:focus-visible {
+  outline: 3px solid var(--yellow, #ffdc4f);
+  outline-offset: 3px;
+  box-shadow: none;
+}
+#social-toggle {
+  position: fixed;
+  z-index: 35;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  pointer-events: auto;
+  color: var(--cyan, #70f5ff);
+  background: #0b1434;
+  border-color: #526ba4;
+  box-shadow: 0 4px 18px #0005;
+}
+#social-toggle[data-playing="true"] {
+  top: var(--social-toggle-top, calc(76px + env(safe-area-inset-top)));
+  bottom: auto;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
+@media (hover: hover) {
+  .pilot-social button:not(:disabled):hover, #social-toggle:not(:disabled):hover { background: #304375; border-color: var(--cyan, #70f5ff); }
+  .pilot-social > nav button[aria-pressed="true"]:hover { background: #a9f9ff; color: #071026; }
+}
+@media (max-width: 480px), (max-height: 500px) {
+  .pilot-social {
+    width: calc(100% - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    padding: 12px;
+    border-radius: 6px 14px 14px 14px;
+  }
+  .pilot-social[open] { gap: 8px; }
+  .pilot-social h2 { font-size: 1.25rem; }
+  .pilot-social .social-row { padding: 9px; }
+  .pilot-social .social-body { gap: 9px; }
+  #social-toggle { right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); }
+  #social-toggle[data-playing="true"] { right: auto; bottom: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pilot-social button, #social-toggle { transition: none; }
+}
+
+.pilot-social .social-body > select { flex: 0 0 44px; width: 100%; }
+@media (max-width: 480px) {
+  .pilot-social .social-messages article { grid-template-columns:minmax(0,1fr); }
+  .pilot-social .social-messages article .social-actions { grid-row:3; }
+}

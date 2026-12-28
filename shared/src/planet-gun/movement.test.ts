@@ -34,6 +34,23 @@ describe("PlanetGun authoritative/predicted movement",()=>{
  });
 });
 
+describe("Nova Block Hydro Run turn",()=>{
+ it("holds the wall plane during forward jumps at sub-centimetre approach speeds",()=>{
+  const turn=PG_MAP.solids.find(b=>b.id==="hydro-run-turn")!;
+  const contact=turn.center.x-turn.half.x-B.radius;
+  const p=pgSpawnMotion({x:contact,y:0,z:-27});
+  p.grounded=true;let apex=0;
+  for(let i=0;i<45;i++){
+   pgStepMovement(p,input({moveX:1,jump:i===0}),1/B.tickRate,1000+i*1000/B.tickRate);
+   apex=Math.max(apex,p.position.y);
+   expect(p.position.x).toBeCloseTo(contact,8);
+   expect(p.velocity.x).toBe(0);
+  }
+  expect(apex).toBeGreaterThan(1);
+  expect(p.grounded).toBe(true);
+  expect(p.position.y).toBe(0);
+ });
+});
 describe("Nova Block deck rail collision",()=>{
  const northRail=PG_MAP.solids.find(b=>b.id==="deck-rail-north")!;
  const inside=northRail.center.z+northRail.half.z+B.radius;

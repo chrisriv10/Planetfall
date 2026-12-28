@@ -229,10 +229,22 @@ function waitForOfflineConnection(contents) {
     const ready = () => document.body.dataset.offlineGame === 'true' &&
       document.querySelector('#connection-pill.online') !== null;
     if (ready()) { resolve(true); return; }
-    const observer = new MutationObserver(() => { if (ready()) finish(true); });
-    const timer = setTimeout(() => finish(false), 12000);
+    // Module evaluation awaits game.init() before account.start() opens the socket.
+    // Bound cold asset loading separately from the existing connection deadline.
+    let connecting = false;
+    let timer = setTimeout(() => finish(false), 30000);
+    function check() {
+      if (ready()) return finish(true);
+      if (!connecting && document.body.dataset.offlineConnecting === "true") {
+        connecting = true;
+        clearTimeout(timer);
+        timer = setTimeout(() => finish(false), 12000);
+      }
+    }
+    const observer = new MutationObserver(check);
     function finish(value) { clearTimeout(timer); observer.disconnect(); resolve(value); }
     observer.observe(document.body, { attributes: true, subtree: true, childList: true });
+    check();
   })` }], false);
 }
 

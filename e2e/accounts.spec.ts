@@ -229,3 +229,48 @@ test("disabled accounts keep guest access and an unsuccessful callback has disti
   await signedIn(page);
   expect(starts).toBe(1);
 });
+
+test("two linked pilots opt in, exchange a private message and block further contact",async({page,browser,baseURL},info)=>{
+ const second=await browser.newContext({baseURL,viewport:{width:393,height:852},hasTouch:true});
+ try{
+  const b=await second.newPage();
+  async function register(p:Page,name:string){
+   await p.context().addCookies([{name:"pf-test-selected",value:name,url:baseURL!}]);
+   await p.goto("/play/");await ready(p);
+   await expect(p.locator("#social-toggle")).toBeHidden();
+   await signIn(p);await p.keyboard.press("Escape");
+   await p.locator("#social-toggle").click();
+   const dialog=p.locator("dialog.pilot-social");
+   await dialog.getByText("Create my code").click();
+   const line=dialog.getByText(/^Your code/);
+   await expect(line).toBeVisible();
+   const code=(await line.innerText()).slice(-10);
+   const direct=dialog.getByLabel("Messages from friends");
+   await direct.check();
+   await expect(dialog.getByText("Updated.")).toBeVisible();
+   await expect(direct).toBeChecked();
+   await expect(direct).toBeEnabled();
+   await dialog.getByRole("button",{name:"Close",exact:true}).click();
+   await expect(dialog).toBeHidden();
+   await p.locator("#social-toggle").click();
+   await expect(direct).toBeChecked();
+   await expect(dialog.getByLabel("Show online to friends")).not.toBeChecked();
+   return {code,dialog};
+  }
+  const x=await register(page,"local-social-one"),y=await register(b,"local-social-two");
+  await x.dialog.getByPlaceholder("Friend code").fill(y.code);
+  await x.dialog.getByText("Send request").click();
+  await y.dialog.getByText("Accept",{exact:true}).click();
+  await x.dialog.getByText("Message",{exact:true}).click();
+  await y.dialog.getByText("Message",{exact:true}).click();
+  await x.dialog.getByPlaceholder("Message").fill("<b>Catch you in orbit</b>");
+  await x.dialog.getByText("Send",{exact:true}).click();
+  await expect(y.dialog.locator("article p")).toHaveText("<b>Catch you in orbit</b>");
+  await expect(y.dialog.locator("article b")).toHaveCount(0);
+  await y.dialog.screenshot({path:info.outputPath("friends-phone.png")});
+  await y.dialog.getByText("Block",{exact:true}).click();
+  await expect(x.dialog.getByText(/Enable messages/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(x.dialog).toBeHidden();await ready(page);
+ }finally{await second.close();}
+});

@@ -1,15 +1,33 @@
+import novaArt from "./media/nova-clock-exchange.jpg?url";
+import offlineArt from "./media/offline-concourse.png?url";
 import releaseArt from "./media/hero.webp?url";
 
 // Add entries after their release is live.
 export const news = Object.freeze([
+  {
+    id: "nova-block",
+    title: "A new route through Nova Block",
+    date: "2026-12-28",
+    displayDate: "December 28, 2026",
+    version: "v0.4.0",
+    image: novaArt,
+    width: 1280,
+    height: 720,
+    alt: "The elevated Clock Exchange crossing in Nova Block, with illuminated routes and a planet beyond the station",
+    summary:
+      "Fight around the Clock Exchange, cross elevated routes and take cover in connected station buildings. v0.4.0 also brings movement fixes and updated Windows offline play.",
+    url: "https://github.com/chrisriv10/Planetfall/releases/tag/v0.4.0",
+  },
   {
     id: "offline-play",
     title: "Offline play comes to Windows",
     date: "2026-12-22",
     displayDate: "December 22, 2026",
     version: "v0.3.0",
-    image: releaseArt,
-    alt: "Planetfall astronauts and tiny planets, rendered from game models",
+    image: offlineArt,
+    width: 1440,
+    height: 900,
+    alt: "Seating, storefronts and a stairway inside Orbital Isle’s redesigned Void Mall",
     summary:
       "Take on bots in all four game families without a connection. Explore redesigned rooms on Orbital Isle and battle through the new Nova Block interiors.",
     url: "https://github.com/chrisriv10/Planetfall/releases/tag/v0.3.0",
@@ -21,7 +39,9 @@ export const news = Object.freeze([
     displayDate: "November 22, 2026",
     version: "v0.2.0",
     image: releaseArt,
-    alt: "Planetfall astronauts and tiny planets, rendered from game models",
+    width: 1600,
+    height: 900,
+    alt: "Planetfall astronauts floating among tiny planets",
     summary:
       "Find a public Classic match, track achievements in Career, or play in the Windows desktop app.",
     url: "https://github.com/chrisriv10/Planetfall/releases/tag/v0.2.0",
@@ -37,8 +57,8 @@ for (const list of document.querySelectorAll("[data-news-list]")) {
     const image = document.createElement("img");
     image.src = item.image;
     image.alt = item.alt;
-    image.width = 1280;
-    image.height = 720;
+    image.width = item.width;
+    image.height = item.height;
     image.loading = "lazy";
     const copy = document.createElement("div");
     copy.className = "news-copy";

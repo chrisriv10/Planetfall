@@ -1,0 +1,7 @@
+# Local friends and messaging trial
+
+Production and offline builds have no social endpoint. For isolated loopback testing use the account fixture in e2e/fixtures/account-server.ts. It uses a fresh in-memory PGlite database, applies SOCIAL_LOCAL_UP.sql after the profile schema, and enables PLANETFALL_LOCAL_SOCIAL=1. Run the accounts Playwright project. SOCIAL_LOCAL_DOWN.sql drops only these local test tables. Do not run these scripts on hosted storage.
+
+Only a verified account can opt in to a random public code. Online visibility, friend DMs and room messages start disabled. Accepting an invite obtains the current private lobby code for the approved friend and uses the regular join checks. Invites expire after 60 seconds. Private-room chat includes the entire private room. Team chat uses authoritative team membership. Use Enter when pointer locked or the Friends button. Reports refer to a received message ID, with at most 256 recent messages kept for five minutes plus a 15 second sweep. Reports persist locally for review. Unreported text is never stored in SQL. The UI keeps up to 60 messages in memory until home or disconnect.
+
+Before any hosted enablement, review moderation and deletion policies, grants, abuse controls, private lobby membership, cross-instance consistency, account lifecycle and retention. This trial serializes delivery and relationship changes in one process. It must stay disabled outside local development.

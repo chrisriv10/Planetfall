@@ -2,6 +2,7 @@ import {PG_BALANCE as B} from "./balance.js";
 
 /** Trusted mode policy shared by authority and prediction; never taken from input. */
 export interface PgMovementRules {
+ readonly liftJump?:boolean;
  readonly lean?:boolean;
  readonly thrust:boolean;
  readonly wallRun:boolean;

@@ -1,5 +1,6 @@
 import {describe,it,expect,vi} from "vitest";
 import * as THREE from "three";
+import {PG_WEAPONS} from "@planetfall/shared";
 import {createPgViewmodel} from "./pg-viewmodel";
 import {createPgBeveledHousingGeometry,createPgSculptedHousingGeometry} from "./pg-weapon-presentation";
 describe("PlanetGun local rear housing refinement",()=>{
@@ -40,7 +41,7 @@ describe("PlanetGun local rear housing refinement",()=>{
  it("shares stock and receiver resources across local weapons and disposes each once",()=>{
   const vm=createPgViewmodel(),helix=vm.root.getObjectByName("pg-helix-stock-core")as THREE.Mesh,arc=vm.root.getObjectByName("pg-arc-stock-core")as THREE.Mesh,prism=vm.root.getObjectByName("pg-prism-stock-core")as THREE.Mesh,orbit=vm.root.getObjectByName("orbit-light-slide")as THREE.Mesh;
   expect(arc.geometry).toBe(helix.geometry);expect(prism.geometry).toBe(helix.geometry);expect(orbit.geometry).not.toBe(helix.geometry);
-  let receivers=0;vm.root.traverse(o=>{if(o instanceof THREE.Mesh&&o.geometry===orbit.geometry)receivers++;});expect(receivers).toBe(10);
+  let receivers=0;vm.root.traverse(o=>{if(o instanceof THREE.Mesh&&o.geometry===orbit.geometry)receivers++;});expect(receivers).toBe(Object.keys(PG_WEAPONS).length);
   const stockDispose=vi.spyOn(helix.geometry,"dispose"),receiverDispose=vi.spyOn(orbit.geometry,"dispose");vm.dispose();vm.dispose();expect(stockDispose).toHaveBeenCalledTimes(1);expect(receiverDispose).toHaveBeenCalledTimes(1);
  });
 });

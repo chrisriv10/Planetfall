@@ -6,6 +6,22 @@ interface NavigationSolid extends Footprint {solid:PgSolid;top:number;supportRad
 interface FlatLevel {supports:PgSolid[];obstacles:NavigationSolid[];steps:NavigationSolid[];}
 interface NavigationCell {supports:NavigationSolid[];collision:PgMap;}
 const cellSize=4;
+// A legal player position can graze a rounded corner inside the broad-phase
+// square. Accept only paths that head away from the corner's tangent plane.
+// Convexity keeps the entire segment outside the solid, including thin walls.
+function leavingCorner(p:Vec3,q:Vec3,s:PgSolid):boolean {
+ const dx=p.x-s.center.x,dz=p.z-s.center.z;
+ const nx=dx-Math.max(-s.half.x,Math.min(s.half.x,dx));
+ const nz=dz-Math.max(-s.half.z,Math.min(s.half.z,dz));
+ const r=PG_BALANCE.radius;
+ return Math.abs(nx)<r-.02&&Math.abs(nz)<r-.02&&nx*nx+nz*nz>=r*r&&nx*(q.x-p.x)+nz*(q.z-p.z)>=0;
+}
+function endpointClear(p:Vec3,q:Vec3,map:PgMap):boolean {
+ if(pgCapsuleClear(p,PG_BALANCE.height,map))return true;
+ const r=PG_BALANCE.radius;
+ return map.solids.every(s=>p.y>=s.center.y+s.half.y-.025||p.y+PG_BALANCE.height<=s.center.y-s.half.y+.025||
+  Math.abs(p.x-s.center.x)>=s.half.x+r-.02||Math.abs(p.z-s.center.z)>=s.half.z+r-.02||leavingCorner(p,q,s));
+}
 function footprintOverlaps(a:Footprint,b:Footprint):boolean {
  return a.maxX>=b.minX&&a.minX<=b.maxX&&a.maxZ>=b.minZ&&a.minZ<=b.maxZ;
 }
@@ -18,7 +34,7 @@ function intersectsFootprint(a:Vec3,b:Vec3,s:PgSolid):boolean {
   const first=(-half-origin)/delta,last=(half-origin)/delta;
   lo=Math.max(lo,Math.min(first,last));hi=Math.min(hi,Math.max(first,last));if(lo>=hi)return false;
  }
- return true;
+ return !leavingCorner(a,b,s)&&!leavingCorner(b,a,s);
 }
 const footprintAxes=["x","z"] as const;
 /** Shared reverse routes: every infected targeting a survivor reuses one field. */
@@ -109,7 +125,7 @@ export class PgZombieNavigation {
   const steps=Math.max(1,Math.ceil(Math.hypot(runX,runZ)/.16));
   let y=a.y;
   const origin=this.cellAt(a);
-  if(origin&&!pgCapsuleClear(a,PG_BALANCE.height,origin.collision))return false;
+  if(origin&&!endpointClear(a,b,origin.collision))return false;
   for(let i=1;i<=steps;i++){
    const t=i/steps,p={x:a.x+runX*t,y,z:a.z+runZ*t};let support=-Infinity;
    const cell=this.cellAt(p);
@@ -120,7 +136,7 @@ export class PgZombieNavigation {
     if(dx*dx+dz*dz<=supportRadius*supportRadius)support=top;
    }
    if(!Number.isFinite(support)||support<y-.65)return false;
-   p.y=support;if(!pgCapsuleClear(p,PG_BALANCE.height,cell.collision))return false;y=support;
+   p.y=support;if(!(i===steps?endpointClear(p,a,cell.collision):pgCapsuleClear(p,PG_BALANCE.height,cell.collision)))return false;y=support;
   }
   return Math.abs(y-b.y)<.25;
  }

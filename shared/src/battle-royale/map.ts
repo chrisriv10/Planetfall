@@ -1043,12 +1043,32 @@ function structureBlocks(structure: BrStructure): BrMapBlock[] {
         if(max-right>.5)pieces.push({px:(Math.max(min,right)+max)/2,sx:max-Math.max(min,right)});
       }
     }
-    for(let floor=0;floor<structure.floors;floor++)for(const [pieceIndex,piece]of pieces.entries())blocks.push({
+    for(let floor=0;floor<structure.floors;floor++)for(const [pieceIndex,piece]of pieces.entries()){
+      // Keep the turn from the stair head into the upper room open. A narrow
+      // divider beside the guard can leave less than one body width against
+      // the exterior wall. Evaluate the transformed footprint on either side.
+      let segmentX=piece.px, segmentZ=pz, segmentDepth=sz;
+      if(floor>0&&suffix.startsWith("workbay-")){
+        const stairEdgeDistance=Math.abs(piece.px-(x+width*.27))-piece.sx/2-Math.min(5.2,width*.22)/2;
+        const endGap=depth/2-Math.abs(pz-z)-sz/2-wall/2;
+        if(stairEdgeDistance<1.8&&endGap<1.8){
+          // Shorten the outside end only. Keep the inside end fixed so the
+          // central aisle stays open and upstairs retains its work bay.
+          const trim=2.2-endGap;
+          if(sz-trim<.5)continue;
+          // Reserve the dogleg past the Transfer Control stair guard.
+          if(structure.id==="transfer-control")segmentX-=1.6;
+          segmentDepth-=trim;
+          segmentZ-=Math.sign(pz-z)*trim/2;
+        }
+      }
+      blocks.push({
       id:`${structure.id}-room-${suffix}${structure.floors>1?`-level-${floor+1}`:""}${pieceIndex?"-stair-return":""}`,
       districtId:structure.districtId,
-      position:{x:piece.px,y:baseY+floor*storeyHeight+wallHeight/2,z:pz},
-      size:{x:piece.sx,y:wallHeight,z:sz},color:"#202f4a",kind:"wall"
-    });
+      position:{x:segmentX,y:baseY+floor*storeyHeight+wallHeight/2,z:segmentZ},
+      size:{x:piece.sx,y:wallHeight,z:segmentDepth},color:"#202f4a",kind:"wall"
+      });
+    }
   };
   const splitCrossWall=(suffix:string,v:number,gap:number)=>{
     const span=(localWidth-gap)/2;

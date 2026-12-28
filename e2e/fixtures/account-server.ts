@@ -1,3 +1,4 @@
+import {readFileSync} from "node:fs";
 import {PGlite} from "@electric-sql/pglite";
 import {createPlanetfallServer} from "../../server/src/app.js";
 import {GameRoom} from "../../server/src/game-room.js";
@@ -14,6 +15,8 @@ const connection:ProfileDatabaseConnection={
   end:()=>database.close(),
 };
 await migrateProfileSchema(connection);
+await database.exec(readFileSync(new URL("../../docs/SOCIAL_LOCAL_UP.sql",import.meta.url),"utf8"));
+process.env.PLANETFALL_LOCAL_SOCIAL="1";
 const origin="http://127.0.0.1:25173";
 const server = await createPlanetfallServer({host:"127.0.0.1",nodeEnv:"test",clientOrigins:[origin],testAccounts:{provider,
   origin,connection,

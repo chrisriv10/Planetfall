@@ -61,3 +61,18 @@ describe("room-local dynamic collision and bounded shot history",()=>{
   world.damage(panel.id,100,10);expect(world.map.navigation.reduce((n,p)=>n+p.links.length,0)).toBe(baseline);
  });
 });
+
+it("keeps the default freight dogleg in live shots, visibility, and rewound shots only for Deathmatch",()=>{
+ const world=new PgModeWorld();
+ const a={x:-16.8,y:1.6,z:8.9},b={...a,z:12.6};
+ const blocked=()=>world.visible(a,b)===false;
+ world.reset([],10,"deathmatch");
+ expect(blocked()).toBe(true);
+ expect(world.shotSolids(10,10).some(s=>s.id==="station/freight-west-wall")).toBe(true);
+ world.reset([],20,"planetstrike");
+ expect(blocked()).toBe(false);
+ expect(world.shotSolids(20,20).some(s=>s.id==="station/freight-west-wall")).toBe(false);
+ expect(world.shotSolids(10,20).some(s=>s.id==="station/freight-west-wall")).toBe(true);
+ world.reset([],30,"deathmatch");
+ expect(blocked()).toBe(true);
+});

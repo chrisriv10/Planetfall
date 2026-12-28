@@ -2,7 +2,7 @@ import type {Vec3,GuestProfile,BotDifficulty} from "../index.js";
 import type {PgModeId,PgModeAction,PgModeActionResult,PgModeSnapshot} from "./modes.js";
 export type PgTeam="solar"|"void";
 export type PgSidePreference="auto"|"attack"|"defend";
-export type PgPrimaryWeaponId="pulse"|"nova"|"photon"|"quasar"|"rail"|"helix"|"arc"|"prism";
+export type PgPrimaryWeaponId="pulse"|"nova"|"photon"|"quasar"|"rail"|"helix"|"arc"|"prism"|"tandem"|"manta"|"anchor";
 export type PgSecondaryWeaponId="comet"|"orbit";
 export type PgWeaponId=PgPrimaryWeaponId|PgSecondaryWeaponId;
 export type PgModuleId="reflex-array"|"precision-lens"|"gyro-stabilizer"|"expanded-cell"|"rapid-charge-cell"|"lightweight-frame";

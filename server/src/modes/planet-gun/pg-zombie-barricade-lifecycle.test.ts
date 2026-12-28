@@ -13,6 +13,19 @@ function fixture(count=1){
  return {players,world,mode,p,site,hold};
 }
 describe("Zombies physical barricade lifecycle",()=>{
+ it("assigns one technician and completes a physical repair without duplicating the hold",()=>{
+  const {players,world,mode,site}=fixture(3);
+  const bots=[...players.values()].slice(1);
+  for(const bot of bots){bot.isBot=true;bot.position={...site.interaction};}
+  const board=site.boards[0];world.damage(board.id,30,1);
+  for(const bot of bots)mode.botAction(bot,100);
+  const active=bots.filter(b=>mode.snapshot().pilots[b.id].interaction?.targetId==="barricade:"+site.id);
+  expect(active).toHaveLength(1);
+  expect(mode.botGoal(active[0],101)).toEqual(site.interaction);
+  mode.update(0,100+PG_ZOMBIE_BARRICADE_REPAIR_MS);
+  expect(world.panel(board.id)).toMatchObject({active:true,hp:30});
+  expect(mode.snapshot().pilots[active[0].id].interaction).toBeNull();
+ });
  it("installs9 real30HP planks and repairs exactly one after a valid1500ms hold with no rewards",()=>{
   const {world,mode,p,site,hold}=fixture();expect(world.snapshot().panels.filter(panel=>panel.id.startsWith("barricade-"))).toHaveLength(9);
   const board=site.boards[0];world.damage(board.id,30,1);p.position={...site.interaction};const before=mode.snapshot().pilots[p.id];

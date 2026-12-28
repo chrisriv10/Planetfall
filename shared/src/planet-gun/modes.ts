@@ -9,7 +9,7 @@ import {PG_ZOMBIE_FORGE_PRICES,type PgZombieForgeSnapshot} from "./zombie-forge.
 export const PG_MODE_IDS=["deathmatch","planetstrike","planetwatch","planetsiege","planetzombies"] as const;
 export type PgModeId=typeof PG_MODE_IDS[number];
 export const PG_MODES={
- deathmatch:{name:"Team Deathmatch",summary:"Earn eliminations for your team. First to the score limit wins.",equipment:"Combat Kits",maxPlayers:12},
+ deathmatch:{name:"PlanetGun",summary:"Earn eliminations for your team. First to the score limit wins.",equipment:"Combat Kits",maxPlayers:12},
  planetstrike:{name:"PlanetStrike",summary:"Plant or defuse the charge. You have one life each round.",equipment:"Credits, weapons and utility",maxPlayers:12},
  planetwatch:{name:"PlanetWatch",summary:"Choose your hero and hold the Control Relay.",equipment:"Heroes, abilities and ultimates",maxPlayers:12},
  planetsiege:{name:"PlanetSiege",summary:"Attack or defend the uplink. Win by capture or elimination.",equipment:"Operators and gadgets",maxPlayers:12},
@@ -22,16 +22,16 @@ export type PgModeAction=
  | {kind:"select";sequence:number;lifeId:number;characterId:string;loadout?:PgLoadout}
  | {kind:"buy";sequence:number;lifeId:number;itemId:string}
  | {kind:"interact";sequence:number;lifeId:number;targetId:string;held:boolean}
- | {kind:"ability";sequence:number;lifeId:number;slot:0|1|2;targetId?:string;position?:Vec3}
+ | {kind:"ability";sequence:number;lifeId:number;slot:0|1|2|3;targetId?:string;position?:Vec3}
  | {kind:"deploy";sequence:number;lifeId:number;socketId:string}
- | {kind:"drone";sequence:number;lifeId:number;control:boolean;moveX:number;moveZ:number;yaw:number;pitch:number}
+ | {kind:"drone";sequence:number;lifeId:number;control:boolean;steering?:boolean;moveX:number;moveZ:number;yaw:number;pitch:number}
  | {kind:"camera";sequence:number;lifeId:number;cameraId:string|null}
  | {kind:"pickup";sequence:number;lifeId:number;entityId:string};
 export interface PgModeActionResult {ok:boolean;error?:string;}
 export interface PgCombatModifiers {fireIntervalMultiplier?:number;reloadMultiplier?:number;adsTimeMultiplier?:number;precisionDamageMultiplier?:number;recoilMultiplier?:number;coolingMultiplier?:number;damage?:number;reload?:number;interval?:number;heatPerShot?:number;heatCoolingPerSecond?:number;overheatMs?:number;}
 export interface PgModeControl {movement:PgMovementRules;canMove:boolean;canFire:boolean;combat:PgCombatModifiers;viewOrigin?:Vec3|null;lastActionSequence?:number;}
-export interface PgModeEffect {id:string;kind:"smoke"|"flash"|"heat"|"gravity"|"heal"|"relay"|"shield"|"recon"|"breach"|"trip"|"jammer"|"sensor"|"electric";ownerId:string;team:PgTeam;position:Vec3;end?:Vec3;radius:number;startsAt:number;endsAt:number;hp:number;maxHp:number;}
-export interface PgModePilot {life:PgLifeState;maxHp:number;shield:number;characterId:string|null;side:PgTacticalSide;credits:number;armor:number;cooldowns:[number,number];charges:[number,number];ultimate:number;contribution:number;interaction:{targetId:string;startedAt:number;durationMs:number}|null;}
+export interface PgModeEffect {technique?:import("./characters.js").PgHeroId;id:string;kind:"smoke"|"flash"|"heat"|"gravity"|"heal"|"relay"|"shield"|"recon"|"breach"|"trip"|"jammer"|"sensor"|"electric";ownerId:string;team:PgTeam;position:Vec3;end?:Vec3;radius:number;startsAt:number;endsAt:number;hp:number;maxHp:number;}
+export interface PgModePilot {techniqueUntil?:number;primedUntil?:number;life:PgLifeState;maxHp:number;shield:number;characterId:string|null;side:PgTacticalSide;credits:number;armor:number;cooldowns:[number,number];charges:[number,number];ultimate:number;contribution:number;interaction:{targetId:string;startedAt:number;durationMs:number}|null;}
 export interface PgStrikePilot extends PgModePilot {carrying:boolean;utilities:[number,number,number];primaryUnlocked:boolean;}
 export interface PgSiegePilot extends PgModePilot {droneId:string|null;cameraId:string|null;reinforcements:number;controllingDrone?:boolean;}
 export interface PgZombiePilot extends PgModePilot {points:number;upgrade:0|1|2|3;perks:string[];primaryUnlocked:boolean;bleedoutAt:number;selfRecovery:boolean;revives:number;purchases:number;hitCount:number;hitCapacity:number;hitGraceUntil:number;hitRecoveryAt:number;}

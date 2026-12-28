@@ -31,7 +31,7 @@ test('malformed, nested-encoded and ambiguous API paths fail closed', () => {
 const { OFFLINE_URL, OFFLINE_PARTITION } = require('./offline-session.cjs');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-function fixture({ ready = Promise.resolve({ port: 49321 }), stop = async () => true } = {}) {
+function fixture({ connection = () => true, ready = Promise.resolve({ port: 49321 }), stop = async () => true } = {}) {
   const windows = [];
   const sessions = new Map();
   const events = [];
@@ -57,7 +57,7 @@ function fixture({ ready = Promise.resolve({ port: 49321 }), stop = async () => 
         executeJavaScriptInIsolatedWorld: async (world, scripts, gesture) => {
           assert.equal(world, 999);
           assert.equal(gesture, false);
-          return scripts[0].code === 'navigator.userActivation.isActive' ? userActive : true;
+          return scripts[0].code === 'navigator.userActivation.isActive' ? userActive : connection(scripts[0].code);
         },
       });
       this.webContents = contents;
@@ -323,4 +323,43 @@ test('packaging includes the shell with a separate offline runtime and keeps x64
     { from: '../dist-desktop/offline-stage/node_modules', to: 'offline/node_modules', filter: ['**/*'] },
   ]);
   assert.equal(require('./package.json').main, 'main.cjs');
+});
+
+test('offline launch separates cold renderer startup from one bounded connection attempt', async () => {
+  for (const outcome of ['ready', 'initialization timeout', 'connection timeout']) {
+    const body = { dataset: { offlineGame: 'true' } };
+    const timers = new Map();
+    let check, online = false, observing = false;
+    const run = fixture({ connection(code) {
+      return vm.runInNewContext(code, {
+        document: { body, querySelector: selector => online && selector === '#connection-pill.online' ? {} : null },
+        MutationObserver: class {
+          constructor(fn) { check = fn; }
+          observe() { observing = true; }
+          disconnect() { observing = false; }
+        },
+        setTimeout(fn, ms) { timers.set(fn, ms); return fn; },
+        clearTimeout(fn) { timers.delete(fn); },
+      });
+    } });
+    await tick();
+    run.action('offline');
+    await tick();
+    assert.deepEqual([...timers.values()], [30000]);
+    if (outcome !== 'initialization timeout') {
+      body.dataset.offlineConnecting = 'true';
+      check();
+      const connectionTimer = [...timers.keys()][0];
+      check();
+      assert.deepEqual([...timers.values()], [12000]);
+      assert.equal([...timers.keys()][0], connectionTimer);
+    }
+    if (outcome === 'ready') { online = true; check(); }
+    else [...timers.keys()][0]();
+    await tick();
+    assert.equal(timers.size, 0);
+    assert.equal(observing, false);
+    if (outcome === 'ready') assert.equal(run.windows[1].visible, true);
+    else assert.equal(run.windows[1].destroyed, true);
+  }
 });

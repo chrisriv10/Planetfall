@@ -1,4 +1,4 @@
-import {PG_WEAPONS,PG_PASSIVES,PG_SIEGE_COMMON_EQUIPMENT,type PgHeroDefinition,type PgOperatorDefinition,type PgWeaponId,type PgAbilityDefinition} from "@planetfall/shared";
+import {PG_TECHNIQUES,PG_WEAPONS,PG_PASSIVES,PG_SIEGE_COMMON_EQUIPMENT,type PgHeroDefinition,type PgOperatorDefinition,type PgWeaponId,type PgAbilityDefinition} from "@planetfall/shared";
 import {pgCharacterPortraitSvg} from "./pg-character-art";
 import "./pg-character-selection-screen.css";
 
@@ -9,6 +9,8 @@ export interface PgCharacterSelectionView {
  team:readonly {id:string;name:string;characterId:string|null;ready:boolean;local:boolean}[];
  reserved:ReadonlyMap<string,string>;
  phaseLabel:string; secondsLeft:number|null; canConfirm:boolean; reason:string; pending:boolean;
+ /** Current binding labels from the input owner; omit when unavailable. */
+ controls?:{ability1?:string;ability2?:string;technique?:string;ultimate?:string};
 }
 const title=(s:string)=>s.replaceAll("-"," ").replace(/\b\w/g,c=>c.toUpperCase());
 const portraitCache=new Map<string,string>();
@@ -41,7 +43,7 @@ export function createPgCharacterSelectionScreen(document:Document){
  const bottom=el("section",root,"pg-selection-bottom"),teamHeading=el("h2",bottom,"pg-selection-section-title","YOUR TEAM"),teamRow=el("div",bottom,"pg-selection-team");teamRow.setAttribute("aria-label","Your team's selections");
  const picksHeading=el("h2",bottom,"pg-selection-section-title","CHOOSE A CHARACTER"),tiles=el("div",bottom,"pg-selection-portraits");tiles.setAttribute("aria-label","Available characters");
  const footer=el("footer",root,"pg-selection-footer"),reason=el("p",footer,"pg-selection-reason"),confirm=el("button",footer,"pg-selection-confirm","CONFIRM");confirm.type="button";reason.setAttribute("role","status");reason.setAttribute("aria-live","polite");
- let view:PgCharacterSelectionView|null=null,disposed=false,catalogKey="",teamKey="",detailCharacter:PgHeroDefinition|PgOperatorDefinition|undefined;
+ let view:PgCharacterSelectionView|null=null,disposed=false,catalogKey="",teamKey="",controlsKey="",detailCharacter:PgHeroDefinition|PgOperatorDefinition|undefined;
  const tileNodes=new Map<string,{button:HTMLButtonElement;state:HTMLElement}>();
  const handlers:[HTMLElement,string,EventListener][]=[];
  const listen=(node:HTMLElement,event:string,fn:EventListener)=>{node.addEventListener(event,fn);handlers.push([node,event,fn]);};
@@ -58,11 +60,22 @@ export function createPgCharacterSelectionScreen(document:Document){
     for(const c of next.catalog){const button=el("button",tiles,"pg-selection-tile");button.type="button";button.dataset.characterId=c.id;const img=el("img",button);img.alt="";img.src=portrait(c.id);img.width=96;img.height=96;el("strong",button,"",c.name);const state=el("small",button);tileNodes.set(c.id,{button,state});}
    }
    for(const c of next.catalog){const {button,state}=tileNodes.get(c.id)!;const owner=next.reserved.get(c.id);button.disabled=!!owner||next.pending;button.dataset.draft=String(c.id===next.draftId);button.dataset.selected=String(c.id===next.selectedId);button.setAttribute("aria-pressed",String(c.id===next.draftId));text(state,owner?`Reserved · ${owner}`:c.id===next.selectedId?"CONFIRMED":c.id===next.draftId?"PREVIEW":"role" in c?title(c.role):title(c.side));button.title=owner?`Reserved by ${owner}`:`Preview ${c.name}`;}
-   if(character!==detailCharacter){detailCharacter=character;primary.replaceChildren();details.replaceChildren();
+   const nextControlsKey=JSON.stringify(next.controls??{});
+   if(character!==detailCharacter||controlsKey!==nextControlsKey){detailCharacter=character;controlsKey=nextControlsKey;primary.replaceChildren();details.replaceChildren();
     if(character){for(const id of character.primaryChoices){const option=el("option",primary,"",PG_WEAPONS[id].name);option.value=id;}
-     const entry=(label:string,heading:string,copy:string)=>{const section=el("section",details);el("small",section,"",label);el("h3",section,"",heading);el("p",section,"",copy);};
-     if("abilities" in character){entry("PASSIVE",title(character.passive),passiveCopy[character.passive]);character.abilities.forEach((a,i)=>entry(i===0?"Q · ABILITY":"F · ABILITY",a.name,abilityCopy(a)));entry("G · ULTIMATE",character.ultimate.name,abilityCopy(character.ultimate));}
-     else{entry("Q · SIGNATURE GADGET",character.signature.name,abilityCopy(character.signature));const equipment=PG_SIEGE_COMMON_EQUIPMENT[character.side];entry("FIELD EQUIPMENT",character.side==="attack"?"Scouting & breach":"Site preparation","scoutDrones" in equipment?`${equipment.scoutDrones} scout drone · ${equipment.breachCharges} common breach charge`:`${equipment.reinforcements} reinforcements · ${equipment.barricades} barricades · ${equipment.repairCharges} repair charge`);}
+     const entry=(label:string,heading:string,copy:string)=>{const section=el("section",details);el("small",section,"",label);el("h3",section,"",heading);const split=copy.indexOf(". ");el("p",section,"",split<0?copy:copy.slice(0,split+1));if(split>=0){const more=el("details",section,"pg-selection-facts");el("summary",more,"","Ability details");el("p",more,"",copy.slice(split+2));}};
+     const control=(label:string,key?:string)=>key&&key!=="UNBOUND"?`${key} · ${label}`:label;
+     if("abilities" in character){entry("PASSIVE",title(character.passive),passiveCopy[character.passive]);character.abilities.forEach((a,i)=>entry(control("ABILITY",i===0?next.controls?.ability1:next.controls?.ability2),a.name,abilityCopy(a)));entry(control("ULTIMATE",next.controls?.ultimate),character.ultimate.name,abilityCopy(character.ultimate));
+      const technique=PG_TECHNIQUES[character.id];
+      entry(control("TECHNIQUE",next.controls?.technique),technique.name,{
+       cairn:"Guard an ally. Face the shooter to stop one hit while slowed.",
+       kepler:"Place a lift pad. Allies jump higher from it for 5s.",
+       cinder:"Dash or hit, then vent within 4s. Blast after 0.65s.",
+       parallax:"Send a fragile moving double down an open lane.",
+       solace:"Spend 35 energy to free an ally from a gravity field.",
+       spindle:"Aim at another ally to transfer your active shield."
+      }[character.id]);}
+     else{entry(control("SIGNATURE GADGET",next.controls?.ability1),character.signature.name,abilityCopy(character.signature));const equipment=PG_SIEGE_COMMON_EQUIPMENT[character.side];entry("FIELD EQUIPMENT",character.side==="attack"?"Scouting & breach":"Site preparation","scoutDrones" in equipment?`${equipment.scoutDrones} scout drone · ${equipment.breachCharges} common breach charge`:`${equipment.reinforcements} reinforcements · ${equipment.barricades} barricades · ${equipment.repairCharges} repair charge`);}
     }
    }
    text(name,character?.name??"Choose a character");text(role,character?("role" in character?`${character.role.toUpperCase()} HERO`:`${character.side.toUpperCase()} OPERATOR`):"PREVIEW");
@@ -72,7 +85,8 @@ export function createPgCharacterSelectionScreen(document:Document){
    const teamSignature=JSON.stringify([next.team,next.catalog.map(c=>[c.id,c.name])]);
    if(teamSignature!==teamKey){teamKey=teamSignature;teamRow.replaceChildren();for(const member of next.team){const chip=el("div",teamRow,"pg-selection-teammate");chip.dataset.local=String(member.local);if(member.characterId){const img=el("img",chip);img.alt="";img.src=portrait(member.characterId);img.width=40;img.height=40;}const copy=el("div",chip);el("strong",copy,"",`${member.name}${member.local?" · YOU":""}`);const pick=next.catalog.find(c=>c.id===member.characterId);el("span",copy,"",`${pick?.name??(member.characterId?title(member.characterId):"Choosing")} · ${member.ready?"READY":"NOT READY"}`);}}
    teamHeading.hidden=next.team.length===0;teamRow.hidden=next.team.length===0;text(picksHeading,watch?"HERO ROSTER":"OPERATOR ROSTER");
-   confirm.disabled=!next.canConfirm||next.pending||!character;text(confirm,next.pending?"CONFIRMING…":"CONFIRM");text(reason,next.reason||(next.pending?"Confirming your choice…":next.canConfirm?"Confirm to use this character.":"You can't change characters right now."));
+   confirm.setAttribute("aria-label",next.pending?"Confirming selection":`Confirm ${character?.name??"character"}`);
+   confirm.disabled=!next.canConfirm||next.pending||!character;text(confirm,next.pending?"CONFIRMING…":"CONFIRM");text(reason,next.reason||(next.pending?"Confirming your choice…":next.canConfirm?"":"You can't change characters right now."));reason.hidden=!reason.textContent;
   },
   focus(){if(!disposed)close.focus();},
   dispose(){if(disposed)return;disposed=true;for(const [node,event,fn] of handlers)node.removeEventListener(event,fn);handlers.length=0;api.onDraft=api.onPrimary=api.onConfirm=api.onClose=null;view=null;tileNodes.clear();root.remove();root.replaceChildren();},

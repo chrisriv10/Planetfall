@@ -57,16 +57,16 @@ describe("Overcharge Forge presentation",()=>{
     expect(sign.getWorldDirection(new THREE.Vector3()).z).toBeLessThan(-.99);
     expect(sign.userData.status).toContain("NEXT OC I  /  900 PTS");art.dispose();
   });
-  it("clamps one canonical weapon, caches all eight identities and follows supplied phase even past its deadline",()=>{
+  it("clamps one canonical weapon, caches every primary identity and follows supplied phase even past its deadline",()=>{
     const art=createPgZombieForgeArt(site),stage=art.root.getObjectByName("forge-weapon-cradle")!,sign=art.root.getObjectByName("machine-readout")!;
     const models=new Set<THREE.Object3D>();
     for(let pass=0;pass<2;pass++)for(const weaponId of PG_PRIMARY_WEAPONS) {
       art.update({...processing,weaponId},5000,"high",false);
       expect(stage.children).toHaveLength(1);models.add(stage.children[0]);
-      expect(stage.getObjectByName('br-weapon-'+PG_PREVIEW_MODELS[weaponId])).toBeDefined();
+      expect(stage.getObjectByName(PG_PREVIEW_MODELS[weaponId]?'br-weapon-'+PG_PREVIEW_MODELS[weaponId]:'pg-weapon-'+weaponId)).toBeDefined();
       expect(sign.userData.status).toContain("CHARGING OC I / Pilot");
     }
-    expect(models.size).toBe(8);art.update({...processing,phase:"complete",tier:3},6000,"high",false);
+    expect(models.size).toBe(PG_PRIMARY_WEAPONS.length);art.update({...processing,phase:"complete",tier:3},6000,"high",false);
     expect(sign.userData.status).toContain("Pulse Rifle  /  OC III");
     art.update(null,6100,"low",true);expect(art.root.visible).toBe(false);expect(stage.children).toHaveLength(0);
     art.dispose();

@@ -80,3 +80,52 @@
 @media(prefers-reduced-motion:reduce) { .pg-selection-screen:not([hidden]) .pg-selection-info { animation:none; }.pg-selection-screen .pg-selection-tile { transition:none; } }
 
 body:has(#pg-character-selection-screen:not([hidden])) #connection-pill { display: none; }
+/* Equipment-first dossier; the open stage remains reserved for the real pilot. */
+.pg-selection-screen { gap:12px 24px; grid-template-columns:minmax(0,1.2fr) minmax(330px,.8fr); }
+.pg-selection-header h1 { font-size:clamp(24px,2.2vw,34px); }
+.pg-selection-info { padding:18px 22px; border:0; border-left:2px solid #70f5ff80; border-radius:0; background:linear-gradient(90deg,#071126ed,#071126b0); }
+.pg-selection-info h2 { font-size:clamp(34px,3.4vw,52px); }
+.pg-selection-health { margin-bottom:12px; }
+.pg-selection-status { margin-top:8px; }
+.pg-selection-details { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 20px; margin-top:12px; }
+.pg-selection-details section { min-width:0; padding-top:9px; }
+.pg-selection-details h3 { font-size:14px; line-height:1.25; }
+.pg-selection-details p { line-height:1.45; }
+.pg-selection-facts summary { padding:9px 0; color:#d5e8f7; font-size:11px; cursor:pointer; min-height:36px; }
+.pg-selection-facts summary:focus-visible { outline:3px solid #ffdc4f; outline-offset:2px; }
+.pg-selection-facts[open] p { padding-bottom:8px; }
+.pg-selection-footer { justify-content:flex-end; }
+.pg-selection-reason { margin-right:auto; }
+.pg-selection-screen .pg-selection-confirm { border-radius:6px; }
+.pg-selection-team { flex-wrap:wrap; overflow:visible; }
+.pg-selection-teammate { border:0; border-left:2px solid #a2c3e350; border-radius:0; background:transparent; }
+.pg-selection-teammate[data-local=true] { border-left-color:#70f5ff; }
+.pg-selection-screen .pg-selection-tile { border-radius:5px; }
+@media(min-width:651px) and (max-height:720px) {
+ .pg-selection-screen { padding:12px 18px; gap:8px 16px; }
+ .pg-selection-header h1 { font-size:24px; }
+ .pg-selection-info { padding:12px 16px; }
+ .pg-selection-info h2 { font-size:32px; }
+ .pg-selection-details { gap:8px 14px; margin-top:8px; }
+ .pg-selection-details p { font-size:11px; }
+ .pg-selection-health { margin-bottom:8px; }
+ .pg-selection-bottom { max-height:29dvh; }
+ .pg-selection-teammate { min-height:36px; }
+ .pg-selection-teammate img { width:28px; height:28px; }
+ .pg-selection-screen .pg-selection-tile { min-height:60px; }
+ .pg-selection-tile img { height:42px; }
+}
+@media(max-width:650px) {
+ .pg-selection-screen { grid-template-columns:minmax(0,1fr); grid-template-rows:auto 180px auto auto auto; overflow-y:auto; overflow-x:hidden; align-content:start; padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left)); }
+ .pg-selection-stage { min-height:180px; }
+ .pg-selection-info { overflow:visible; padding:12px 14px; }
+ .pg-selection-info h2 { font-size:32px; }
+ .pg-selection-details { gap:12px; }
+ .pg-selection-bottom { max-height:none; overflow:visible; }
+ .pg-selection-team { gap:6px; }
+ .pg-selection-teammate { flex:1 1 140px; min-width:0; }
+ .pg-selection-facts summary { min-height:44px; padding:12px 0; }
+ .pg-selection-footer { position:sticky; bottom:-1px; z-index:1; background:#071126f5; padding:10px 0; }
+ .pg-selection-screen .pg-selection-confirm { min-width:0; }
+}
+@media(max-width:360px) { .pg-selection-details { grid-template-columns:minmax(0,1fr); } }

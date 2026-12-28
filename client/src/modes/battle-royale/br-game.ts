@@ -1007,9 +1007,22 @@ export class BattleRoyaleGame {
     this.cameraBoom=obstructionClosing?targetBoom:THREE.MathUtils.lerp(this.cameraBoom,targetBoom,1-Math.exp(-7*dt));
     const boomRatio=rig.boom>0?this.cameraBoom/rig.boom:1;
     this.cameraProbeTarget.copy(this.cameraFocus).lerp(this.cameraDesired,boomRatio);
+    // Keep a shoulder offset as a wall pushes the camera forward. Check
+    // the new diagonal as well, so a corner cannot expose the adjacent room.
+    if(boomRatio<1&&!optic.scope&&(mode==="grounded"||mode==="aiming")){
+      this.cameraProbeTarget.addScaledVector(this.cameraRight,rig.shoulder*(1-boomRatio));
+      const length=this.cameraProbeTarget.distanceTo(this.cameraFocus);
+      const clear=this.cameraObstructionDistance(this.cameraFocus,this.cameraProbeTarget,this.cameraRight);
+      if(clear<length-.001)this.cameraProbeTarget.copy(this.cameraFocus).lerp(this.cameraDesired,boomRatio);
+    }
     if(!this.cameraInitialized){this.camera.position.copy(this.cameraProbeTarget);this.cameraInitialized=true;}
-    else if(safeBoom<rig.boom && this.camera.position.distanceTo(this.cameraFocus)>rayLength*boomRatio)this.camera.position.copy(this.cameraProbeTarget);
+    else if(safeBoom<rig.boom && obstructionClosing)this.camera.position.copy(this.cameraProbeTarget);
     else this.camera.position.lerp(this.cameraProbeTarget,1-Math.exp(-18*dt));
+    if(boomRatio<1){
+      const length=this.camera.position.distanceTo(this.cameraFocus);
+      const clear=this.cameraObstructionDistance(this.cameraFocus,this.camera.position,this.cameraRight);
+      if(clear<length-.001)this.camera.position.lerp(this.cameraFocus,1-Math.max(0,clear-.25)/length);
+    }
     this.camera.up.set(0,1,0);
     this.cameraProbeOrigin.set(rig.aimDirection.x,rig.aimDirection.y,rig.aimDirection.z).multiplyScalar(80).add(this.camera.position);
     this.camera.lookAt(this.cameraProbeOrigin);
@@ -1029,6 +1042,7 @@ export class BattleRoyaleGame {
       }
       this.localRigCameraVisible=brLocalRigCameraVisible(this.cameraBoom,this.localRigCameraVisible,Boolean(optic.scope),(maxY-minY)/2);
       local.rig.visible=this.localRigCameraVisible;
+      local.shadow.visible=local.shadow.visible&&this.localRigCameraVisible;
     }
   }
 

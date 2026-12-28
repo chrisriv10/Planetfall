@@ -32,7 +32,7 @@ void main(){
     mv=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
     uvMark=position.xy;
     float angle=segment*2.39996;
-    mv.xy+=(position.xy+vec2(cos(angle),sin(angle))*.8)*particleSize*life*.5;
+    mv.xy+=(position.xy+vec2(cos(angle),sin(angle))*(kind==4.?0.:.8))*particleSize*life*.5;
   }else{
     float along=position.y;
     float taper=1.-(segment+along)/10.;
@@ -63,13 +63,16 @@ void main(){
   if(plane>1.5){
     if(particleSize<=0.)discard;
     float r=length(uvMark),mask;
-    if(shape==1.) mask=1.-smoothstep(.72,.98,r/(.44+.56*abs(cos(3.*atan(uvMark.y,uvMark.x)))));
+    if(kind==4.&&mod(segment,4.)!=0.)discard;
+    if(shape==4.) mask=1.-smoothstep(.56,.84,abs(uvMark.x)+abs(uvMark.y));
+    else if(shape==1.) mask=1.-smoothstep(.72,.98,r/(.44+.56*abs(cos(3.*atan(uvMark.y,uvMark.x)))));
     else if(shape==2.) mask=smoothstep(.48,.68,r)*(1.-smoothstep(.76,.98,r));
     else if(shape==3.) mask=(1.-smoothstep(.04,.18,min(abs(uvMark.x),abs(uvMark.y))))*(1.-smoothstep(.3,.98,r));
     else mask=1.-smoothstep(.1,.98,r);
     alpha*=mask;
   }else{
-    if(dashed>.5&&mod(segment,3.)==1.)discard;
+    if(kind==4.){if(mod(segment,4.)>1.)discard;}
+    else if(dashed>.5&&mod(segment,3.)==1.)discard;
     if(kind==1.&&plane>.5)color=edge;
     if(kind==3.)color=plane<.5?ink:edge;
     alpha*=1.-.28*abs(uvMark.x);
@@ -102,8 +105,8 @@ export function createPrTrailArt(scene:THREE.Scene){
   function configure(id:string,pilotColor:string){
     const style=cosmeticTrailStyle(id);
     uniforms.width.value=style.width;uniforms.dashed.value=Number(style.dashed);uniforms.particleSize.value=style.particles;
-    uniforms.kind.value=id==="plasma-helix"?1:id==="void-wake"?3:0;
-    uniforms.shape.value=id==="solar-petals"?1:id==="bubbles"?2:id==="sparks"||id==="stardust"?3:0;
+    uniforms.kind.value=id==="plasma-helix"?1:id==="void-wake"?3:id==="signal-flare"?4:0;
+    uniforms.shape.value=id==="signal-flare"?4:id==="solar-petals"?1:id==="bubbles"?2:id==="sparks"||id==="stardust"?3:0;
     uniforms.tint.value.set(trailColors.get(id)??pilotColor);
     light.setHex(id==="void-wake"?0xc5a9ff:0xeeceff);
     uniforms.edge.value.copy(uniforms.tint.value).lerp(light,.55);

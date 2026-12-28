@@ -75,7 +75,13 @@ export class AudioSampleBank {
     const old=this.loops.get(key);
     if(old?.sample===id){
       old.options=options;
-      if(old.voice&&!old.voice.stopping){this.ramp(old.voice.gain.gain,options.gain,.18);if(options.rate)old.voice.source.playbackRate.value=options.rate;return;}
+      if(old.voice&&!old.voice.stopping){
+        this.ramp(old.voice.gain.gain,options.gain,.18);
+        if(options.pan!==undefined)this.ramp(old.voice.pan.pan,Math.max(-1,Math.min(1,options.pan)),.08);
+        if(options.cutoff!==undefined)this.ramp(old.voice.filter.frequency,Math.max(300,Math.min(20000,options.cutoff)),.08);
+        if(options.rate)old.voice.source.playbackRate.value=options.rate;
+        return;
+      }
       return; // A single outstanding decode owns this request.
     }
     if(old)this.stopLoop(key);

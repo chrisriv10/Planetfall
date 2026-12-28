@@ -1,5 +1,5 @@
 import type {ShopItem,PlanetPassReward} from "./index.js";
-import {WEAPON_FINISHES} from "./weapon-finishes.js";
+import {PASS_WEAPON_FINISHES,RESPONDER_FINISH} from "./weapon-finishes.js";
 
 const ALL_FAMILIES=["planetfall","battle-royale","planet-run","planet-gun"] as const;
 const TRAIL_FAMILIES=["planetfall","battle-royale","planet-run"] as const;
@@ -27,7 +27,7 @@ export const EXPANDED_SHOP_CATALOG:readonly ShopItem[]=[
  {id:"tidal-haven",name:"Tidal Haven",category:"planet",price:600,color:"#438cba",planetStyle:"ocean",families:PLANET_FAMILIES},
  {id:"cinder-moon",name:"Cinder Moon",category:"planet",price:700,color:"#a65a47",planetStyle:"cinder",families:PLANET_FAMILIES},
  {id:"verdant-ring",name:"Verdant Ring",category:"planet",price:900,color:"#65a78a",planetStyle:"garden",families:PLANET_FAMILIES},
- ...WEAPON_FINISHES.map(finish=>({
+ ...PASS_WEAPON_FINISHES.map(finish=>({
   id:finish.id,name:finish.name,category:"weapon-skin" as const,price:finishPrices[finish.id],color:finish.body,families:FINISH_FAMILIES,
   ...(finish.id==="finish-orbital-champion"?{passLevel:50}:{}),
  })),
@@ -87,4 +87,12 @@ export const EXPANDED_PASS_REWARDS:readonly PlanetPassReward[]=[
  {id:"emblem-shatter-champion",level:48,label:"SHATTER CHAMPION EMBLEM",cosmeticId:"emblem-shatter-champion"},
  {id:"card-shatter-champion",level:49,label:"SHATTER CHAMPION CALLING CARD",cosmeticId:"card-shatter-champion"},
  {id:"finish-orbital-champion",level:50,label:"ORBITAL CHAMPION FINISH · +500 FALLBUCKS",cosmeticId:"finish-orbital-champion",fallbucks:500,badge:"ORBITAL CHAMPION"},
+];
+
+/** Standalone store items. No changes to the 50 earned pass tiers. */
+export const RESCUE_COLLECTION:readonly ShopItem[]=[
+ {id:"lifeline",name:"Lifeline",category:"suit",price:550,color:"#ff7846",suitStyle:"rescue",families:ALL_FAMILIES},
+ {id:"signal-flare",name:"Signal Flare",category:"trail",price:350,color:"#ffb449",families:TRAIL_FAMILIES},
+ {id:"safe-landing",name:"Safe Landing",category:"victory",price:300,families:ALL_FAMILIES},
+ {id:RESPONDER_FINISH.id,name:RESPONDER_FINISH.name,category:"weapon-skin",price:600,color:RESPONDER_FINISH.body,families:FINISH_FAMILIES},
 ];

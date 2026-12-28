@@ -348,3 +348,7 @@ shield-hit and plasma-explosion samples respectively, with bounded spatial voice
   sample library with existing bounded spatial voices. Reload, jump, landing,
   slide, mantle, hit/headshot and match cues reuse project-authored synthesis.
 - No additional third-party assets or licensing obligations were introduced.
+
+### Race and Void mix
+
+The Void uses Kenney's [Sci-fi Sounds](https://kenney.nl/assets/sci-fi-sounds) (CC0), impactMetal_003/004 at reduced gain and playback rate. The urgent cue alternates lowFrequency_explosion_000/001 with a short delayed impactMetal_002. Qualification uses confirmation_002 from Kenney's [Interface Sounds](https://kenney.nl/assets/interface-sounds) (CC0). All recordings are from the existing offline bundle. Race and storm transitions adjust gain and low-pass filtering of the existing Virtual Rush and Claimed by the Void recordings by vitalezzz. No new music files were added.

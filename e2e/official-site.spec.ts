@@ -34,17 +34,18 @@ test("marketing pages load and refresh without initializing the game", async ({ 
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
   await navigation.getByRole("link", { name: "News" }).click();
   await page.reload();
+  await expect(page.getByRole("heading", { name: "A new route through Nova Block" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Offline play comes to Windows" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Beyond the Launch + Windows" })).toBeVisible();
   await page.locator("main img").first().evaluate((image: HTMLImageElement) => image.decode());
   await page.screenshot({ path: info.outputPath("news.png"), fullPage: true });
   await navigation.getByRole("link", { name: "Download", exact: true }).click();
   await page.reload();
-  await expect(page.getByRole("link", { name: "Download Windows Installer" })).toHaveAttribute("href", /v0\.3\.0\/Planetfall-0\.3\.0-Setup-x64\.exe$/);
-  await expect(page.getByRole("link", { name: "Download Portable App" })).toHaveAttribute("href", /v0\.3\.0\/Planetfall-0\.3\.0-Portable-x64\.exe$/);
-  await expect(page.getByRole("link", { name: "Release notes", exact: true })).toHaveAttribute("href", "https://github.com/chrisriv10/Planetfall/releases/tag/v0.3.0");
+  await expect(page.getByRole("link", { name: "Download Windows Installer" })).toHaveAttribute("href", /v0\.4\.0\/Planetfall-0\.4\.0-Setup-x64\.exe$/);
+  await expect(page.getByRole("link", { name: "Download Portable App" })).toHaveAttribute("href", /v0\.4\.0\/Planetfall-0\.4\.0-Portable-x64\.exe$/);
+  await expect(page.getByRole("link", { name: "Release notes", exact: true })).toHaveAttribute("href", "https://github.com/chrisriv10/Planetfall/releases/tag/v0.4.0");
   await expect(page.getByText(/Choose Play Offline for local bot matches/)).toBeVisible();
-  await expect(page.getByRole("link", { name: "SHA-256 checksums" })).toHaveAttribute("href", /v0\.3\.0\/SHA256SUMS-v0\.3\.0\.txt$/);
+  await expect(page.getByRole("link", { name: "SHA-256 checksums" })).toHaveAttribute("href", /v0\.4\.0\/SHA256SUMS-v0\.4\.0\.txt$/);
   await page.locator("main img").first().evaluate((image: HTMLImageElement) => image.decode());
   await page.screenshot({ path: info.outputPath("download.png"), fullPage: true });
   await expect(page.locator("#game-canvas")).toHaveCount(0);
@@ -100,3 +101,52 @@ test("legacy invites and account returns open the game", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "Account", exact: true })).toBeVisible();
   await expect(page.locator("#account-overlay")).toContainText("Google sign-in did not complete");
 });
+
+for (const javaScriptEnabled of [true, false]) {
+  test.describe(javaScriptEnabled ? "Live news" : "Static news fallback", () => {
+    test.use({ javaScriptEnabled });
+    test("release artwork and clean page titles on desktop and phone", async ({page}, info) => {
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({width, height: width === 390 ? 844 : 900});
+        await page.emulateMedia({reducedMotion:"reduce"});
+        for (const path of ["/", "/news/", "/download/"]) {
+          await page.goto(path);
+          const name = path.split("/")[1] || "home";
+          await expect(page).not.toHaveTitle(/—/);
+          await expect(page.locator('meta[property="og:title"]')).not.toHaveAttribute("content", /—/);
+          await expect(page.locator("h1,h2,h3").filter({hasText:/—/})).toHaveCount(0);
+          await expect(page.locator(".hero-caption,figure figcaption,.footer-bottom")).toHaveCount(0);
+          await expect(page.locator("body")).not.toContainText(/promotional render|actual game models|rendered with (actual )?game assets|an independent game|presentation may change during development/i);
+          expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+          if (name !== "download") {
+            const cards=page.locator("[data-news-list] article");
+            await expect(cards).toHaveCount(3);
+            for (const [i,title,art] of [
+              [0,"A new route through Nova Block",/nova-clock-exchange(-[\w-]+)?\.jpg/],
+              [1,"Offline play comes to Windows",/offline-concourse(-[\w-]+)?\.png/],
+              [2,"Beyond the Launch + Windows",/hero(-[\w-]+)?\.webp/],
+            ] as const) {
+              const card=cards.nth(i),image=card.locator("img");
+              await expect(card.getByRole("heading")).toHaveText(title);
+              await expect(image).toHaveAttribute("src",art);
+              await image.scrollIntoViewIfNeeded();
+              await image.evaluate((img:HTMLImageElement)=>img.decode());
+              expect(await image.evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBeGreaterThan(0);
+            }
+            expect(new Set(await cards.locator("img").evaluateAll(images=>images.map(img=>img.getAttribute("src")))).size).toBe(3);
+            expect(await cards.first().locator("img").getAttribute("src")).not.toBe(await cards.last().locator("img").getAttribute("src"));
+          }
+          await page.locator("main img").evaluateAll(async images=>{
+            await Promise.all(images.map(async node=>{
+              const img=node as HTMLImageElement;
+              img.loading="eager";
+              await img.decode();
+            }));
+          });
+          await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
+          if(javaScriptEnabled)await page.screenshot({path:info.outputPath(name+"-"+width+".png"),fullPage:true});
+        }
+      }
+    });
+  });
+}

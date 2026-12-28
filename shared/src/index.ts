@@ -1,3 +1,4 @@
+export * from "./social.js";
 export type {Furniture as InteriorFurniture, Rect as InteriorRect} from "./interior-kit.js";
 export { blocks as interiorBlocksPoint, touches as interiorRectsTouch } from "./interior-kit.js";
 import type {PgClientToServerEvents,PgServerToClientEvents} from "./planet-gun/types.js";
@@ -7,7 +8,7 @@ export * from "./planet-gun/index.js";
 import type { BrClientToServerEvents, BrServerToClientEvents } from "./battle-royale/types.js";
 import type { PrClientToServerEvents, PrServerToClientEvents } from "./planet-run/types.js";
 import type {GameFamily} from "./game-family.js";
-import {EXPANDED_SHOP_CATALOG,EXPANDED_PASS_REWARDS} from "./cosmetic-expansion.js";
+import {EXPANDED_SHOP_CATALOG,EXPANDED_PASS_REWARDS,RESCUE_COLLECTION} from "./cosmetic-expansion.js";
 export * from "./weapon-finishes.js";
 export * from "./game-family.js";
 export * from "./planet-run/index.js";
@@ -58,7 +59,7 @@ export interface ShopItem {
   emote?: EmoteType;
   passLevel?: number;
   families?:readonly GameFamily[];
-  suitStyle?:"pressure"|"courier"|"salvage";
+  suitStyle?:"pressure"|"courier"|"salvage"|"rescue";
   planetStyle?:"ocean"|"cinder"|"garden";
 }
 
@@ -103,7 +104,8 @@ export const SHOP_CATALOG: readonly ShopItem[] = [
   { id: "solar-visor", name: "Solar Visor", category: "suit", price: 0, color: "#ffe66b", passLevel: 5 },
   { id: "warp-spark", name: "Warp Spark", category: "trail", price: 0, color: "#ff79e6", passLevel: 7 },
   { id: "ace", name: "Ace", category: "victory", price: 0, passLevel: 9 },
-  ...EXPANDED_SHOP_CATALOG
+  ...EXPANDED_SHOP_CATALOG,
+  ...RESCUE_COLLECTION
 ];
 
 export const SESSION_PROGRESSION = { xpPerLevel: 100, maxLevel: 50 } as const;
@@ -436,6 +438,7 @@ export interface ServerSnapshot {
 export type LeaveRoomResult = { ok: true } | { ok: false; error: string };
 
 export interface ClientToServerEvents extends BrClientToServerEvents, PrClientToServerEvents, PgClientToServerEvents {
+  "social:command":(command:import("./social.js").SocialCommand,ack:(reply:import("./social.js").SocialReply)=>void)=>void;
   "quick:join": (payload: { name: string }, ack: (result: JoinResult) => void) => void;
   "quick:cancel": (ack: (result: LeaveRoomResult) => void) => void;
   "quick:bots": (ack: (result: LeaveRoomResult) => void) => void;
@@ -463,6 +466,9 @@ export interface ClientToServerEvents extends BrClientToServerEvents, PrClientTo
 }
 
 export interface ServerToClientEvents extends BrServerToClientEvents, PrServerToClientEvents, PgServerToClientEvents {
+  "social:available":()=>void;
+  "social:refresh":()=>void;
+  "social:message":(message:import("./social.js").SocialMessage)=>void;
   "career:settled": (result:{family:GameFamily;settlementId:string}) => void;
   "quick:ended": (message: string) => void;
   "presence:count": (count:number) => void;

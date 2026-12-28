@@ -1,3 +1,4 @@
+import {sampleTouch} from "./touch-pad";
 import { BindingState } from "./binding-state";
 import { bindingTokenLabel, getBindingTokens, textInputOwnsBindings, type BindingAction, type BindingContext, type BindingSettings } from "./input-bindings";
 import { bindingSettings, type BindingSettingsStore } from "./binding-settings";
@@ -172,7 +173,11 @@ export class GameInput {
     }, { passive: false });
     addEventListener("blur", () => this.clearHeldInputs());
     if (typeof document !== "undefined") {
-      document.addEventListener("pointerlockchange", () => this.clearHeldInputs());
+      // The browser can deliver input for the locked canvas before the queued
+      // acquisition event. Only a loss of ownership invalidates that input.
+      document.addEventListener("pointerlockchange", () => {
+        if (document.pointerLockElement !== this.canvas) this.clearHeldInputs();
+      });
       document.addEventListener("compositionstart", () => this.clearHeldInputs());
       document.addEventListener("focusin", event => { if (textInputOwnsBindings(event.target)) this.clearHeldInputs(); });
     }
@@ -210,6 +215,8 @@ export class GameInput {
     }
     const keyboard = this.keyboardEdges.update(keyboardActive);
     const bound = this.bindings.sample();
+    const touch=this.gameplayBlocked?null:sampleTouch(this.bindings.getContext()==="battle-royale"?"battle-royale":"planetfall");
+    if(touch)for(const kind of ["held","pressed","released"] as const)for(const action of touch[kind])bound[kind].add(action);
     for (const kind of ["held", "pressed", "released"] as const) for (const action of bound[kind]) {
       const mapped = bindingToInput[action];
       if (mapped) keyboard[kind].add(mapped);
@@ -242,10 +249,10 @@ export class GameInput {
 
     const frame: InputFrame = {
       method: this.method,
-      moveX: usePadMove ? gamepad.move.x : keyboardMoveX,
-      moveY: usePadMove ? -gamepad.move.y : keyboardMoveY,
-      lookX: this.mouseLookX + (this.gameplayBlocked ? 0 : gamepad.look.x),
-      lookY: this.mouseLookY + (this.gameplayBlocked ? 0 : gamepad.look.y),
+      moveX: usePadMove ? gamepad.move.x : touch?.x||keyboardMoveX,
+      moveY: usePadMove ? -gamepad.move.y : -(touch?.y??0)||keyboardMoveY,
+      lookX: this.mouseLookX + (touch?.dx??0) + (this.gameplayBlocked ? 0 : gamepad.look.x),
+      lookY: this.mouseLookY + (touch?.dy??0) + (this.gameplayBlocked ? 0 : gamepad.look.y),
       jump: button("jump"), burst: button("burst"), crouch: button("crouch"), interact: button("interact"), switchWeapon: button("switchWeapon"),
       repair: button("repair"), fire: button("fire"), grapple: button("grapple"), emote: button("emote"), leaderboard: button("leaderboard"), cancel: button("cancel"),
       map: button("map"), inventory:button("inventory"), ping: button("ping"),

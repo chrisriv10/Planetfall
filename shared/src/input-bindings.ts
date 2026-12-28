@@ -1,15 +1,15 @@
 /** Canonical keyboard/mouse bindings. Contexts are mutually exclusive, fully resolved
  * gameplay states (not an inheritance tree). Menu navigation remains independent. */
-export const BINDING_CONTEXTS = ["planetfall", "battle-royale", "planet-run", "planet-run:spectator", "planet-gun", "planet-gun:planetstrike", "planet-gun:planetwatch", "planet-gun:planetsiege", "planet-gun:planetzombies", "planet-gun:spectator"] as const;
+export const BINDING_CONTEXTS = ["common", "planetfall", "battle-royale", "planet-run", "planet-run:spectator", "planet-gun", "planet-gun:planetstrike", "planet-gun:planetwatch", "planet-gun:planetsiege", "planet-gun:planetzombies", "planet-gun:spectator"] as const;
 export type BindingContext = typeof BINDING_CONTEXTS[number];
-export const BINDING_ACTIONS = ["moveForward", "moveBackward", "moveLeft", "moveRight", "jump", "interact", "crouch", "sprint", "pause", "scoreboard", "emote", "switchWeapon", "repair", "fire", "aim", "reload", "inventory", "map", "ping", "slot1", "slot2", "slot3", "slot4", "slot5", "nextTarget", "previousTarget", "dive", "ability1", "ability2", "ultimate", "buyMenu", "drone", "camera", "reinforce", "leanLeft", "leanRight", "drop"] as const;
+export const BINDING_ACTIONS = ["moveForward", "moveBackward", "moveLeft", "moveRight", "jump", "interact", "crouch", "sprint", "pause", "scoreboard", "emote", "switchWeapon", "repair", "fire", "aim", "reload", "inventory", "map", "ping", "slot1", "slot2", "slot3", "slot4", "slot5", "nextTarget", "previousTarget", "dive", "ability1", "ability2", "technique", "ultimate", "buyMenu", "drone", "camera", "reinforce", "leanLeft", "leanRight", "drop"] as const;
 export type BindingAction = typeof BINDING_ACTIONS[number];
 export type BindingToken = string;
 type Defaults = Partial<Record<BindingAction, readonly BindingToken[]>>;
 export interface BindingSettings { version: 1; overrides: Partial<Record<BindingContext, Partial<Record<BindingAction, BindingToken[] | null>>>> }
 export const BINDING_STORAGE_KEY = "planetfall.controls.v1";
 export const BINDING_ACTION_LABELS: Record<BindingAction, string> = {
-  moveForward: "Move forward", moveBackward: "Move backward", moveLeft: "Move left", moveRight: "Move right", jump: "Jump", interact: "Interact / use", crouch: "Crouch / slide", sprint: "Sprint / burst", pause: "Pause", scoreboard: "Scoreboard", emote: "Emote", switchWeapon: "Switch weapon", repair: "Repair", fire: "Fire", aim: "Aim / ADS", reload: "Reload", inventory: "Inventory", map: "Map", ping: "Ping", slot1: "Weapon / item 1", slot2: "Weapon / item 2", slot3: "Item 3", slot4: "Item 4", slot5: "Item 5", nextTarget: "Next weapon / target", previousTarget: "Previous weapon / target", dive: "Dive", ability1: "Ability / gadget 1", ability2: "Ability / gadget 2", ultimate: "Ultimate / ability 3", buyMenu: "Buy / mode menu", drone: "Drone control", camera: "Security camera", reinforce: "Reinforce panel", leanLeft: "Lean left", leanRight: "Lean right", drop: "Drop charge / weapon"
+  moveForward: "Move forward", moveBackward: "Move backward", moveLeft: "Move left", moveRight: "Move right", jump: "Jump", interact: "Interact / use", crouch: "Crouch / slide", sprint: "Sprint / burst", pause: "Pause", scoreboard: "Scoreboard", emote: "Emote", switchWeapon: "Switch weapon", repair: "Repair", fire: "Fire", aim: "Aim / ADS", reload: "Reload", inventory: "Inventory", map: "Map", ping: "Ping", slot1: "Weapon / item 1", slot2: "Weapon / item 2", slot3: "Item 3", slot4: "Item 4", slot5: "Item 5", nextTarget: "Next weapon / target", previousTarget: "Previous weapon / target", dive: "Dive", ability1: "Ability / gadget 1", ability2: "Ability / gadget 2", technique: "Hero technique", ultimate: "Ultimate / ability 3", buyMenu: "Buy / mode menu", drone: "Drone control", camera: "Security camera", reinforce: "Reinforce panel", leanLeft: "Lean left", leanRight: "Lean right", drop: "Drop charge / weapon"
 };
 const movement: Defaults = { moveForward: ["KeyW"], moveBackward: ["KeyS"], moveLeft: ["KeyA"], moveRight: ["KeyD"], jump: ["Space"] };
 const common: Defaults = { ...movement, interact: ["KeyE"], crouch: ["ControlLeft", "ControlRight"], sprint: ["ShiftLeft", "ShiftRight"], pause: ["Escape"], scoreboard: ["Tab"] };
@@ -19,13 +19,14 @@ const run: Defaults = { ...movement, pause: ["Escape"], scoreboard: ["Tab"], emo
 const gun: Defaults = { ...common, crouch: ["ControlLeft", "ControlRight", "KeyC"], fire: ["Mouse0"], aim: ["Mouse2"], reload: ["KeyR"], switchWeapon: [], slot1: ["Digit1"], slot2: ["Digit2"] };
 const gunMode: Defaults = { ...gun, ability1: ["KeyQ"], ability2: ["KeyF"], ultimate: ["KeyG"], buyMenu: ["KeyB"] };
 const defaults: Record<BindingContext, Defaults> = {
+  common: { ...common, aim:["Mouse2"], fire:["Mouse0"], reload:["KeyR"] },
   planetfall: classic,
   "battle-royale": royale,
   "planet-run": run,
   "planet-run:spectator": { pause: ["Escape"], scoreboard: ["Tab"], previousTarget: ["KeyQ"], nextTarget: ["KeyE"] },
   "planet-gun": gun,
   "planet-gun:planetstrike": { ...gunMode, drop: ["KeyX"], reinforce: ["KeyT"] },
-  "planet-gun:planetwatch": { ...gunMode, reinforce: ["KeyT"] },
+  "planet-gun:planetwatch": { ...gunMode, technique:["KeyX"], reinforce: ["KeyT"] },
   "planet-gun:planetsiege": { ...gunMode, crouch: ["ControlLeft", "ControlRight"], drone: ["KeyV"], camera: ["KeyX"], reinforce: ["KeyT"], leanLeft: ["KeyZ"], leanRight: ["KeyC"] },
   "planet-gun:planetzombies": { ...gunMode, reinforce: ["KeyT"] },
   "planet-gun:spectator": { pause: ["Escape"], scoreboard: ["Tab"], buyMenu: ["KeyB"], previousTarget: ["ArrowLeft"], nextTarget: ["ArrowRight"] }
@@ -35,7 +36,9 @@ export function emptyBindingSettings(): BindingSettings { return { version: 1, o
 export function bindingActions(context: BindingContext): BindingAction[] { return BINDING_ACTIONS.filter(action => defaults[context][action] !== undefined); }
 export function defaultBindingTokens(context: BindingContext, action: BindingAction): readonly BindingToken[] { return defaults[context][action] ?? []; }
 export function getBindingTokens(settings: BindingSettings, context: BindingContext, action: BindingAction): readonly BindingToken[] {
-  const entry = settings.overrides[context]?.[action];
+  if(defaults[context][action]===undefined)return [];
+  const local=settings.overrides[context]?.[action];
+  const entry=local===undefined?settings.overrides.common?.[action]:local;
   return entry === undefined ? defaultBindingTokens(context, action) : entry ?? [];
 }
 /** Physical KeyboardEvent.code strings, five mouse buttons, and vertical wheel pulses. */
@@ -50,17 +53,25 @@ export type BindingChange = { ok: true; settings: BindingSettings } | { ok: fals
 /** Immutable contextual edit; null explicitly unbinds, undefined restores defaults. */
 export function setBinding(settings: BindingSettings, context: BindingContext, action: BindingAction, tokens: readonly BindingToken[] | null | undefined): BindingChange {
   if (!BINDING_CONTEXTS.includes(context) || !bindingActions(context).includes(action) || (tokens !== null && tokens !== undefined && (!Array.isArray(tokens) || tokens.length > 3 || tokens.length === 0 || !tokens.every(isBindingToken) || new Set(tokens).size !== tokens.length || tokens.includes("Escape") && action !== "pause"))) return { ok: false, reason: "invalid", conflicts: [] };
-  const conflicts = bindingConflicts(settings, context, action, tokens === undefined ? defaultBindingTokens(context, action) : tokens ?? []);
-  if (conflicts.length) return { ok: false, reason: "conflict", conflicts };
   const row = { ...settings.overrides[context] };
   if (tokens === undefined) delete row[action]; else row[action] = tokens === null ? null : [...tokens];
   const overrides = { ...settings.overrides };
   if (Object.keys(row).length) overrides[context] = row; else delete overrides[context];
-  return { ok: true, settings: { version: 1, overrides } };
+  const next:BindingSettings={version:1,overrides};
+  for(const scope of context==="common"?BINDING_CONTEXTS:[context]){
+    if(scope!==context && overrides[scope]?.[action]!==undefined)continue;
+    const conflicts=bindingConflicts(next,scope,action,getBindingTokens(next,scope,action));
+    if(conflicts.length)return {ok:false,reason:"conflict",conflicts};
+  }
+  return {ok:true,settings:next};
 }
 export function resetBinding(settings: BindingSettings, context: BindingContext, action: BindingAction): BindingChange { return setBinding(settings, context, action, undefined); }
 export function resetContextBindings(settings: BindingSettings, context: BindingContext): BindingSettings {
-  const overrides = { ...settings.overrides }; delete overrides[context]; return { version: 1, overrides };
+  const overrides = { ...settings.overrides }; delete overrides[context];
+  const next:BindingSettings={version:1,overrides};
+  // A previous mode override may have hidden a collision between an
+  // inherited key and this mode's default. Keep the safe row in that case.
+  return BINDING_CONTEXTS.some(scope=>bindingActions(scope).some(a=>bindingConflicts(next,scope,a,getBindingTokens(next,scope,a)).length))?settings:next;
 }
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype;
 /** Invalid, oversized, unknown-version or conflicting documents fall back atomically. */
@@ -78,8 +89,8 @@ export function parseBindingSettings(value: unknown): BindingSettings {
         (result.overrides[context] ??= {})[action] = tokens === null ? null : [...tokens as string[]];
       }
       // Validate the completed row, so a legitimate swap does not depend on JSON order.
-      if (bindingActions(context).some(action => bindingConflicts(result, context, action, getBindingTokens(result, context, action)).length)) return emptyBindingSettings();
     }
+    for(const context of BINDING_CONTEXTS)if(bindingActions(context).some(action=>bindingConflicts(result,context,action,getBindingTokens(result,context,action)).length))return emptyBindingSettings();
     return result;
   } catch { return emptyBindingSettings(); }
 }

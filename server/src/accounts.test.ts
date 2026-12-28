@@ -1,3 +1,4 @@
+import {readFileSync} from "node:fs";
 import {afterEach,expect,it,vi} from "vitest";
 import {PGlite} from "@electric-sql/pglite";
 import {io,type Socket} from "socket.io-client";
@@ -13,7 +14,7 @@ const origin="http://127.0.0.1:5173";
 const cleanup:(()=>Promise<unknown>|void)[]=[];
 afterEach(async()=>{for(const close of cleanup.splice(0).reverse())await close();});
 
-async function fixture() {
+async function fixture(social=false) {
   const db=new PGlite();await db.waitReady;
   cleanup.push(()=>db.close());
   const provider=new FixtureAccountProvider();
@@ -43,7 +44,7 @@ async function fixture() {
   };
   await migrateProfileSchema(connection);
   async function boot() {
-    const app=await createPlanetfallServer({port:0,nodeEnv:"test",testAccounts:{origin,provider,connection}});
+    const app=await createPlanetfallServer({...(social?{host:"127.0.0.1"}:{}),port:0,nodeEnv:"test",testAccounts:{origin,provider,connection}});
     let closed=false;
     async function close(){if(closed)return;closed=true;await app.close();}
     cleanup.push(close);
@@ -284,4 +285,63 @@ it("relays a provider retry window without returning provider details or changin
   expect(reply.headers.get("retry-after")).toBe("9");
   expect(await reply.json()).toEqual({state:"rate-limited"});
   expect((await server.connect({profile:true})).ready.token).toHaveLength(64);
+});
+
+it("isolates local linked pilots, enforces reciprocal consent, invite ownership, room scope, mute and block",async()=>{
+ const {db,boot,provider}=await fixture(true);
+ const script=(direction:string)=>readFileSync(new URL("../../docs/SOCIAL_LOCAL_"+direction+".sql",import.meta.url),"utf8");
+ await db.exec(script("UP"));
+ vi.stubEnv("PLANETFALL_LOCAL_SOCIAL","1");
+ cleanup.push(()=>{vi.unstubAllEnvs();});
+ const server=await boot();
+ async function pilot(id:string){
+  const guest=await server.connect({profile:true});
+  const session=provider.issue(id);
+  const link=await (await server.post("session",session,{choice:"link",guestToken:guest.ready.token})).json();
+  const {socket}=await server.connect({accountTicket:link.ticket});
+  const cmd=(cmd:import("@planetfall/shared").SocialCommand)=>socket.timeout(3000).emitWithAck("social:command",cmd);
+  const initial=await cmd({kind:"register"});
+  if(!initial.ok||!initial.state)throw Error("Registration failed");
+  const messages:import("@planetfall/shared").SocialMessage[]=[];
+  socket.on("social:message",m=>messages.push(m));
+  return {socket,cmd,code:initial.state.code,messages};
+ }
+ const a=await pilot("one"),b=await pilot("two"),spy=await pilot("outside");
+ const guest=await server.connect({profile:true,accountPrincipal:true});
+ expect(server.app.manager.localSocial).toBeDefined();
+ expect(await a.cmd({kind:"request",code:b.code})).toEqual({ok:true});
+ const [one,two]=await Promise.all([a.cmd({kind:"request",code:b.code}),b.cmd({kind:"request",code:a.code})]);
+ expect(one.ok&&two.ok).toBe(true);
+ const check=await a.cmd({kind:"read"});
+ expect(check.ok&&check.state?.contacts).toEqual([{code:b.code,relation:"friend",muted:false,invited:false,sent:false}]);
+ const dm={kind:"send",channel:"direct",code:b.code,text:"Ready?"} as const;
+ expect((await a.cmd(dm)).ok).toBe(false);
+ for(const p of [a,b,spy])expect((await p.cmd({kind:"preferences",direct:true,presence:false,roomChat:true})).ok).toBe(true);
+ expect((await spy.cmd(dm)).ok).toBe(false);
+ expect((await a.cmd(dm)).ok).toBe(true);
+ const room=await a.socket.emitWithAck("room:create",{name:"Pilot"});
+ if(!room.ok)throw Error(room.error);
+ expect((await a.cmd({kind:"invite",code:b.code})).ok).toBe(true);
+ expect((await spy.cmd({kind:"join",code:a.code})).ok).toBe(false);
+ const reply=await b.cmd({kind:"join",code:a.code});
+ expect(reply).toEqual({ok:true,join:{family:"planetfall",code:room.room.code}});
+ expect((await b.socket.emitWithAck("room:join",{name:"Second",code:room.room.code})).ok).toBe(true);
+ const party={kind:"send",channel:"party",text:"<script>"} as const;
+ expect((await a.cmd(party)).ok).toBe(true);
+ await b.cmd({kind:"read"});
+ expect(b.messages.map(m=>m.text)).toEqual(["Ready?","<script>"]);
+ expect(spy.messages).toEqual([]);
+ expect((await spy.cmd({kind:"report",id:b.messages[0]!.id})).ok).toBe(false);
+ expect((await b.cmd({kind:"report",id:b.messages[0]!.id})).ok).toBe(true);
+ await b.cmd({kind:"mute",code:a.code});
+ expect((await a.cmd(party)).ok).toBe(false);
+ await b.cmd({kind:"unmute",code:a.code});
+ await b.cmd({kind:"block",code:a.code});
+ for(const cmd of [party,dm,{kind:"request",code:b.code},{kind:"invite",code:b.code}] as const)expect((await a.cmd(cmd)).ok).toBe(false);
+ expect((await spy.cmd({...party,text:"x".repeat(161)})).ok).toBe(false);
+ expect(guest.ready.token).toBeTruthy();
+ await expect(guest.socket.timeout(300).emitWithAck("social:command",{kind:"register"})).rejects.toThrow();
+ await server.close();
+ await db.exec(script("DOWN"));
+ expect((await db.query("SELECT profile_key FROM planetfall_account_links")).rows).toHaveLength(3);
 });

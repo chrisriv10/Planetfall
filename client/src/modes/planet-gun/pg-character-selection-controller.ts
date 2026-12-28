@@ -1,3 +1,4 @@
+import {bindingHudLabel} from "../../binding-hud-label";
 import type {PgModeActionResult,PgRoomView,PgSnapshot} from "@planetfall/shared";
 import {createPgCharacterSelectionScreen} from "./pg-character-selection-screen";
 import {pgCharacterSelectionView,type PgCharacterDraft} from "./pg-character-selection-state";
@@ -18,6 +19,8 @@ export function createPgCharacterSelectionController(document:Document,options:{
  function update(){
   if(screen.root.hidden)return;const state=current();if(!state?.view){close(false);return;}
   const {context,view}=state;draft.characterId=view.draftId;draft.primary=view.primary;
+  const hint=(action:"ability1"|"ability2"|"ultimate"|"technique")=>bindingHudLabel(view.mode==="planetwatch"?"planet-gun:planetwatch":"planet-gun:planetsiege",action,document.body.dataset.input);
+  view.controls={ability1:hint("ability1"),ability2:hint("ability2"),ultimate:hint("ultimate"),...(view.mode==="planetwatch"?{technique:hint("technique")}:{})};
   screen.render(serverError&&!view.reason?{...view,reason:serverError}:view);
   if(showcase){
    const me=context.room.players.find(player=>player.id===context.localId);if(!me)return;

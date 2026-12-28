@@ -26,7 +26,7 @@ export class PgZombies implements PgModeRuntime {
  private interactions=new Map<string,HeldInteraction>();
  private sequences=new Map<string,number>();
  private navigation:PgZombieNavigation;
- private escort=new PgZombieEscort();
+ private escorts=new Map<string,PgZombieEscort>();
  private barricades:PgZombieBarricades;
  private arsenal=new PgZombieArsenal();private forge=new PgZombieForge();private now=0;
  private unlocked=new Set<string>();
@@ -38,6 +38,8 @@ export class PgZombies implements PgModeRuntime {
  private spawnEntries:{revision:number;nodes:{id:number;position:Vec3}[]}|null=null;
  constructor(private ctx:PgModeContext){this.navigation=new PgZombieNavigation(ctx.world.map);this.barricades=new PgZombieBarricades(PG_ZOMBIE_BARRICADE_SITES,ctx.world);}
  start(now:number):void {
+  this.escorts.clear();
+  this.ctx.beginSpawnBatch?.();
   this.now=now;this.arsenal.reset();this.forge.reset();
   this.pilots.clear();this.zombies.clear();this.interactions.clear();this.sequences.clear();this.unlocked.clear();
   this.wave=0;this.queued=0;this.serial=0;this.recoveryCandidates=null;this.spawnEntries=null;this.shotSerial=0;this.power=false;this.reason=null;this.soloRecoverAt=0;this.subphase="intermission";this.deadline=now+4000;
@@ -52,7 +54,7 @@ export class PgZombies implements PgModeRuntime {
   }
  }
  private recoveryLoadout(player:PgPlayer,now:number,position:Vec3=START):void {
-  this.ctx.respawn(player,now,{primary:"pulse",secondary:"orbit",primaryModules:[],secondaryModules:[]},position);
+  if(this.ctx.respawn(player,now,{primary:"pulse",secondary:"orbit",primaryModules:[],secondaryModules:[]},position)===false)return;
   const state=this.pilots.get(player.id)!;state.life="alive";state.primaryUnlocked=false;state.upgrade=0;state.bleedoutAt=0;
   state.hitCount=0;state.hitGraceUntil=0;state.hitRecoveryAt=0;this.syncHitHealth(player,state);player.slot=1;player.guns[0].magazine=player.guns[0].reserve=0;player.guns[1].reserve=30;
  }
@@ -326,12 +328,38 @@ export class PgZombies implements PgModeRuntime {
   this.navigation.update(this.ctx.world.map,this.ctx.world.revision);
   return goal?this.navigation.destination(player.position,goal):null;
  }
+ // Reserve one safe, reachable worker. A human already performing the
+ // interaction owns it. Re-evaluate on damage, lost routes and disconnection.
+ private assigned(player:PgPlayer,target:string,point:Vec3):boolean {
+  for(const [id,held] of this.interactions)if(held.targetId===target)return id===player.id;
+  let best:PgPlayer|undefined,range=Infinity;
+  for(const candidate of this.ctx.players.values()){
+   if(!candidate.isBot||this.pilots.get(candidate.id)?.life!=="alive"||this.interactions.has(candidate.id))continue;
+   const d=distance(candidate.position,point);
+   if(d>=range||this.threatened(candidate.position)||!this.navigation.reachable(candidate.position,point))continue;
+   best=candidate;range=d;
+  }
+  return best===player;
+ }
+ private threatened(point:Vec3):boolean {
+  for(const z of this.zombies.values())if(distance(z.position,point)<5)return true;
+  return false;
+ }
+ private repairJob(player:PgPlayer){
+  for(const site of PG_ZOMBIE_BARRICADE_SITES){
+   if(distance(player.position,site.interaction)>14||this.threatened(site.interaction))continue;
+   const board=this.repairBoard(site.id);
+   if(board&&this.assigned(player,"barricade:"+site.id,site.interaction)&&this.barricades.canRepair(site.id,this.barricadeOccupants()))return {site,board};
+  }
+  return null;
+ }
  botGoal(player:PgPlayer,_now:number):Vec3|null {
   const held=this.interactions.get(player.id);if(held)return held.origin;
   if(!this.canMove(player)||this.pilots.get(player.id)?.life!=="alive")return null;
   const state=this.pilots.get(player.id)!;
-  const downed=[...this.ctx.players.values()].find(p=>this.pilots.get(p.id)?.life==="downed"&&this.navigation.reachable(player.position,p.position));
-  const danger=[...this.zombies.values()].some(z=>distance(z.position,player.position)<5);
+  this.navigation.update(this.ctx.world.map,this.ctx.world.revision);
+  const downed=[...this.ctx.players.values()].find(p=>this.pilots.get(p.id)?.life==="downed"&&this.assigned(player,"revive:"+p.id,p.position));
+  const danger=this.threatened(player.position);
   if(downed&&!danger)return downed.position;
   if(!danger){
    const gun=player.guns[player.slot],needsAmmo=gun.reserve<pgGunProfile(gun).magazine&&state.points>=PG_ZOMBIE_PRICES.ammo;
@@ -346,25 +374,43 @@ export class PgZombies implements PgModeRuntime {
    }
   }
   if(!danger&&!this.power){
-   if(this.navigation.reachable(player.position,PG_OBJECTIVES.power))return PG_OBJECTIVES.power;
-   if(state.points>=PG_ZOMBIE_PRICES.door){const door=PG_ZOMBIE_DOORS.filter(s=>this.ctx.world.panel(s.id)?.active).flatMap(s=>s.approaches).filter(p=>this.navigation.reachable(player.position,p)).sort((a,b)=>distance(a,player.position)-distance(b,player.position))[0];if(door)return door;}
+   if(this.assigned(player,"power",PG_OBJECTIVES.power))return PG_OBJECTIVES.power;
+   if(state.points>=PG_ZOMBIE_PRICES.door){const door=PG_ZOMBIE_DOORS.filter(s=>this.ctx.world.panel(s.id)?.active).flatMap(s=>s.approaches).filter(p=>this.navigation.reachable(player.position,p)).sort((a,b)=>distance(a,player.position)-distance(b,player.position))[0];if(door&&this.assigned(player,"door",door))return door;}
   }
   if(!danger&&this.power&&state.primaryUnlocked&&state.upgrade<3&&state.points>=PG_ZOMBIE_PRICES.upgrade[state.upgrade as 0|1|2]&&this.forge.snapshot().phase==="idle")return PG_ZOMBIE_FORGE_SITE.interaction;
-  const human=[...this.ctx.players.values()].find(p=>!p.isBot&&this.pilots.get(p.id)?.life==="alive");if(human){
-   this.navigation.update(this.ctx.world.map,this.ctx.world.revision);
-   const bots=[...this.ctx.players.values()].filter(p=>p.isBot&&this.pilots.get(p.id)?.life==="alive");
-   return this.escort.goal(player,human,bots,this.ctx.world.map,this.navigation);
+  const living=[...this.ctx.players.values()].filter(p=>this.pilots.get(p.id)?.life==="alive"&&(p.connected||p.isBot));
+  const humans=living.filter(p=>!p.isBot),bots=living.filter(p=>p.isBot);
+  // A nearby breach takes one technician. Keep a screen around threatened pilots.
+  if(!danger&&!humans.some(p=>this.threatened(p.position))){
+   const repair=this.repairJob(player);if(repair)return repair.site.interaction;
+  }
+  if(humans.length){
+   const index=bots.indexOf(player);
+   const buddy=humans[index%humans.length];
+   const human=buddy&&this.navigation.reachable(player.position,buddy.position)?buddy:humans.find(h=>this.navigation.reachable(player.position,h.position));
+   if(!human)return player.position;
+   let escort=this.escorts.get(human.id);
+   if(!escort){escort=new PgZombieEscort();this.escorts.set(human.id,escort);}
+   return escort.goal(player,human,bots,this.ctx.world.map,this.navigation);
   }
   const z=[...this.zombies.values()].sort((a,b)=>distance(a.position,player.position)-distance(b.position,player.position))[0];return z?.position??PG_OBJECTIVES.power;
  }
  botAction(player:PgPlayer,now:number):void {
   const state=this.pilots.get(player.id);if(!state||state.life!=="alive"||this.subphase==="defeated")return;
-  const danger=[...this.zombies.values()].some(z=>distance(z.position,player.position)<5);
+  const danger=this.threatened(player.position);
   const downed=[...this.ctx.players.values()].find(p=>this.pilots.get(p.id)?.life==="downed"&&this.near(player,p.position,2.4));
-  if(downed&&!danger){this.hold(player,`revive:${downed.id}`,now,PG_ZOMBIE_RULES.reviveMs);return;}
+  this.navigation.update(this.ctx.world.map,this.ctx.world.revision);
+  if(downed&&!danger&&this.assigned(player,"revive:"+downed.id,downed.position)){this.hold(player,`revive:${downed.id}`,now,PG_ZOMBIE_RULES.reviveMs);return;}
   if(danger)this.cancelInteraction(player.id);
-  if(!danger&&!this.power&&this.near(player,PG_OBJECTIVES.power)){this.hold(player,"power",now,2000);return;}
+  if(!danger&&this.interactions.has(player.id))return;
+  if(!danger&&!this.power&&this.near(player,PG_OBJECTIVES.power)&&this.assigned(player,"power",PG_OBJECTIVES.power)){this.hold(player,"power",now,2000);return;}
   if(!danger){
+   if(PG_ZOMBIE_BARRICADE_SITES.some(site=>this.near(player,site.interaction,2.4))){
+    const repair=this.repairJob(player);
+    if(repair&&this.near(player,repair.site.interaction,2.4)){
+     this.hold(player,"barricade:"+repair.site.id,now,PG_ZOMBIE_BARRICADE_REPAIR_MS,repair.board);return;
+    }
+   }
    for(const socket of PG_ZOMBIE_DOORS)if(!this.power&&socket.approaches.some(p=>this.near(player,p,2))&&this.ctx.world.panel(socket.id)?.active){if(this.buy(player,`door:${socket.id}`,now).ok)break;}
    const rack=PG_OBJECTIVES.racks.find(r=>this.near(player,r.position));if(!state.primaryUnlocked&&rack)this.buy(player,rack.id,now);
    const gun=player.guns[player.slot];if(gun.reserve<pgGunProfile(gun).magazine)this.buy(player,"ammo",now);

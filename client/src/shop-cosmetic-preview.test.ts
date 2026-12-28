@@ -66,7 +66,7 @@ describe("canonical cosmetic previews", () => {
   it("uses actual production colored line trails with bounded storage", () => {
     for (const item of SHOP_CATALOG.filter(item => item.category === "trail")) {
       const visual = createCosmeticPreviewScene(item);
-      expect(visual.trail!.material.opacity).toBe(item.id==="void-wake"?0:item.id==="plasma-helix"?.18:.72);
+      expect(visual.trail!.material.opacity).toBe((item.id==="void-wake"||item.id==="signal-flare")?0:item.id==="plasma-helix"?.18:.72);
       expect(visual.trail!.material.color.getHexString()).toBe(item.color!.slice(1));
       expect(visual.trail!.geometry.drawRange.count).toBe(12);
       visual.dispose();

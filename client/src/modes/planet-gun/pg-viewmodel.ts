@@ -4,7 +4,7 @@ import * as THREE from "three";
 import {weaponFinishForId,type BrWeaponId,type PgModuleId} from "@planetfall/shared";
 import { BrWeaponModelLibrary } from "../battle-royale/br-weapon-model-library";
 import {createPgReloadSample,samplePgReload,PG_RELOAD_PROFILES,type PgPresentationWeapon} from "./pg-reload-art";
-import {addPgWeaponPresentation,createPgOrbitModel,createPgBeveledHousingGeometry,createPgSculptedHousingGeometry,PG_WEAPON_PRESENCE} from "./pg-weapon-presentation";
+import {addPgWeaponPresentation,createPgOrbitModel,createPgPrimaryModel,createPgBeveledHousingGeometry,createPgSculptedHousingGeometry,PG_WEAPON_PRESENCE} from "./pg-weapon-presentation";
 import {extendPgSleeveElbow,routePgAdsElbow,pgSleeveRadius,createPgSleeveGeometry} from "./pg-viewmodel-arm-art";
 
 import {createPgWeaponResponse} from "./pg-weapon-response";
@@ -12,7 +12,7 @@ import {createPgOverchargeFinish} from "./pg-overcharge-finish";
 import {createPgWeaponFinishArt} from "./pg-weapon-finish-art";
 
 export const PG_VIEWMODEL_LAYER=1;
-const WEAPON_MODELS:Record<PgPresentationWeapon,BrWeaponId|null>={pulse:"pulse-rifle",nova:"nova-smg",photon:"photon-shotgun",quasar:"quasar-carbine",rail:"rail-laser",comet:"comet-hand-cannon",helix:"helix-burst-rifle",arc:"arc-blaster",prism:"prism-beam",orbit:null};
+const WEAPON_MODELS:Record<PgPresentationWeapon,BrWeaponId|null>={pulse:"pulse-rifle",nova:"nova-smg",photon:"photon-shotgun",quasar:"quasar-carbine",rail:"rail-laser",comet:"comet-hand-cannon",helix:"helix-burst-rifle",arc:"arc-blaster",prism:"prism-beam",orbit:null,tandem:null,manta:null,anchor:null};
 // Camera-space presentation only. Sight heights refer to canonical model space.
 const BASE_POSES:Record<PgPresentationWeapon,{scale:number;sight:number;x:number;y:number;z:number;adsZ:number;support:number;grip:number;kick:number;sprint:number}>={
   pulse:{scale:.38,sight:.35,x:.22,y:-.23,z:-.43,adsZ:-.46,support:-1.02,grip:-.32,kick:.065,sprint:.28},
@@ -24,6 +24,9 @@ const BASE_POSES:Record<PgPresentationWeapon,{scale:number;sight:number;x:number
   helix:{scale:.38,sight:.23,x:.22,y:-.23,z:-.44,adsZ:-.46,support:-1.02,grip:-.28,kick:.065,sprint:.28},
   arc:{scale:.37,sight:.35,x:.23,y:-.23,z:-.46,adsZ:-.48,support:-.95,grip:-.23,kick:.075,sprint:.24},
   prism:{scale:.37,sight:.35,x:.23,y:-.23,z:-.46,adsZ:-.48,support:-.80,grip:-.15,kick:.04,sprint:.22},
+  tandem:{scale:.37,sight:.32,x:.22,y:-.23,z:-.45,adsZ:-.49,support:-.91,grip:-.25,kick:.06,sprint:.27},
+  manta:{scale:.36,sight:.29,x:.23,y:-.24,z:-.46,adsZ:-.49,support:-.78,grip:-.25,kick:.085,sprint:.24},
+  anchor:{scale:.34,sight:.33,x:.25,y:-.25,z:-.48,adsZ:-.53,support:-1.02,grip:-.25,kick:.08,sprint:.19},
   orbit:{scale:.46,sight:.22,x:.17,y:-.21,z:-.43,adsZ:-.45,support:-.12,grip:-.10,kick:.055,sprint:.46}
 };
 const POSES=Object.fromEntries(Object.entries(BASE_POSES).map(([id,p])=>[id,{...p,scale:p.scale*PG_WEAPON_PRESENCE[id as PgPresentationWeapon]}])) as typeof BASE_POSES;
@@ -48,7 +51,7 @@ export function createPgViewmodel(){
   const accent=ownM(new THREE.MeshStandardMaterial({color:0x64e5d2,emissive:0x64e5d2,emissiveIntensity:.12,roughness:.45}));
   const lensMaterial=ownM(new THREE.MeshBasicMaterial({color:0x75d9f0,transparent:true,opacity:.045,depthWrite:false,side:THREE.DoubleSide}));
   const box=ownG(new THREE.BoxGeometry(1,1,1)),handGeo=ownG(new THREE.SphereGeometry(1,10,8)),armGeo=ownG(new THREE.CylinderGeometry(1,1,1,12)),sleeveGeo=ownG(createPgSleeveGeometry());
-  const artResources={box,bevel:ownG(createPgBeveledHousingGeometry()),sculpted:ownG(createPgSculptedHousingGeometry()),receiver:ownG(createPgReceiverCastingGeometry()),metal:frame,composite:dark,grip:glove,ownMaterial:ownM};
+  const artResources={box,cylinder:ownG(new THREE.CylinderGeometry(1,1,1,12)),bevel:ownG(createPgBeveledHousingGeometry()),sculpted:ownG(createPgSculptedHousingGeometry()),receiver:ownG(createPgReceiverCastingGeometry()),metal:frame,composite:dark,grip:glove,ownMaterial:ownM};
   const mesh=(parent:THREE.Object3D,name:string,g:THREE.BufferGeometry,m:THREE.Material,at:number[],scale:number[])=>{const o=new THREE.Mesh(g,m);o.name=name;o.position.set(at[0],at[1],at[2]);o.scale.set(scale[0],scale[1],scale[2]);parent.add(o);return o;};
   // Broad camera-relative fill keeps metal legible without emissive receivers or world lights.
   const fill=new THREE.HemisphereLight(0xd9edff,0x56657a,1.65);fill.name="pg-viewmodel-fill";root.add(fill);
@@ -65,7 +68,7 @@ export function createPgViewmodel(){
     const cuff=mesh(group,"suit-cuff",armGeo,accent,[0,0,0],[.046,.018,.046]);arms.push({group,forearm,hand,cuff});
   }
   for(const weapon of Object.keys(WEAPON_MODELS)as PgPresentationWeapon[]){
-    const canonical=WEAPON_MODELS[weapon],model=canonical?library.create(canonical,0x81ecdf):createPgOrbitModel(artResources),p=POSES[weapon];
+    const canonical=WEAPON_MODELS[weapon],model=canonical?library.create(canonical,0x81ecdf):weapon==="orbit"?createPgOrbitModel(artResources):createPgPrimaryModel(weapon,artResources),p=POSES[weapon];
     // Clone local metal materials only; remote library templates retain exact resources.
     const localMaterials=new Map<THREE.Material,THREE.Material>();
     model.traverse(o=>{if(!(o instanceof THREE.Mesh))return;

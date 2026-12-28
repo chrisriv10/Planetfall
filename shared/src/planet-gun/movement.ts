@@ -48,7 +48,7 @@ export function pgStepMovement(p:PgMotion,input:PgInput,dt:number,at:number,map:
  const sliding=at<p.slideUntil;
  p.crouched=(rules.forceCrouch||input.crouch||sliding)||!pgCapsuleClear(p.position,B.height,map);
  if(rules.jump&&p.jumpBufferUntil>at&&(p.grounded||p.coyoteUntil>at)&&pgCapsuleClear(p.position,B.height,map)){
-  p.velocity.y=B.jumpSpeed;p.grounded=false;p.crouched=false;p.coyoteUntil=0;p.jumpBufferUntil=0;p.lastJumpAt=at;p.slideUntil=0;
+  p.velocity.y=rules.liftJump?13.8:B.jumpSpeed;p.grounded=false;p.crouched=false;p.coyoteUntil=0;p.jumpBufferUntil=0;p.lastJumpAt=at;p.slideUntil=0;
  }
  if(jumpEdge&&p.wallId){p.velocity.x+=p.wallNormal.x*5.5;p.velocity.z+=p.wallNormal.z*5.5;p.velocity.y=7.6;p.ion=Math.max(0,p.ion-8);p.wallId=null;p.wallReadyAt=at+450;p.lastJumpAt=at;}
  if(p.wallId&&(at>=p.wallUntil||p.ion<=0||p.grounded)){p.wallId=null;p.wallReadyAt=at+450;}
@@ -70,11 +70,16 @@ export function pgStepMovement(p:PgMotion,input:PgInput,dt:number,at:number,map:
   const before=p.position[axis];
   p.position[axis]+=p.velocity[axis]*dt;
   for(const b of map.solids){const top=b.center.y+b.half.y,bottom=b.center.y-b.half.y;
-   if(p.position.y>=top-.04||p.position.y+height<=bottom+.02||!overlapXZ(p.position,b,B.radius-.01))continue;
+   if(p.position.y>=top-.04||p.position.y+height<=bottom+.02)continue;
+   // Resolve inward motion at the same plane we snap to. A 1 cm dead zone
+   // here allowed several air-acceleration ticks into a flat wall, then
+   // ejected the pilot. Keep the corner tolerance for grazing sweeps.
+   const other=axis==="x"?"z":"x",otherOffset=Math.abs(p.position[other]-b.center[other]);
+   const inward=otherOffset<=b.half[other]&&(before-b.center[axis])*p.velocity[axis]<0;
+   if(!overlapXZ(p.position,b,inward?B.radius:B.radius-.01))continue;
    // Small stair steps are traversable only with clear standing headroom.
    if(p.grounded&&top-p.position.y<=.4+1e-6&&top>p.position.y){const raised={...p.position,y:top};if(pgCapsuleClear(raised,height,map,b.id)){p.position.y=top;oldY=Math.max(oldY,top);continue;}}
    if(rules.mantle&&!p.grounded&&input.jump&&beginMantle(p,dx,dz,at,map))return;
-   const other=axis==="x"?"z":"x",otherOffset=Math.abs(p.position[other]-b.center[other]);
    const otherDepth=b.half[other]+B.radius-otherOffset;
    if(otherDepth<=.02)continue;
    const axisDepth=b.half[axis]+B.radius-Math.abs(p.position[axis]-b.center[axis]);
@@ -92,7 +97,7 @@ export function pgStepMovement(p:PgMotion,input:PgInput,dt:number,at:number,map:
  // Stairs must support the same footprint that their horizontal risers stop.
  // A narrower support test repeatedly undid a slow step-up before the feet
  // reached the tread, trapping crouched players at its leading edge.
- for(const b of map.solids){if(!overlapXZ(p.position,b,b.kind==="stair"?B.radius-.01:B.radius*.65))continue;const top=b.center.y+b.half.y,bottom=b.center.y-b.half.y;
+ for(const b of map.solids){if(!overlapXZ(p.position,b,b.kind==="stair"?B.radius:B.radius*.65))continue;const top=b.center.y+b.half.y,bottom=b.center.y-b.half.y;
   if(p.velocity.y<=0&&oldY>=top-.07&&p.position.y<=top&&top>support)support=top;
   if(p.velocity.y>0&&oldY+height<=bottom+.03&&p.position.y+height>=bottom){p.position.y=bottom-height;p.velocity.y=0;}
  }

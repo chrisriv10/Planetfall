@@ -197,7 +197,8 @@ describe("shared gameplay math", () => {
     expect(BALANCE.weapons.cluster.fragmentCount).toBe(5);
     expect(BALANCE.weapons.cluster.damage * BALANCE.weapons.cluster.fragmentCount).toBeLessThanOrEqual(BALANCE.weapons.asteroid.damage);
     expect(BALANCE.weapons["gravity-bomb"].damage).toBeLessThan(BALANCE.weapons.rocket.damage);
-    expect(SHOP_CATALOG.filter((item) => !item.passLevel)).toHaveLength(47);
+    expect(SHOP_CATALOG.filter((item) => !item.passLevel)).toHaveLength(51);
+    expect(SHOP_CATALOG).toHaveLength(56);
     expect(SHOP_CATALOG.filter((item) => item.passLevel)).toHaveLength(5);
     expect(new Set(SHOP_CATALOG.map((item) => item.id)).size).toBe(SHOP_CATALOG.length);
     expect(SHOP_CATALOG.slice(0,19).filter((item) => !item.passLevel).every((item) => item.price >= 100 && item.price <= 300)).toBe(true);

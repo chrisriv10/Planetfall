@@ -11,6 +11,17 @@ const overlaps=(a:typeof sites[number]["solid"],b:typeof sites[number]["solid"])
  Math.abs(a.center.x-b.center.x)<a.half.x+b.half.x-.001&&Math.abs(a.center.y-b.center.y)<a.half.y+b.half.y-.001&&Math.abs(a.center.z-b.center.z)<a.half.z+b.half.z-.001;
 
 describe("Zombies collision-backed installations",()=>{
+ it("keeps the first tonic inside the refuge and splits upgrades between reachable destinations",()=>{
+  const [core,...others]=PG_ZOMBIE_TONIC_SOCKETS;
+  expect(core.interaction.x).toBeLessThan(-15);
+  expect(core.interaction.z).toBeLessThan(-1);
+  expect(core.interaction.z).toBeGreaterThan(-21);
+  for(const site of [core,...others]){
+   const {x,z}=site.position;
+   expect(site.solid.center).toMatchObject({x,z});
+   for(const other of others)if(other!==site)expect(Math.hypot(x-other.position.x,z-other.position.z)).toBeGreaterThan(8);
+  }
+ });
  it("preserves every actual survivor spawn capsule",()=>{
   const map={...PG_MAP,solids:[...PG_MAP.solids,...sites.map(site=>site.solid)]};
   for(const [i,spawn]of PG_ZOMBIE_SURVIVOR_SPAWNS.entries())expect(pgCapsuleClear(spawn,PG_BALANCE.height,map),`survivor ${i+1}`).toBe(true);

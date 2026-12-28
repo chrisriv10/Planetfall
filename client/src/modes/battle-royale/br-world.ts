@@ -89,7 +89,7 @@ import { buildBrRoofServiceUnits, createBrRoofServiceGeometry, type BrRoofServic
 import { buildFoundryInterior } from "./br-foundry-interior";
 import { buildConnectiveClusters, type ConnectiveClusterPart } from "./br-connective-clusters";
 import { buildBrCorridorGroves, type BrCorridorGrovePart } from "./br-corridor-groves";
-import { buildBrIslandDeckGeometry } from "./br-island-deck";
+import { buildBrIslandDeckGeometry, buildBrIslandHull } from "./br-island-deck";
 import { buildBrTerraceDetails, type BrTerraceDetailPart } from "./br-terrace-details";
 import { buildBrRaisedDeckDetails, type BrRaisedDeckPart } from "./br-raised-deck-details";
 import { buildBrAuthoredDistrictProps, type BrDistrictPropPart } from "./br-authored-district-props";
@@ -371,15 +371,11 @@ export class BrWorldRenderer {
   }
 
   private buildSurface(): void {
-    const shape = new THREE.Shape();
-    BR_ISLAND_OUTLINE.forEach(([x, z], index) => index ? shape.lineTo(x, z) : shape.moveTo(x, z));
-    shape.closePath();
     const shell = new THREE.Mesh(
-      this.geometry(new THREE.ExtrudeGeometry(shape, { depth: 22, bevelEnabled: true, bevelSize: 4.6, bevelThickness: 3, bevelSegments: 3 })),
+      this.geometry(buildBrIslandHull()),
       this.materials.get("paintedMetal")
     );
-    shell.rotation.x = Math.PI / 2;
-    shell.position.y = -3;
+    shell.name = "island-hull";
     shell.receiveShadow = true;
     shell.userData.cameraCollision = true;
     this.root.add(shell);
@@ -655,7 +651,9 @@ export class BrWorldRenderer {
         // the district group supplies its fixed world elevation. Gameplay,
         // collision and loot continue using the real elevated structure.
         const visualStructure:BrStructure={...structure,position:{...structure.position,y:0}};
-        for (const part of buildBrRoofServiceUnits(visualStructure)) {
+        // Service housings have no collision. On playable roofs the low-profile
+        // socket-aware kit below owns the surface, including the landing approach.
+        for (const part of structure.roofAccess ? [] : buildBrRoofServiceUnits(visualStructure)) {
           const batch = roofServices.get(part.family) ?? [];
           batch.push({
             position: position(part.position.x, part.position.y + structure.position.y - poi.position.y, part.position.z),
@@ -1056,7 +1054,7 @@ export class BrWorldRenderer {
     }
     // Broad generic balconies cut through upper windows and had no matching
     // playable slab. Authored facade shade cassettes provide supported detail.
-    if(structure.id!=="crash-fuselage"&&(structure.archetype==="utility"||structure.archetype==="lab")){
+    if(!structure.roofAccess&&structure.id!=="crash-fuselage"&&(structure.archetype==="utility"||structure.archetype==="lab")){
       roofUnits.push({position:position(x,height+3.2,z),scale:position(.35,5.2,.35)});
       trims.push({position:position(x,height+5.9,z),scale:position(3.5,.18,.18)});
     }else if(structure.archetype==="greenhouse"){
@@ -1112,10 +1110,14 @@ export class BrWorldRenderer {
       glass.push({ position: position(backX, Math.min(5.2, height * .48), backZ), scale: facadeScale(facadeSpan * .72, facadeHeight * .7, .28) });
       // The measured doorway awning owns entrance shading; the old two
       // fractionally placed shelves pierced the mall's front glazing.
+      // The former clerestory intersected the food court roof pickup and
+      // completely enclosed the third-person camera on landing.
+      if (structure.roofAccess) return;
       massing.push({ position: position(x, height + 1.4, z), scale: position(width * .55, 2.8, depth * .5) });
       glass.push({ position: position(x, height + 2.65, z), scale: position(width * .34, 1.7, depth * .3) });
       accents.push({ position: position(x, height + 3.65, z), scale: position(width * .42, .35, depth * .38) });
     } else if (structure.archetype === "industrial" || structure.archetype === "utility") {
+      if (structure.roofAccess) return;
       for (const side of [-1, 1]) {
         machinery.push({ position: position(x + side * width * .28, height + 2.1, z), scale: position(1.35, 4.2, 1.35) });
         accents.push({ position: position(x + side * width * .28, height + 4.25, z), scale: position(1.7, .34, 1.7) });
@@ -1126,7 +1128,6 @@ export class BrWorldRenderer {
       // Roof access remains open; details hug the perimeter instead of creating
       // misleading collision-free masses in the combat lane.
       for (const side of [-1, 1]) {
-        if (!["warehouse", "hangar"].includes(structure.archetype)) roofUnits.push({ position: position(x + side * width * .34, height + .52, z + depth * .31), scale: position(width * .14, 1.04, depth * .18) });
         railings.push({ position: position(x + side * width * .42, height + .72, z), scale: position(.12, .14, depth * .72) });
       }
     }

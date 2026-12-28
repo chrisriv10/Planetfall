@@ -1,3 +1,5 @@
+import {addExchangeArt} from "./pg-exchange-art";
+import {createPgRouteArt} from "./pg-route-art";
 import { PG_INTERIORS } from "@planetfall/shared";
 import { buildFurniture } from "../../interiors/installed-furniture";
 import {PG_DISTRICT_PALETTE as P} from "./pg-district-palette";
@@ -16,6 +18,7 @@ type Box = readonly [number, number, number, number, number, number];
  * distant station scenery is outside the arena and never implies playable cover. */
 export class PgWorldRenderer {
   readonly root = new THREE.Group();
+  readonly routes:ReturnType<typeof createPgRouteArt>;
   private readonly detail = new THREE.Group();
   private readonly skyline = new THREE.Group();
   private readonly geometry = new THREE.BoxGeometry(1, 1, 1);
@@ -37,9 +40,11 @@ export class PgWorldRenderer {
     };
     const deck = material(P.deck), west = material(P.west), east = material(P.east);
     const ivory = material(P.ivory), trim = material(P.trim), garden = material(P.garden), maintenance=material(P.maintenance);
-    const solarPaving=material(P.solarPaving),voidPaving=material(P.voidPaving),hydroPaving=material(P.hydroPaving),servicePaving=material(P.servicePaving),plazaPaving=material(P.plazaPaving);
+    const solarPaving=material(P.solarPaving),paving=material(0xffffff),plazaPaving=material(P.plazaPaving);
     const cyan = material(P.cyan, 1.15), amber = material(P.amber, 1), violet = material(P.violet, 1);
     const glass = material(P.glass, .16), runPanel=material(P.runPanel,.025);
+    this.routes=createPgRouteArt({shell:east,porcelain:ivory,frame:trim,inset:runPanel,cyan,amber});
+    this.root.add(this.routes.root);
     const soil=material(P.soil),leaf=material(P.leaf);
     // Restrained baked fill for shaded porcelain ceilings. A shared material
     // keeps the rooms readable without extra lights or changing outdoor walls.
@@ -49,7 +54,15 @@ export class PgWorldRenderer {
     deck.roughness=.93;deck.metalness=.08;ivory.roughness=.57;garden.roughness=.86;
     this.neighborhood=createPgEnvironmentBuilder({ivory,soffit,frame:west,dark:trim,glass,soil,leaf,cyan,amber,violet,paving:plazaPaving});
     buildPgNeighborhoodArchitecture(this.neighborhood.context);buildPgNeighborhoodStreets(this.neighborhood.context);this.neighborhood.finish();this.root.add(this.neighborhood.root,this.orbital.root);
+    // Group flush trim by material. Keep LOD children, physical bodies and
+    // independently inspected fittings in separate batches.
+    const finishes=new Set(["gallery-reveal","cover-base","cover-corner","cover-recess","plant-bed","entrance-threshold","contact-footprint","deck-joints","foundation","gallery-edge","machine-status","planter-light","entrance-status","foundation-lights","cover-shoulder","route-inlay","wayfinding-edge"]);
+    const pavingTints: number[] = [];
     const add = (key: string, mat: THREE.Material, b: Box, parent = this.root) => {
+      // District pads and connecting strips use the same static paving finish,
+      // visibility and shadow settings, so they can share one instance batch.
+      if(key==="connector-paving")key="district-paving";
+      if(parent===this.root&&finishes.has(key))key="station-finish";
       key = `${key}:${mat.uuid}`;
       let batch = this.batches.get(key);
       if (!batch) { batch = { material: mat, boxes: [], parent }; this.batches.set(key, batch); }
@@ -66,20 +79,37 @@ export class PgWorldRenderer {
       this.root.add(group);
     }
     for (const s of PG_MAP.solids) {
-      if(s.id.startsWith("installed/"))continue;
+      if(s.id.startsWith("installed/")||s.id.startsWith("station/"))continue;
       const c = s.center, h = s.half;
       if (s.id === "center-relay-canopy") {
         this.relayCanopy=createPgRelayCanopyArt(s);
         this.root.add(this.relayCanopy.root);
         continue;
       }
-      const color = s.kind === "tree"?soil:s.kind === "landscape"?garden:s.kind === "structure"?trim:s.kind === "rail" ? ivory : s.id.startsWith("maintenance-") ? maintenance : s.kind === "wall-run" || s.kind === "planter" ? garden : s.kind === "habitat" ? c.x < 0 ? west : east : s.kind === "transit" ? ivory : deck;
+      // Shared kit silhouettes need value contrast from the blue ground deck.
+      const color = s.id.startsWith("colony/")?(
+        s.id.includes("exchange-beacon")?glass:
+        s.id.includes("exchange-crown")?ivory:
+        s.id.includes("exchange-")?west:
+        s.kind==="stair"?maintenance:
+        s.kind==="floor"?(s.id.includes("arrivals")||s.id.includes("west")?solarPaving:east):
+        s.kind==="habitat"?(c.x<0?west:east):ivory
+      ):s.kind === "tree"?soil:s.kind === "landscape"?garden:s.kind === "structure"?trim:s.kind === "rail" ? ivory : s.id.startsWith("maintenance-") ? maintenance : s.kind === "wall-run" || s.kind === "planter" ? garden : s.kind === "habitat" ? c.x < 0 ? west : east : s.kind === "transit" ? ivory : deck;
       if(s.kind==="rail"){
         const rail=pgPerimeterRailArt(s),palette={trim,deck,ivory,amber};add(`body-${color.uuid}`,color,rail.body);
         for(const detail of rail.details)add(detail.key,palette[detail.material],detail.box);
         continue;
       }
       add(`body-${color.uuid}`, color, [c.x,c.y,c.z,h.x*2,h.y*2,h.z*2]);
+      if(s.id.startsWith("colony/")){
+        const finishes={trim,cyan,amber,ivory,violet,deck};
+        addExchangeArt(s,(_key,finish,b)=>add("concourse-"+finish,finishes[finish],b));
+        if(s.kind==="stair"){
+          const direction=/west-flight|dispatch-stair/.test(s.id)?1:-1;
+          add("concourse-tread",direction>0?amber:cyan,[c.x,c.y+h.y+.008,c.z+direction*(h.z-.07),h.x*2-.14,.012,.075]);
+        }
+        if(s.kind!=="floor"&&s.kind!=="habitat")continue;
+      }
       if (s.id === "orbital-deck"||s.id==="service-run-east"||s.id.startsWith("nova-")||s.id.startsWith("ion-")||s.id.startsWith("center-relay-")||s.id.startsWith("garden-bed-")||s.id==="transit-ticket-bank") continue;
       if ((s.kind === "habitat" || s.kind === "wall-run") && !PG_AUTHORED_FACADE_IDS.has(s.id)) {
         const wide = h.x > h.z, length = wide ? h.x * 2 : h.z * 2;
@@ -187,15 +217,15 @@ export class PgWorldRenderer {
     }
     // Embedded district paving: continuous authored routes connect the three
     // interior identities rather than isolated islands of decorative scatter.
-    for(const [mat,x,z,sx,sz]of [[solarPaving,-25,-11,20,20],[voidPaving,27,17,16,20],[hydroPaving,-3,-26,34,7],[servicePaving,-2,25,10,8],[plazaPaving,0,0,24,18]]as const)
-      add("district-paving",mat,[x,.002,z,sx,.003,sz]);
-    for(const [mat,x,z,sx,sz]of [[solarPaving,-24,5,22,3],[voidPaving,24,-8,22,3],[hydroPaving,-25,-26,12,2],[hydroPaving,21,-26,17,2],[servicePaving,-2,18,18,2],[servicePaving,7,24,4,2]]as const)
-      add("connector-paving",mat,[x,.002,z,sx,.003,sz]);
+    for(const [tint,x,z,sx,sz]of [[P.solarPaving,-25,-11,20,20],[P.voidPaving,27,17,16,20],[P.hydroPaving,-3,-26,34,7],[P.servicePaving,-2,25,10,8],[P.plazaPaving,0,0,24,18]]as const)
+      { pavingTints.push(tint); add("district-paving",paving,[x,.002,z,sx,.003,sz]); }
+    for(const [tint,x,z,sx,sz]of [[P.solarPaving,-24,5,22,3],[P.voidPaving,24,-8,22,3],[P.hydroPaving,-25,-26,12,2],[P.hydroPaving,21,-26,17,2],[P.servicePaving,-2,18,18,2],[P.servicePaving,7,24,4,2]]as const)
+      { pavingTints.push(tint); add("connector-paving",paving,[x,.002,z,sx,.003,sz]); }
     for(const [x,z,sx,sz]of [[-24,3.6,20,.07],[24,-6.6,20,.07],[-3,-29.1,32,.07],[-2,17.1,18,.07]])
       add("route-inlay",ivory,[x,.009,z,sx,.008,sz]);
     // Contact bands are thin opaque inlays at the base of actual solids, not
     // transparent shadow planes spanning entrances or new walkable obstacles.
-    for(const s of PG_MAP.solids)if(!s.id.startsWith("installed/")&&s.kind!=="floor"&&s.kind!=="stair"&&s.center.y-s.half.y<.05){
+    for(const s of PG_MAP.solids)if(!s.id.startsWith("installed/")&&!s.id.startsWith("station/")&&s.kind!=="floor"&&s.kind!=="stair"&&s.center.y-s.half.y<.05){
       const c=s.center,h=s.half;
       add("contact-footprint",trim,[c.x,.006,c.z,h.x*2+.14,.008,h.z*2+.14]);
     }
@@ -223,6 +253,8 @@ export class PgWorldRenderer {
     for(const [key,batch]of this.batches){
       const mesh=new THREE.InstancedMesh(this.geometry,batch.material,batch.boxes.length),matrix=new THREE.Matrix4();
       batch.boxes.forEach(([x,y,z,sx,sy,sz],i)=>{matrix.makeScale(sx,sy,sz);matrix.setPosition(x,y,z);mesh.setMatrixAt(i,matrix);});
+      // Preserve the district palette without allocating a material for each pavement color.
+      if(batch.material===paving)pavingTints.forEach((tint,i)=>mesh.setColorAt(i,new THREE.Color(tint)));
       mesh.name=key;mesh.receiveShadow=true;mesh.castShadow=key.startsWith("body-");mesh.computeBoundingSphere();batch.parent.add(mesh);
     }
     this.batches.clear();
@@ -245,5 +277,5 @@ export class PgWorldRenderer {
   }
   setQuality(quality:Quality):void {this.detail.visible=quality!=="low";this.skyline.visible=quality!=="low";this.hologram.visible=quality!=="low";this.neighborhood.setQuality(quality);this.orbital.setQuality(quality);this.root.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.castShadow=quality==="high"&&o.name.startsWith("body-");});}
   update(time:number):void {if(Number.isFinite(time))this.hologram.rotation.y=time*.00016;this.orbital.update(time);}
-  dispose():void {if(this.disposed)return;this.disposed=true;this.neighborhood.dispose();this.orbital.dispose();this.relayCanopy?.dispose();for(const resource of this.resources)resource.dispose();this.resources.clear();this.root.clear();}
+  dispose():void {if(this.disposed)return;this.disposed=true;this.routes.dispose();this.neighborhood.dispose();this.orbital.dispose();this.relayCanopy?.dispose();for(const resource of this.resources)resource.dispose();this.resources.clear();this.root.clear();}
 }

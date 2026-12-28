@@ -3,6 +3,35 @@ import {BR_STRUCTURES,BR_MAP_BLOCKS,BR_BALANCE,stepBrMovement,type BrMotionState
 import {BrPhysicsWorld} from './br-physics.js';
 import {BrPredictionPhysics} from '../../../../client/src/modes/battle-royale/br-physics.js';
 
+it("turns past the Transfer Control guard both ways without catching on the divider",()=>{
+ const physics=new BrPhysicsWorld(),prediction=new BrPredictionPhysics();
+ try{
+  const guard=BR_MAP_BLOCKS.find(b=>b.id==="installed/transfer-control/0/guard-1")!;
+  const south=BR_MAP_BLOCKS.find(b=>b.id==="transfer-control-south")!;
+  const ramp=BR_MAP_BLOCKS.find(b=>b.id==="transfer-control-stairs-1")!;
+  const edge=south.position.z+south.size.z/2,tip=guard.position.z-guard.size.z/2;
+  const z=(tip+edge)/2,x=ramp.position.x;
+  expect(tip-edge).toBeGreaterThan(2*BR_BALANCE.playerRadius+.25);
+  const path=[[x,z+2],[x,z],[x-4,z],[x-4,z+3]];
+  const landing=BR_MAP_BLOCKS.find(b=>b.id==="transfer-control-deck-1-landing")!;
+  let feet={x,y:landing.position.y+.21,z:z+2};
+  for(const [tx,tz] of [...path.slice(1),...path.slice(0,-1).reverse()]){
+   for(let i=0;i<80;i++){
+    const dx=tx-feet.x,dz=tz-feet.z,d=Math.hypot(dx,dz);
+    if(d<.04)break;
+    const scale=Math.min(1,.1/d),input={x:dx*scale,y:-.1,z:dz*scale};
+    const a=physics.move("transfer-turn",feet,input,false),b=prediction.move(feet,input,false);
+    expect(a.movement.x).toBeCloseTo(b.movement.x,4);
+    expect(a.movement.z).toBeCloseTo(b.movement.z,4);
+    expect(a.movement.y).toBeCloseTo(b.movement.y,4);
+    feet={x:feet.x+a.movement.x,y:feet.y+a.movement.y,z:feet.z+a.movement.z};
+    expect(feet.y).toBeGreaterThan(landing.position.y-.8);
+   }
+   expect(Math.hypot(tx-feet.x,tz-feet.z)).toBeLessThan(.04);
+  }
+ }finally{physics.dispose();prediction.dispose();}
+});
+
 it('walks every interior stair flight continuously in both directions with supported landings and prediction parity',()=>{
  const physics=new BrPhysicsWorld(),prediction=new BrPredictionPhysics();let flights=0;
  try{

@@ -2,13 +2,18 @@ import * as THREE from "three";
 
 export interface PgWeaponFinishDescriptor {
   id:string;body:string;inset:string;accent:string;metalness:number;roughness:number;
-  pattern:"brushed"|"ceramic"|"circuit"|"starfield"|"glass"|"champion";
+  pattern:"brushed"|"ceramic"|"circuit"|"starfield"|"glass"|"champion"|"chevron";
 }
 type Channel="body"|"inset"|"accent";
 type Subject={mesh:THREE.Mesh;original:THREE.MeshStandardMaterial;channel:Channel;patterned:boolean;local?:THREE.MeshStandardMaterial};
 
 function channelFor(mesh:THREE.Mesh,root:THREE.Group):Channel|null{
   const name=mesh.name;
+  // Original primary receivers use named shell parts rather than the older
+  // unnamed BR shells. Keep grips, sights and emitting elements untouched.
+  if(/^(?:tandem|manta|anchor)-(?:receiver|fork-receiver|sweeper-cheek|jacket-spine)$/.test(name))return "body";
+  if(/^(?:tandem|manta|anchor)-(?:shoulder-stock|lower-frame|barrel-jacket)$/.test(name))return "inset";
+  if(/^(?:tandem|manta|anchor)-(?:emitter-rim|fork-forward-bridge|shroud-bridge|feed-lug|jacket-collar)$/.test(name))return "accent";
   if(!name && mesh.parent===root){
     // Unnamed canonical barrel/receiver shells sit on the action centerline.
     // Above it are sight mounts; below it are the unpainted pistol grips.
@@ -27,6 +32,7 @@ function fillPattern(data:Uint8Array,pattern:PgWeaponFinishDescriptor["pattern"]
     const grain=((x*71+y*157+x*y*17)>>>0)%29;
     let shade:number;
     switch(pattern){
+      case "chevron":shade=(y+Math.abs(x-16))%16<7?65:255;break;
       case "brushed":shade=226+((y*19)%22)+grain/5;break;
       case "ceramic":shade=(x+y)%16===0?226:245+grain/5;break;
       case "circuit":shade=(y%16===4 && x%16<10)||(x%16===9 && y%16>=4 && y%16<11)||(y%16===10&&x%16>=9)?207:246;break;

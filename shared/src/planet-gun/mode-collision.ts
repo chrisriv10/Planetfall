@@ -1,3 +1,5 @@
+import {PG_ROUTE_KITS} from "./routes.js";
+import type {PgModeId} from "./modes.js";
 import type {Vec3} from "../index.js";
 import {PG_BALANCE as B} from "./balance.js";
 import {PG_MAP} from "./map.js";
@@ -7,7 +9,7 @@ import type {PgMap,PgSolid} from "./types.js";
 
 export interface PgDynamicPanel {id:string;solid:PgSolid;hp:number;maxHp:number;reinforced:boolean;active:boolean;revision:number;}
 /** Complete room-local state, including inactive panels so destruction is replayable. */
-export interface PgCollisionSnapshot {revision:number;topologyRevision?:number;panels:PgDynamicPanel[];}
+export interface PgCollisionSnapshot {layout?:PgModeId;revision:number;topologyRevision?:number;panels:PgDynamicPanel[];}
 export interface PgPanelSocket {id:string;compound:"west"|"east"|"maintenance";solid:PgSolid;approaches:readonly [Vec3,Vec3];}
 const panel=(id:string,compound:PgPanelSocket["compound"],x:number,z:number,hx:number,hz:number,axis:"x"|"z"):PgPanelSocket=>({
  id,compound,solid:{id:`panel-${id}`,kind:"structure",center:{x,y:1.4,z},half:{x:hx,y:1.4,z:hz},mantle:false},
@@ -26,7 +28,7 @@ export const PG_PANEL_SOCKETS:readonly PgPanelSocket[]=[
  panel("maintenance-back","maintenance",-2,29,1,.18,"z"),
 ];
 const copySolid=(solid:PgSolid):PgSolid=>({...solid,center:{...solid.center},half:{...solid.half},...(solid.wallRunFaces?{wallRunFaces:[...solid.wallRunFaces]}:{})});
-export function pgCloneCollisionSnapshot(snapshot:PgCollisionSnapshot):PgCollisionSnapshot{return {revision:snapshot.revision,...(snapshot.topologyRevision!==undefined?{topologyRevision:snapshot.topologyRevision}:{}),panels:snapshot.panels.map(p=>({...p,solid:copySolid(p.solid)}))};}
+export function pgCloneCollisionSnapshot(snapshot:PgCollisionSnapshot):PgCollisionSnapshot{return {...(snapshot.layout?{layout:snapshot.layout}:{}),revision:snapshot.revision,...(snapshot.topologyRevision!==undefined?{topologyRevision:snapshot.topologyRevision}:{}),panels:snapshot.panels.map(p=>({...p,solid:copySolid(p.solid)}))};}
 export function pgCreateCollisionSnapshot(active=true):PgCollisionSnapshot{return {revision:0,panels:PG_PANEL_SOCKETS.map(socket=>({id:socket.id,solid:copySolid(socket.solid),hp:100,maxHp:100,reinforced:false,active,revision:0}))};}
 
 /** Returns true when no solid intersects the open segment between the points. */
@@ -39,7 +41,11 @@ export function pgHasLineOfSight(from:Vec3,to:Vec3,map:PgMap=PG_MAP):boolean {
 /** Merges additive panel geometry, never replacing or mutating a base-map solid. */
 export function pgCollisionMap(snapshot:PgCollisionSnapshot,base:PgMap=PG_MAP,options:{navigation?:boolean}={}):PgMap {
  const ids=new Set(base.solids.map(s=>s.id));
- const panels=snapshot.panels.filter(p=>p.active).map(p=>{
+ // Resolve the immutable kit from one mode id. Do not send per-frame solids
+ // or represent permanent cover as damageable panels.
+ const kit=snapshot.layout?PG_ROUTE_KITS[snapshot.layout]:[];
+ const blockers=[...kit.map(solid=>({id:solid.id,solid,active:true})),...snapshot.panels];
+ const panels=blockers.filter(p=>p.active).map(p=>{
   if(ids.has(p.solid.id))throw new Error(`Duplicate PlanetGun collision solid: ${p.solid.id}`);
   ids.add(p.solid.id);return copySolid(p.solid);
  });
@@ -53,7 +59,7 @@ export function pgCollisionMap(snapshot:PgCollisionSnapshot,base:PgMap=PG_MAP,op
   const target=nodes.get(link.to);
   return link.kind!=="walk"||!target||pgHasLineOfSight({...node.position,y:node.position.y+1},{...target.position,y:target.position.y+1},padded);
  })}));
- map.navigation=pgAddGroundPanelBypasses(map,map.solids,snapshot.panels);
+ map.navigation=pgAddGroundPanelBypasses(map,map.solids,blockers);
  return map;
 }
 
@@ -71,3 +77,7 @@ export function pgAcceptCollisionSnapshot(current:PgCollisionSnapshot|null,incom
  }
  return pgCloneCollisionSnapshot(incoming);
 }
+
+// Deathmatch has no mode snapshot. Clients and the authority must still use the
+// permanent Deathmatch kit, including shot occlusion and bot pathing.
+export const PG_DEATHMATCH_MAP=pgCollisionMap({layout:"deathmatch",revision:0,panels:[]});

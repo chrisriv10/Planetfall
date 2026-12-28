@@ -3,11 +3,14 @@ import type {PgPresentationWeapon} from "./pg-reload-art";
 import type {PgWeaponArtResources} from "./pg-weapon-presentation";
 
 // Center of each original rigid action or moving slide, in canonical weapon space.
-const ACTION:Record<PgPresentationWeapon,{z:number;color:number}>={
+const ACTION:Record<PgPresentationWeapon,{z:number;color:number;name?:string}>={
   pulse:{z:-.50,color:0x8399aa},nova:{z:-.40,color:0x83939c},
   photon:{z:-.50,color:0x9c9690},quasar:{z:-.45,color:0x80909e},
   rail:{z:-.68,color:0x8197aa},helix:{z:-.38,color:0x859890},
   arc:{z:-.45,color:0x798f9e},prism:{z:-.30,color:0x81979b},
+  tandem:{z:-.46,color:0x879eae,name:"tandem-receiver"},
+  manta:{z:-.46,color:0x9b8b9c,name:"manta-receiver"},
+  anchor:{z:-.46,color:0x9d988e,name:"anchor-receiver"},
   comet:{z:-.34,color:0xb1a294},orbit:{z:-.32,color:0x8c9ca7},
 };
 
@@ -16,7 +19,7 @@ const ACTION:Record<PgPresentationWeapon,{z:number;color:number}>={
 export function fitPgReceiverCasting(model:THREE.Group,weapon:PgPresentationWeapon,geometry:THREE.BufferGeometry,
   ownMaterial:<T extends THREE.Material>(m:T)=>T){
   const recipe=ACTION[weapon];
-  const action=model.children.find(o=>o instanceof THREE.Mesh && o.position.x===0 &&
+  const action=recipe.name?model.getObjectByName(recipe.name):model.children.find(o=>o instanceof THREE.Mesh && o.position.x===0 &&
     Math.abs(o.position.z-recipe.z)<1e-6 && o.position.y>=0 && o.position.y<.1 && o.scale.x>=.18);
   if(!(action instanceof THREE.Mesh))return;
   action.geometry=geometry;

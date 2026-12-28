@@ -8,6 +8,7 @@ import {isAbsolute,resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import {PlayerProfiles} from "./player-profiles.js";
 import {ProfileDatabase} from "./profile-database.js";
+import {PilotSocial} from "./pilot-social.js";
 import type { ClientToServerEvents, ServerToClientEvents } from "@planetfall/shared";
 import {installAccounts} from "./accounts.js";
 import type {AccountProvider} from "./account-provider.js";
@@ -110,6 +111,9 @@ export async function createPlanetfallServer(options: ServerOptions = {}) {
   try {
     for(const key of claimed)profiles.holdGuest(key);
     if(provider&&accountOrigin&&persisted) {
+      if(options.testAccounts&&!isProduction&&process.env.PLANETFALL_LOCAL_SOCIAL==="1"&&(host==="127.0.0.1"||host==="localhost"||host==="::1")){
+        manager.localSocial=new PilotSocial(options.testAccounts.connection);
+      }
       stopAccounts=installAccounts({app,io,manager,profiles,database:persisted.database,provider,origin:accountOrigin,gatewaySecret});
     } else {
       app.post("/api/account/session",(_request,response)=>response.set("Cache-Control","private, no-store").json({state:"disabled"}));

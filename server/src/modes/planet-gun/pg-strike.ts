@@ -40,6 +40,7 @@ export class PgStrike implements PgModeRuntime {
  private spawnPosition(p:PgPlayer):Vec3 {return PG_MAP.spawns.filter(s=>s.team===p.team).sort((a,b)=>pgModeDistance(a.position,p.position)-pgModeDistance(b.position,p.position))[0]?.position??p.position;}
  private inBuyZone(p:PgPlayer){return PG_MAP.spawns.some(s=>s.team===p.team&&pgModeDistance(s.position,p.position)<5);}
  private round(now:number,initial=false):void {
+  this.ctx.beginSpawnBatch?.();
   this.subphase="buy";this.deadline=now+BUY_MS;this.holds.clear();this.flashes.clear();this.effects=[];this.drops=[];this.charge={carrierId:null,position:null,site:null,detonatesAt:0};this.ctx.world.reset([],now);
   // Survivors retain purchased weapons, armor and unspent utilities. Every new
   // round refills magazines/reserves from the canonical profile, without modules.
@@ -142,7 +143,7 @@ export class PgStrike implements PgModeRuntime {
    this.holds.set(p.id,{targetId:a.targetId,startedAt:now,lastAt:now,position:{...p.position},damageAt:p.lastDamageAt,durationMs});this.state(p).interaction={targetId:a.targetId,startedAt:now,durationMs};return pgModeOk();
   }
   if(a.kind==="pickup")return this.pickup(p,a.entityId);
-  if(a.kind==="ability")return this.utility(p,a.slot,a.position,now);
+  if(a.kind==="ability"&&a.slot!==3)return this.utility(p,a.slot,a.position,now);
   return pgModeError("Action unavailable in PlanetStrike");
  }
  private buy(p:PgPlayer,item:string,now:number){

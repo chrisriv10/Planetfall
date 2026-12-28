@@ -136,7 +136,10 @@ export function createPgZombieArsenalArt(site: Site) {
     let id:Primary|null=null;
     if(revealing) {
       const elapsed=Math.max(0,Math.min(PG_ZOMBIE_ARSENAL_REVEAL_MS,time-state.revealAt+PG_ZOMBIE_ARSENAL_REVEAL_MS));
-      const frame=reducedMotion?0:Math.floor(elapsed/(quality==="low"?460:250));
+      // Fit every primary into one normal reveal as the canonical roster grows.
+      // Low quality retains its slower update cadence and reduced motion holds still.
+      const interval=quality==="low"?460:Math.min(250,PG_ZOMBIE_ARSENAL_REVEAL_MS/PG_PRIMARY_WEAPONS.length);
+      const frame=reducedMotion?0:Math.floor(elapsed/interval);
       id=PG_PRIMARY_WEAPONS[frame%PG_PRIMARY_WEAPONS.length];
       holo.color.setHex(frame%2===0?0x70eaff:0xc399ff);
     } else if(ready && PG_PRIMARY_WEAPONS.includes(state.weaponId as Primary)) id=state.weaponId as Primary;

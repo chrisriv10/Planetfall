@@ -11,6 +11,9 @@ export const PG_WEAPON_RESPONSE_PROFILES:Record<PgPresentationWeapon,{rate:numbe
   helix:{rate:35,travel:.032,rise:.058,lateral:.003},
   arc:{rate:28,travel:.032,rise:.074,lateral:.0035},
   prism:{rate:40,travel:.006,rise:.012,lateral:.0006},
+  tandem:{rate:34,travel:.028,rise:.052,lateral:.002},
+  manta:{rate:28,travel:.04,rise:.078,lateral:.003},
+  anchor:{rate:30,travel:.037,rise:.067,lateral:.003},
   orbit:{rate:38,travel:.019,rise:.052,lateral:.003}
 };
 interface Spring {position:number;velocity:number}

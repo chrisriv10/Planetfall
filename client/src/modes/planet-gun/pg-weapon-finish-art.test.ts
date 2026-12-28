@@ -10,7 +10,7 @@ function meshes(root:THREE.Group){
   const parts:THREE.Mesh[]=[];root.traverse(n=>{if(n instanceof THREE.Mesh)parts.push(n);});return parts;
 }
 describe("cosmetic weapon finishes",()=>{
-  it("paints all ten real models locally, preserves sights, energy and gloves, and restores exact references",()=>{
+  it("paints every canonical model locally, preserves sights, energy and gloves, and restores exact references",()=>{
     const owner=createPgPreviewModels();
     for(const id of Object.keys(PG_WEAPONS) as PgWeaponId[]){
       const model=owner.get(id).root,glove=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshStandardMaterial());
@@ -33,7 +33,7 @@ describe("cosmetic weapon finishes",()=>{
     }
     owner.dispose();
   });
-  it("reuses a single patterned swatch across six motifs and coexists with independently owned overcharge",()=>{
+  it("reuses a single patterned swatch across seven motifs and coexists with independently owned overcharge",()=>{
     const owner=createPgPreviewModels(),model=owner.get("pulse").root,parts=meshes(model);
     const overcharge=createPgOverchargeFinish(model,"pulse");overcharge.setTier(2);
     const energy=model.getObjectByName("cell-energy-window") as THREE.Mesh,oc=energy.material;
@@ -41,12 +41,12 @@ describe("cosmetic weapon finishes",()=>{
     const coated=parts.find(p=>(p.material as THREE.MeshStandardMaterial).map instanceof THREE.DataTexture)!;
     const mat=coated.material as THREE.MeshStandardMaterial,swatch=mat.map as THREE.DataTexture;
     const fingerprints=new Set<string>();
-    for(const pattern of ["brushed","ceramic","circuit","starfield","glass","champion"] as const){
+    for(const pattern of ["brushed","ceramic","circuit","starfield","glass","champion","chevron"] as const){
       art.setFinish({...sample,pattern});
       expect(coated.material).toBe(mat);expect(mat.map).toBe(swatch);expect(mat.transparent).toBe(false);
       expect(energy.material).toBe(oc);fingerprints.add(Array.from(swatch.image.data as Uint8Array).join(","));
     }
-    expect(fingerprints.size).toBe(6);
+    expect(fingerprints.size).toBe(7);
     const release=vi.spyOn(swatch,"dispose"),releaseMat=vi.spyOn(mat,"dispose");
     const override=new THREE.MeshStandardMaterial();coated.material=override;
     art.dispose();art.dispose();expect(coated.material).toBe(override);expect(release).toHaveBeenCalledOnce();expect(releaseMat).toHaveBeenCalledOnce();expect(energy.material).toBe(oc);

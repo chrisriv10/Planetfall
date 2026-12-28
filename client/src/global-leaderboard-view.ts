@@ -101,7 +101,7 @@ export function createGlobalLeaderboardView(callbacks: GlobalLeaderboardViewCall
     if (!edited || data.publicName !== publishedName) { input.value = data.publicName ?? input.value; edited = false; }
     publishedName = data.publicName;
     privacy.textContent = publishedName ? "Your pilot name and lifetime XP are public. Removing your listing keeps your earned progress."
-      : "Your profile is not publicly listed. Publishing is optional.";
+      : "Your profile is not publicly listed.";
     saveStatus.textContent = ""; refreshControls();
   }
   function error(message: string) {

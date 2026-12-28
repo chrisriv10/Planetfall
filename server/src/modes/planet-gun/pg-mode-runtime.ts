@@ -6,7 +6,8 @@ export interface PgModeContext {
  selections?:ReadonlyMap<string,string>;
  selectedLoadouts?:ReadonlyMap<string,PgLoadout>;
  emitShot?:(shot:PgShot)=>void;
- respawn:(player:PgPlayer,now:number,loadout?:PgLoadout,position?:Vec3)=>void;
+ beginSpawnBatch?:()=>void;
+ respawn:(player:PgPlayer,now:number,loadout?:PgLoadout,position?:Vec3)=>void|boolean;
  damage:(target:PgPlayer,attacker:PgPlayer|null,amount:number,now:number)=>number;
  finish:(winner:PgTeam|null)=>void;
 }

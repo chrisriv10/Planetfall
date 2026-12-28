@@ -25,12 +25,20 @@ it("preserves folding-stock openings, visible striker faces and replaceable opti
   }finally{models.dispose();}
 });
 
-it("fits one existing action on each of the ten weapons without moving any model parts",()=>{
+it("fits one existing action on each of the thirteen weapons without moving any model parts",()=>{
   const models=createPgPreviewModels(),casting=createPgReceiverCastingGeometry(),materials:THREE.Material[]=[];
   try{
+    expect(Object.keys(PG_PREVIEW_MODELS)).toHaveLength(13);
     for(const id of Object.keys(PG_PREVIEW_MODELS) as PgWeaponId[]){
       const {root}=models.get(id);
       const parts:THREE.Object3D[]=[];root.traverse(o=>parts.push(o));
+      // Preview construction must already apply the authored casting, before
+      // the second fit below verifies that replacing it preserves transforms.
+      const castings=parts.filter((o):o is THREE.Mesh=>o instanceof THREE.Mesh &&
+        o.geometry.getAttribute("position").count===casting.getAttribute("position").count &&
+        Array.from(o.geometry.getAttribute("position").array).every((v,i)=>v===casting.getAttribute("position").array[i]));
+      expect(castings,id).toHaveLength(1);
+      if(id==="tandem"||id==="manta"||id==="anchor")expect(castings[0].name).toBe(`${id}-receiver`);
       root.updateMatrixWorld(true);
       const transforms=parts.map(o=>o.matrixWorld.clone()),muzzle=root.userData.muzzle.clone();
       fitPgReceiverCasting(root,id,casting,m=>{materials.push(m);return m;});

@@ -1,0 +1,40 @@
+name: Windows release acceptance
+
+on:
+  push:
+    branches: ['release/planetfall-0.4.0']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - run: npm ci
+      - run: npm run desktop:install
+      - run: npm run desktop:test
+      - run: npm run desktop:dist
+      - name: Check the packaged source and Windows installation lifecycle
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        shell: pwsh
+        run: ./desktop/verify-install.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-windows-x64
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            dist-desktop/v0.4.0/*.exe
+            dist-desktop/v0.4.0/SHA256SUMS-v0.4.0.txt

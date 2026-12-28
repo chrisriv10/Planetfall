@@ -12,3 +12,8 @@ describe("mode intent boundary",()=>{
   const position={x:2,y:0,z:5};const result=pgValidateModeAction({kind:"ability",sequence:3,lifeId:1,slot:0,position});position.x=10;expect(result?.kind==="ability"&&result.position?.x).toBe(2);
  });
 });
+
+it("copies only the technique intent, never its outcome",()=>{
+ const intent={kind:"ability",slot:3,sequence:1,lifeId:2,targetId:"ally"};
+ expect(pgValidateModeAction({...intent,damage:900,cooldownMs:0})).toEqual(intent);
+});

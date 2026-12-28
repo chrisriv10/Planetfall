@@ -13,13 +13,15 @@ function lens() {
 }
 afterEach(() => vi.restoreAllMocks());
 describe("canonical weapon inspection", () => {
-  it("frames the complete geometry for all ten stock weapons on an offset camera", () => {
+  it("frames the complete geometry for all thirteen stock weapons on an offset camera", () => {
     const stage = createPgWeaponShowcase(), camera = lens(), p = new THREE.Vector3();
+    expect(Object.keys(PG_WEAPONS)).toHaveLength(13);
     for(const id of Object.keys(PG_WEAPONS) as PgWeaponId[]) {
       stage.setSelection(id); stage.update(camera,region,2,"low",false);
       expect(stage.root.children).toHaveLength(1);
       const model = stage.root.children[0];
-      expect(model.name).toBe('br-weapon-' + (PG_PREVIEW_MODELS[id] ?? 'orbit-sidearm'));
+      const expectedName=PG_PREVIEW_MODELS[id]?'br-weapon-'+PG_PREVIEW_MODELS[id]:id==='orbit'?'br-weapon-orbit-sidearm':'pg-weapon-'+id;
+      expect(model.name).toBe(expectedName);
       expect(model.getObjectByName('pg-' + id + '-power-cell')).toBeDefined();
       stage.root.updateMatrixWorld(true);
       const screen = new THREE.Box2(), screenPoint = new THREE.Vector2();

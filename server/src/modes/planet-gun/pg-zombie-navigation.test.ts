@@ -45,3 +45,36 @@ describe("infected physical navigation",()=>{
  it.each([{x:-32,y:0,z:-16},{x:-16,y:0,z:-16},{x:-31,y:3.5,z:-13}])("reaches the quarantined survivor from $x,$y,$z",from=>{const to={x:-28,y:0,z:-5.25},position=follow(from,to,quarantine().map);expect(Math.hypot(position.x-to.x,position.y-to.y,position.z-to.z),JSON.stringify(position)).toBeLessThan(.65);});
  it.each([{from:{x:-28,y:0,z:-3},to:{x:-25,y:3.5,z:-15}},{from:{x:-25,y:3.5,z:-15},to:{x:-28,y:0,z:-3}},{from:{x:32,y:0,z:4},to:{x:28,y:3.5,z:20}},{from:{x:28,y:3.5,z:20},to:{x:32,y:0,z:4}}])("walks a gallery stair route in either direction: $from -> $to",({from,to})=>{const position=follow(from,to);expect(Math.hypot(position.x-to.x,position.y-to.y,position.z-to.z),JSON.stringify(position)).toBeLessThan(.65);});
 });
+
+it("pursues a survivor supported by the last centimetre of the west gallery tread",()=>{
+ const world=new PgModeWorld();
+ world.reset([],0,"planetzombies");
+ const nav=new PgZombieNavigation(world.map);
+ const edge={x:-28.62787642681901,y:.4,z:-3.205946540092301};
+ const deck={x:-26,y:0,z:-3};
+ expect(nav.reachable(deck,edge)).toBe(true);
+ expect(nav.destination(deck,edge)).toEqual(edge);
+ expect(nav.reachable(edge,deck)).toBe(true);
+});
+
+it.each([
+ [{x:-8,y:0,z:14.2},{x:0,y:4.25,z:1}],
+ [{x:9,y:0,z:-11.2},{x:0,y:4.25,z:1}],
+ [{x:-24.5,y:0,z:19.85},{x:-32,y:3.2,z:28.4}],
+ [{x:24.5,y:0,z:-19.85},{x:32,y:3.2,z:-28.4}],
+])("walks the station flights without jumping or mantling from %o to %o",(from,to)=>{
+ const world=new PgModeWorld();world.reset([],0,"planetzombies");
+ for(const [a,b] of [[from,to],[to,from]]){
+  const p=follow(a,b,world.map);
+  expect(Math.hypot(p.x-b.x,p.y-b.y,p.z-b.z),JSON.stringify({a,b,p})).toBeLessThan(.65);
+ }
+});
+
+it("can reach a dining corner from the aisle without routing through the table",()=>{
+ const world=new PgModeWorld();world.reset([],0,"planetzombies");
+ const nav=new PgZombieNavigation(world.map),corner={x:-18.60772554063455,y:0,z:-6.0281109178445424};
+ const aisle={x:-18,y:0,z:-5};
+ expect(nav.connects(aisle,corner)).toBe(true);
+ expect(nav.connects(corner,aisle)).toBe(true);
+ expect(nav.connects(corner,{x:-20.8,y:0,z:-8})).toBe(false);
+});

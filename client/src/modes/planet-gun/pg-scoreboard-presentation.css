@@ -1,0 +1,45 @@
+/* Scoped to the isolated comparison; existing scoreboard controls keep their IDs. */
+#pg-scoreboard:has(.pg-score-comparison) { width:min(940px,calc(100vw - 32px)); padding:18px; max-height:calc(100dvh - 40px); border-top-width:2px; }
+#pg-scoreboard:has(.pg-score-comparison) > h2 { margin:0 0 14px; font-size:14px; line-height:1.2; letter-spacing:.12em; }
+.pg-score-comparison { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; font-variant-numeric:tabular-nums; }
+.pg-score-comparison:has([data-team="squad"]) { grid-template-columns:1fr; }
+.pg-score-comparison .pg-score-team { min-width:0; background:#091728e8; border:1px solid #93b9dc30; border-radius:6px; overflow:hidden; }
+.pg-score-comparison .pg-score-team-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:0; padding:10px 12px; background:#18283b; border-top:2px solid #ffbd79; font-size:13px; letter-spacing:.05em; color:#ffe0bd; }
+.pg-score-comparison [data-team="void"] > .pg-score-team-heading { border-top-color:#b1a1ff; color:#d8cfff; }
+.pg-score-comparison [data-team="squad"] > .pg-score-team-heading { border-top-color:#83ffe0; color:#b9ffec; }
+.pg-score-comparison .pg-score-team-heading strong { color:#f3f8ff; font-size:15px; letter-spacing:0; white-space:nowrap; }
+#pg-scoreboard .pg-score-comparison table,.pg-score-comparison table { width:100%; border-collapse:collapse; table-layout:fixed; }
+#pg-scoreboard .pg-score-comparison :is(th,td),.pg-score-comparison :is(th,td) { box-sizing:border-box; padding:7px 6px; border-bottom:1px solid #b5d9ff16; font-size:12px; line-height:1.3; text-align:right; color:#eaf2ff; letter-spacing:0; }
+#pg-scoreboard .pg-score-comparison thead th,.pg-score-comparison thead th { color:#9bb4cc; font-size:10px; font-weight:600; height:28px; }
+#pg-scoreboard .pg-score-comparison th:first-child,.pg-score-comparison th:first-child { width:57%; text-align:left; padding-left:12px; }
+.pg-score-comparison:has([data-team="squad"]) th:first-child { width:44% !important; }
+.pg-score-comparison tbody th { font-weight:500; height:44px; }
+.pg-score-name { display:inline-block; max-width:calc(100% - 62px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:middle; }
+.pg-score-badges { display:inline-flex; gap:3px; margin-left:5px; vertical-align:middle; }
+.pg-score-badges small { border:1px solid #b9d4ef38; padding:1px 3px; border-radius:3px; color:#b7cada; font-size:8px; line-height:1.1; }
+.pg-score-character { display:block; color:#9bb4cc; font-size:10px; margin-top:2px; }
+.pg-score-comparison tr[data-local="true"] { background:#83d8ff13; box-shadow:inset 2px 0 #86e7ff; }
+.pg-score-comparison tr[data-local="true"] .pg-score-badges small:first-child { color:#aff5ff; border-color:#83e7ff55; }
+#pg-scoreboard:has(.pg-score-comparison) #pg-scoreboard-close { min-height:44px; margin-top:12px; }
+@media(max-width:740px) {
+  #pg-scoreboard:has(.pg-score-comparison) { padding:12px; width:calc(100vw - 20px); max-height:calc(100dvh - 20px); }
+  .pg-score-comparison { grid-template-columns:1fr; gap:8px; }
+  .pg-score-comparison tbody th { height:34px; }
+  #pg-scoreboard .pg-score-comparison :is(th,td),.pg-score-comparison :is(th,td) { padding-top:5px; padding-bottom:5px; }
+  .pg-score-comparison .pg-score-team-heading { padding:7px 10px; }
+  #pg-scoreboard:has(.pg-score-comparison) > h2 { margin-bottom:10px; }
+}
+
+/* The board owns the overlay while open. Keep the mode HUD below it. */
+#pg-hud:has(#pg-scoreboard:not([hidden])) :is(.pg-mode-hud,.pg-edge-controls,.pg-hud-bottom,.pg-hud-top) {visibility:hidden}
+#pg-scoreboard:has(.pg-score-comparison) { z-index:32;overscroll-behavior:contain;touch-action:pan-y; }
+#pg-scoreboard:has(.pg-score-comparison) #pg-scoreboard-close { position:sticky;bottom:0;z-index:2;background:#112843; }
+@media(max-height:500px) and (min-width:640px) {
+ #pg-scoreboard:has(.pg-score-comparison) {padding:8px;max-height:calc(100dvh - 12px)}
+ #pg-scoreboard:has(.pg-score-comparison)>h2 {margin-bottom:5px}
+ #pg-scoreboard .pg-score-comparison {grid-template-columns:repeat(2,minmax(0,1fr))}
+ #pg-scoreboard .pg-score-comparison :is(th,td) {padding-block:1px;font-size:10px;height:25px}
+ #pg-scoreboard .pg-score-character {display:inline;margin-left:4px;font-size:9px}
+ #pg-scoreboard .pg-score-team-heading {padding:4px}
+ #pg-scoreboard:has(.pg-score-comparison) #pg-scoreboard-close {margin-top:4px}
+}

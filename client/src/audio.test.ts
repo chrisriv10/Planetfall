@@ -52,7 +52,18 @@ describe("licensed game audio integration",()=>{
     audio.prCue("qualify");audio.setPrAmbience(null);
     expect(audio.debugState().oneShotCount).toBeGreaterThan(0);
     await vi.advanceTimersByTimeAsync(250);expect(audio.debugState().loopCount).toBe(0);
-    audio.setPgAmbience(true);expect(audio.debugState().loopCount).toBe(2);audio.setMusicScene("planet-gun");
+    audio.setMusicScene("planet-gun");audio.setPgAmbience(true);
+    const listener={x:0,y:0,z:0};
+    expect(audio.debugState().loopCount).toBe(0);
+    audio.pgForge({x:20,y:0,z:0},listener,0);
+    expect(audio.debugState().loopCount).toBe(0);
+    for(let i=0;i<10;i++)audio.pgForge({x:i%2?2:-2,y:0,z:0},listener,0);
+    expect(audio.debugState().loopCount).toBe(1);
+    audio.pgBeam(true);
+    expect(audio.debugState().loopCount).toBe(2);
+    audio.pgForge(null,listener,0);
+    await vi.advanceTimersByTimeAsync(250);expect(audio.debugState().loopCount).toBe(1);
+    expect(AUDIO_CUES["pr.qualify"].layers[0].pool[0].sample).not.toBe(AUDIO_CUES["match.win"].layers[0].pool[0].sample);
     audio.setMusicScene("menu");await vi.advanceTimersByTimeAsync(250);expect(audio.debugState().loopCount).toBe(0);
   });
   it("has a recorded replacement for all PR state cues and canonical PG identities",()=>{
