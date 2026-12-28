@@ -3,6 +3,10 @@ $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or !$env:RUNNER_TEMP -or !$env:GITHUB_SHA) {
     throw 'An isolated GitHub-hosted Windows runner is required.'
 }
+# Electron's smoke harness creates its isolated profile under os.tmpdir().
+# The runner's default user Temp and RUNNER_TEMP are different directories.
+$env:TEMP = $env:RUNNER_TEMP
+$env:TMP = $env:RUNNER_TEMP
 $version = (Get-Content desktop/package.json -Raw | ConvertFrom-Json).version
 $release = (Resolve-Path "dist-desktop/v$version").Path
 $install = Join-Path $env:RUNNER_TEMP 'PlanetfallInstall'
@@ -25,7 +29,11 @@ function Test-InstalledGame([string]$Journey) {
 }
 function Test-CurrentInstall {
     if (!(Test-Path $exe)) { throw 'Application was not installed' }
-    if ((Get-Item $exe).VersionInfo.ProductVersion -ne $version) { throw 'Unexpected installed version' }
+    # electron-builder uses a four-component Windows product version for the app.
+    $info = (Get-Item -LiteralPath $exe).VersionInfo
+    if ($info.ProductVersion -ne "$version.0" -or $info.FileVersion -ne $version -or $info.ProductName -ne 'Planetfall') {
+        throw "Unexpected installed version: $($info.ProductName) product $($info.ProductVersion), file $($info.FileVersion)"
+    }
     $env:PF_ARCHIVE = Join-Path $install 'resources/app.asar'
     node -e "const a=require('./desktop/node_modules/@electron/asar');const p=JSON.parse(a.extractFile(process.env.PF_ARCHIVE,'package.json'));if(p.planetfallSourceDirty||p.planetfallSourceRevision!==process.env.GITHUB_SHA||p.version!==require('./desktop/package.json').version)throw Error('Packaged revision mismatch')"
     if ($LASTEXITCODE) { throw 'Invalid packaged source revision' }
@@ -38,6 +46,9 @@ function Remove-TestInstallation {
 $sums = Get-Content "$release/SHA256SUMS-v$version.txt"
 foreach ($kind in 'Setup','Portable') {
     $file = "Planetfall-$version-$kind-x64.exe"
+    if ((Get-Item -LiteralPath "$release/$file").VersionInfo.ProductVersion -ne $version) {
+        throw "Unexpected package version for $file"
+    }
     $hash = (Get-FileHash -LiteralPath "$release/$file").Hash
     if ($sums -notcontains "$hash  $file") { throw "Checksum mismatch for $file" }
     Write-Host "$file $hash $((Get-AuthenticodeSignature "$release/$file").Status)"
