@@ -1,55 +1,55 @@
+import {MusicPlayer, type MusicTrack} from "./music-player";
 import {stages,type RunStage,type RoyaleStage} from "./music-stages";
 import type {PgWeaponId,PrRoundId} from "@planetfall/shared";
 import {brSpatialMix,type AudioPosition} from "./br-spatial-audio";
 import {AudioSampleBank} from "./audio-sample-bank";
 import {AUDIO_CUES,AMBIENCE_LOOPS,MUSIC_TRACKS,PG_AUDIO_FAMILY,PG_RELOAD_PHASE,PR_AMBIENCE,PR_AUDIO_CUES,SAMPLE_URLS,WEAPON_AUDIO,type PrAudioCue,type WeaponAudioId} from "./audio-catalog";
 
-export type MusicScene=keyof typeof MUSIC_TRACKS;
+export type MusicScene=MusicTrack|"run-results";
 export type PgReloadAudioPhase=keyof typeof PG_RELOAD_PHASE;
 export function musicSceneForScreen(screen:string):MusicScene {
   if(screen==="pgLobby"||screen==="pgHud"||screen==="pgResults")return "planet-gun";
-  if(screen==="prLobby"||screen==="prHud"||screen==="prResults")return "planet-run";
+  if(screen==="prHud")return "planet-run";
+  if(screen==="prResults")return "run-results";
   return screen==="brLobby"||screen==="brHud"||screen==="brResults"?"battle-royale":screen==="hud"?"game":"menu";
 }
 type Spatial={source:AudioPosition;listener:AudioPosition;yaw:number};
-type MusicRoute={source:MediaElementAudioSourceNode;filter:BiquadFilterNode};
-
 /** All player-facing effects are licensed recordings. The catalog owns sound
  * identities; this class owns scene/caller semantics and user settings. */
 export class GameAudio {
   private context:AudioContext|null=null;
   private readonly bank=new AudioSampleBank(SAMPLE_URLS);
-  private readonly music:Record<MusicScene,HTMLAudioElement>;
-  private readonly musicRoutes=new WeakMap<HTMLAudioElement,MusicRoute>();
+  private readonly music=new MusicPlayer();
+  private disposed=false;
   private musicScene:MusicScene="menu";
   private musicUnlocked=false;
-  private musicFade:ReturnType<typeof setInterval>|null=null;
-  private musicTransition=0;
+  private duckTimer?:ReturnType<typeof setTimeout>;
   private musicVolume=.8;
   private runStage:RunStage="preview";
   private royaleStage:RoyaleStage="preview";
-  private get stageMix():readonly [number,number] {
-    if(this.musicScene==="planet-run")return stages.run[this.runStage];
-    if(this.musicScene==="battle-royale")return stages.royale[this.royaleStage];
-    return [1,20000];
-  }
   setRunStage(stage:RunStage):void {
     if(this.runStage===stage)return;
-    this.runStage=stage;if(this.musicScene==="planet-run")this.updateStage();
+    this.runStage=stage;
+    if(this.musicScene==="planet-run"||this.musicScene==="run-results")this.syncMusic();
   }
   setRoyaleStage(stage:RoyaleStage):void {
     if(this.royaleStage===stage)return;
-    this.royaleStage=stage;if(this.musicScene==="battle-royale")this.updateStage();
+    this.royaleStage=stage;
+    if(this.musicScene==="battle-royale")this.syncMusic();
   }
-  private updateStage():void{
-    const active=this.activeMusic,filter=this.musicRoutes.get(active)?.filter;
-    if(filter&&this.context){
-      const t=this.context.currentTime;
-      filter.frequency.cancelScheduledValues(t);
-      filter.frequency.setValueAtTime(filter.frequency.value,t);
-      filter.frequency.linearRampToValueAtTime(this.stageMix[1],t+.42);
-    }
-    if(!active.paused)this.fadeMusic(active,this.musicTransition);
+
+  private syncMusic():void {
+    if(this.disposed)return;
+    const scene=this.musicScene;
+    // The results screen can arrive just before the snapshot with the winner.
+    // Keep the existing song until the outcome is known.
+    const track=scene==="run-results"
+      ? this.runStage==="victory"?"game":this.runStage==="eliminated"?"menu":"planet-run"
+      : scene;
+    const [gain,cutoff]=scene==="planet-run"||scene==="run-results"?stages.run[this.runStage]:
+      scene==="battle-royale"?stages.royale[this.royaleStage]:[scene==="game"?1+this.urgency*.025:1,20000];
+    const level=MUSIC_TRACKS[track].gain*gain*this.musicVolume*(1-this.duckAmount);
+    this.music.select(track,level,cutoff);
   }
   private sfxVolume=.9;
   private urgency=0;
@@ -62,17 +62,22 @@ export class GameAudio {
   private prRound:PrRoundId|null=null;
   private beamActive=false;
 
-  constructor(){
-    this.music=Object.fromEntries(Object.entries(MUSIC_TRACKS).map(([scene,track])=>[scene,this.makeMusic(track.url)])) as Record<MusicScene,HTMLAudioElement>;
+  debugState(){return {...this.bank.debugState(),musicScene:this.musicScene,runStage:this.runStage,royaleStage:this.royaleStage,unlocked:this.musicUnlocked,musicElements:this.music.size};}
+  setMusicSuspended(value:boolean):void {
+    if(!this.disposed)this.music.setSuspended(value);
   }
-  debugState(){return {...this.bank.debugState(),musicScene:this.musicScene,runStage:this.runStage,royaleStage:this.royaleStage,unlocked:this.musicUnlocked,musicElements:Object.keys(this.music).length};}
-  private get activeMusic():HTMLAudioElement{return this.music[this.musicScene];}
-  private get musicTarget():number {
-    const duck=performance.now()<this.duckUntil?1-this.duckAmount:1;
-    return MUSIC_TRACKS[this.musicScene].gain*this.stageMix[0]*this.musicVolume*duck*(this.musicScene==="game"?1+this.urgency*.025:1);
+  dispose():void {
+    if(this.disposed)return;
+    this.disposed=true;
+    this.musicUnlocked=false;
+    clearTimeout(this.duckTimer);
+    this.music.dispose();
+    this.bank.stopAll();
+    if(this.context)void this.context.close();
+    this.context=null;
   }
   unlock():void {
-    const wasUnlocked=this.musicUnlocked;
+    if(this.disposed)return;
     if(!this.context){
       this.context=new AudioContext();
       // One shared mix guard catches crowded simultaneous transients. It only
@@ -81,18 +86,16 @@ export class GameAudio {
       mixGuard.threshold.value=-5;mixGuard.knee.value=3;mixGuard.ratio.value=16;
       mixGuard.attack.value=.001;mixGuard.release.value=.14;mixGuard.connect(this.context.destination);
       this.bank.attach(this.context,mixGuard);this.bank.setVolume(this.sfxVolume);
-      for(const [scene,track] of Object.entries(this.music)){
-        const source=this.context.createMediaElementSource(track),filter=this.context.createBiquadFilter();
-        filter.type="lowpass";filter.frequency.value=scene==="battle-royale"?12000:20000;filter.Q.value=.5;
-        source.connect(filter).connect(mixGuard);this.musicRoutes.set(track,{source,filter});
-      }
+      this.music.attach(this.context,mixGuard);
       const first=["ui.click","movement.footstep-composite","match.countdown",...Object.values(WEAPON_AUDIO).map(w=>w.fire)]
         .flatMap(id=>AUDIO_CUES[id]!.layers.flatMap(l=>l.pool.map(p=>p.sample)));
       void this.bank.preload(first).then(()=>this.bank.preload(Object.keys(SAMPLE_URLS)));
     }
     if(this.context.state==="suspended")void this.context.resume();
-    if(!wasUnlocked)this.updateStage();
-    this.musicUnlocked=true;if(!wasUnlocked||this.activeMusic.paused)this.startMusic();
+    if(this.musicUnlocked){this.music.ensurePlaying();return;}
+    this.musicUnlocked=true;
+    this.syncMusic();
+    this.music.ensurePlaying();
     for(const [kind,intensity] of this.desiredBrLoops)this.setBrLoop(kind,true,intensity);
     if(this.pgAmbience)this.setPgAmbience(true);
     if(this.prRound)this.setPrAmbience(this.prRound);
@@ -100,25 +103,29 @@ export class GameAudio {
   }
   setMusicScene(scene:MusicScene):void {
     if(scene===this.musicScene)return;
-    const previous=this.musicScene;this.musicScene=scene;this.musicTransition++;this.duckUntil=0;this.duckAmount=0;
+    const previous=this.musicScene;
+    this.musicScene=scene;
+    clearTimeout(this.duckTimer);
+    this.duckUntil=0;this.duckAmount=0;
     if(previous==="battle-royale"){this.stopBrLoops();this.royaleStage="preview";}
     if(previous==="game")this.bank.stopGroup("classic");
-    if(previous==="planet-run"){this.runStage="preview";this.setPrAmbience(null);this.bank.stopGroup("pr");}
+    if(previous==="planet-run"||previous==="run-results"){
+      this.setPrAmbience(null);
+      if(scene!=="run-results"){this.runStage="preview";this.bank.stopGroup("pr");}
+    }
     if(previous==="planet-gun"){this.setPgAmbience(false);this.pgBeam(false);this.bank.stopGroup("pg");}
-    this.updateStage();
-    if(this.musicUnlocked)this.startMusic();else this.stopMusic(this.activeMusic);
+    this.syncMusic();
   }
   setUrgency(level:number):void {
     const urgency=Number.isFinite(level)?Math.min(2,Math.max(0,Math.round(level))):0;
     if(urgency===this.urgency)return;this.urgency=urgency;
-    if(this.musicScene==="game"&&!this.activeMusic.paused)this.fadeMusic(this.activeMusic,this.musicTransition);
+    if(this.musicScene==="game")this.syncMusic();
   }
   setVolumes(music:number,sfx:number):void {
     this.musicVolume=Number.isFinite(music)?Math.min(1,Math.max(0,music)):0;
     this.sfxVolume=Number.isFinite(sfx)?Math.min(1,Math.max(0,sfx)):0;
     this.bank.setVolume(this.sfxVolume);
-    if(!this.activeMusic.paused)this.activeMusic.volume=this.musicTarget;
-    this.stopInactiveMusic();
+    this.syncMusic();
   }
   setBrLoop(kind:"starliner"|"skimmer"|"drop",active:boolean,intensity=1):void {
     if(!active){this.desiredBrLoops.delete(kind);this.bank.stopLoop("br."+kind);return;}
@@ -218,7 +225,7 @@ export class GameAudio {
   levelUp():void {this.cue("match.level-up");}
   callout(heavy=false):void {this.duckMusic(300,.2);this.cue(heavy?"match.callout-urgent":"match.callout");}
 
-  private get currentGroup():string {return this.musicScene==="battle-royale"?"br":this.musicScene==="planet-gun"?"pg":this.musicScene==="planet-run"?"pr":"classic";}
+  private get currentGroup():string {return this.musicScene==="battle-royale"?"br":this.musicScene==="planet-gun"?"pg":this.musicScene==="planet-run"||this.musicScene==="run-results"?"pr":"classic";}
   private family(weapon:string){return Object.hasOwn(WEAPON_AUDIO,weapon)?WEAPON_AUDIO[weapon as WeaponAudioId]:null;}
   private weapon(weapon:string,remote:boolean,spatial?:Spatial,group=this.currentGroup):void {
     const family=this.family(weapon);if(family)this.cue(remote?family.distant:family.fire,spatial,group);
@@ -243,35 +250,16 @@ export class GameAudio {
   private environment(key:string,group:string):void {
     const loop=AMBIENCE_LOOPS[key];if(loop)this.bank.setLoop(key,loop.sample,{gain:loop.gain,priority:20,group,tag:key,cutoff:8500});
   }
-  private makeMusic(source:string):HTMLAudioElement {
-    const music=new Audio(source);music.loop=true;music.preload="metadata";music.volume=0;return music;
-  }
-  private startMusic():void {
-    const active=this.activeMusic,transition=++this.musicTransition;this.cancelMusicFade();
-    if(!active.paused){this.fadeMusic(active,transition);return;}
-    active.volume=0;
-    void active.play().then(()=>{
-      if(active!==this.activeMusic){this.stopMusic(active);return;}
-      if(transition===this.musicTransition)this.fadeMusic(active,transition);
-    }).catch(()=>undefined);
-  }
-  private fadeMusic(active:HTMLAudioElement,transition:number):void {
-    this.cancelMusicFade();
-    this.musicFade=setInterval(()=>{
-      if(transition!==this.musicTransition||active!==this.activeMusic){this.cancelMusicFade();return;}
-      const target=this.musicTarget;active.volume=Math.max(0,Math.min(1,active.volume+Math.max(-.012,Math.min(.012,target-active.volume))));
-      let outgoing=false;
-      for(const track of Object.values(this.music))if(track!==active&&!track.paused){track.volume=Math.max(0,track.volume-.018);if(track.volume===0)this.stopMusic(track);else outgoing=true;}
-      if(Math.abs(active.volume-target)<.0001&&!outgoing&&performance.now()>=this.duckUntil)this.cancelMusicFade();
-    },45);
-  }
   private duckMusic(duration:number,amount:number):void {
-    if(this.activeMusic.paused)return;
-    if(performance.now()>=this.duckUntil)this.duckAmount=0;
-    this.duckUntil=Math.max(this.duckUntil,performance.now()+duration);this.duckAmount=Math.max(this.duckAmount,amount);
-    this.activeMusic.volume=Math.min(this.activeMusic.volume,this.musicTarget);this.fadeMusic(this.activeMusic,this.musicTransition);
+    if(!this.musicUnlocked)return;
+    const now=performance.now();
+    this.duckUntil=Math.max(this.duckUntil,now+duration);
+    this.duckAmount=Math.max(this.duckAmount,amount);
+    this.syncMusic();
+    clearTimeout(this.duckTimer);
+    this.duckTimer=setTimeout(()=>{
+      this.duckAmount=0;this.duckUntil=0;
+      this.syncMusic();
+    },this.duckUntil-now);
   }
-  private cancelMusicFade():void {if(this.musicFade!==null){clearInterval(this.musicFade);this.musicFade=null;}}
-  private stopMusic(track:HTMLAudioElement):void {track.pause();track.volume=0;}
-  private stopInactiveMusic():void {for(const track of Object.values(this.music))if(track!==this.activeMusic)this.stopMusic(track);}
 }

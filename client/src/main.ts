@@ -1756,7 +1756,15 @@ function updateSettingsFromUi(): void {
 
 let qualitySampleAt = performance.now();
 let prDiagnosticAt=0;
+// A background tab or cached page must not keep its soundtrack playing.
+game.audio.setMusicSuspended(document.hidden);
+addEventListener("pagehide",event=>{
+  if(event.persisted)game.audio.setMusicSuspended(true);
+  else game.audio.dispose();
+});
+addEventListener("pageshow",()=>game.audio.setMusicSuspended(document.hidden));
 document.addEventListener("visibilitychange", () => {
+  game.audio.setMusicSuspended(document.hidden);
   // RAF can stop completely in a background tab. Reset continuity at the
   // transition itself, including when returning before another hidden RAF.
   qualitySampleAt = performance.now();
@@ -2037,7 +2045,10 @@ function showScreen(name: keyof typeof screens): void {
     document.exitPointerLock?.();
     byId("br-scope-overlay").hidden = true;
   }
-  if(name==="prLobby"||name==="home"){raceAudio.reset();game.audio.setRunStage("preview");}
+  if(name==="prLobby"||name==="home"){
+    raceAudio.reset();
+    pendingPrSnapshot=null;
+  }
   if(name==="brLobby"||name==="brResults")game.audio.setRoyaleStage(name==="brLobby"?"preview":"results");
   game.audio.setMusicScene(musicSceneForScreen(name));
   for (const [key, screen] of Object.entries(screens)) {screen.inert=key!==name;screen.classList.toggle("active", key === name);}
@@ -2145,14 +2156,18 @@ function applyPrRoom(next:PrRoomView):void {
   }
 }
 socket.on("pr:room:state",applyPrRoom);
-socket.on("pr:match:snapshot",s=>{if(currentFamily!=="planet-run")return;const me=s.players.find(p=>p.id===playerId);
+socket.on("pr:match:snapshot",s=>{
+  if(currentFamily!=="planet-run"||leaving||!prRoom||prRoom.code!==currentCode||prRoom.phase==="lobby")return;
+  const me=s.players.find(p=>p.id===playerId);
   const mix=raceAudio.next(s,me);
   if(mix){
     game.audio.setRunStage(mix.stage);
     if(mix.cue)game.audio.prCue(mix.cue);
     if(mix.won!==undefined)game.audio.result(mix.won);
+    if(s.roundId!==pendingPrSnapshot?.roundId||s.phase!==pendingPrSnapshot?.phase){
+      game.audio.setPrAmbience(s.phase==="results"||s.phase==="round-results"?null:s.roundId);
+    }
   }
-  if(s.roundId!==pendingPrSnapshot?.roundId||s.phase!==pendingPrSnapshot?.phase)game.audio.setPrAmbience(s.phase==="results"?null:s.roundId);
   if(runLesson.update(s,me,guideState.enabled&&!guideState.completed["planet-run"]&&!guideState.open&&!firstActionCaptured))playerGuide.skipFamily("planet-run");
   renderFirstAction();
   pendingPrSnapshot=s;prGame?.applySnapshot(s);});
